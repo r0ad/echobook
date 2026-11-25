@@ -2,7 +2,7 @@
 
 > **读者**：在本仓库工作的 AI 代理（DSH / Claude Code / Codex / Cursor 等）与人类贡献者。
 > **优先级**：用户当轮明确指令 > 本文件 > Superpowers 技能 > 模型默认习惯。
-> **当前阶段**：P0 骨架 + 六个 P1 切片 + 全链 E2E + 桌面/Web 界面已落地（2026-11-25）。`server/` 可构建、可启动，157 个测试通过（另有 1 条真实 LLM 全链冒烟默认排除）；`app/` 是 Vue 3 + Element Plus 界面，已接后端并跑通 建书 → 讲述/照片 → 会话（SSE）→ 记忆 → 成稿 → 目录 → PDF，Playwright 从界面走同一条链；Tauri 桌面壳已 `cargo check`。Android/iOS 打包尚未开始。
+> **当前阶段**：P0 骨架 + 六个 P1 切片 + 全链 E2E + 桌面/Web 界面已落地（2026-11-25）。`server/` 可构建、可启动，157 个测试通过（另有 1 条真实 LLM 全链冒烟默认排除）；`app/` 是 Vue 3 + Element Plus 界面，已接后端并跑通 建书 → 讲述/照片 → 会话（SSE）→ 记忆 → 成稿 → 目录 → PDF，Playwright 从界面走同一条链；Tauri 桌面壳已 `cargo check`；Android debug APK 已构建并用 aapt2 校验（`cn.echobook.app`/0.1.0/minSdk 24）；iOS 配置就绪但需 macOS，未验证。
 > **一句话**：**OpenSpec 决定「做什么、算做完」；Superpowers 决定「怎么想、怎么建、怎么验」。**
 
 ---

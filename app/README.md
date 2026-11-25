@@ -40,6 +40,41 @@ Vite 把 `/api` 代理到 `http://127.0.0.1:18080`，可用 `ECHOBOOK_API_URL` �
 
 `/` 书架 → `/books/:id` 讲述（文字 + 照片）→ `conversation` 追问 → `memory` 记忆 → `draft` 成稿 → `outline` 目录 → `preview` PDF。
 
+## Android（debug APK）
+
+前置：JDK 21（Android Studio 自带 JBR 即可）、Android SDK（platform 35+、build-tools 35+、NDK 27+）、
+Rust 已装 `aarch64-linux-android` target。
+
+```bash
+cd app
+export JAVA_HOME="<Android Studio>/jbr"
+export ANDROID_HOME="<Android SDK>"
+export NDK_HOME="$ANDROID_HOME/ndk/<版本>"
+export VITE_API_BASE_URL="http://10.0.2.2:18080"   # 模拟器；真机换成宿主机局域网 IP
+pnpm tauri android build --debug --apk --target aarch64
+```
+
+产物在 `src-tauri/gen/android/app/build/outputs/apk/aarch64/debug/`，用
+`../scripts/check_android_apk.sh` 断言包名 / 版本 / minSdk。
+
+- 后端要能被设备访问：模拟器用 `10.0.2.2` 指向宿主机；真机需后端 `--server.address=0.0.0.0` 且在同一局域网。
+- debug 构建会打开 `usesCleartextTraffic`（Tauri 生成的 Gradle 配置按 debug/release 区分），release 保持默认禁止明文。
+- 构建若报 MSVC `D8050`（命令行过长/C 调试记录），把 `CARGO_TARGET_DIR` 指到短路径（如 `I:/eb-target`）并设 `CARGO_PROFILE_DEV_DEBUG=0`。
+
+## iOS（需要 macOS）
+
+Windows 无法生成 iOS 工程或构建。到 macOS 上（Xcode + Command Line Tools）：
+
+```bash
+cd app
+pnpm install
+pnpm tauri ios init
+pnpm tauri ios build        # 或 pnpm tauri ios dev
+```
+
+`src-tauri/tauri.conf.json` 已设置 `bundle.iOS.minimumSystemVersion = 13.0`；
+签名团队在 `developmentTeam` 或 Xcode 工程里配置。**本机未验证 iOS 构建，不要宣称通过。**
+
 ## 已知边界
 
 - 登录是占位（`X-Demo-User`），真实账号/邀请未接。
