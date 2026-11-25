@@ -20,5 +20,5 @@
   - Verify: `python scripts/check_links.py`
 - [x] 3.2 全量验证：`mvnw -B verify`、`pnpm test/build/e2e`、links、compose config、`openspec validate --strict`
   - Verify: 全部通过并贴数字
-- [ ] 3.3 `git merge --no-ff change/add-endpoint-diagnostics`、删 worktree、勾选并提交
+- [x] 3.3 `git merge --no-ff change/add-endpoint-diagnostics`、删 worktree、勾选并提交
   - Verify: `git status --short --branch` 为 `## main`
