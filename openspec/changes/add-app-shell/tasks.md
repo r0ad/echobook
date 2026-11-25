@@ -16,8 +16,8 @@
 
 ## 3. 桌面壳与 E2E
 
-- [ ] 3.1 Tauri 2 薄壳（`src-tauri`、配置、开发/构建脚本），`cargo check` 或 `tauri build --debug` 通过（或记录环境阻塞）
-- [ ] 3.2 Playwright E2E：真实启动后端与前端，建书→讲述+照片→会话→记忆→成稿→目录→PDF 预览，断言 DOM 与接口一致；`pnpm e2e` 通过
+- [x] 3.1 Tauri 2 薄壳（`src-tauri`、配置、开发/构建脚本），`cargo check` 或 `tauri build --debug` 通过（或记录环境阻塞）
+- [x] 3.2 Playwright E2E：真实启动后端与前端，建书→讲述+照片→会话→记忆→成稿→目录→PDF 预览，断言 DOM 与接口一致；`pnpm e2e` 通过
 
 ## 4. 收尾
 
