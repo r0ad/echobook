@@ -1,0 +1,38 @@
+package io.r0ad.echobook.common;
+
+/**
+ * 业务错误码。HTTP 状态与业务码分离：业务码稳定，HTTP 状态便于网关/客户端处理。
+ */
+public enum ErrorCode {
+  OK("0", 200, "ok"),
+  INVALID_REQUEST("EB-40000", 400, "请求格式不正确"),
+  VALIDATION_FAILED("EB-40001", 400, "参数校验失败"),
+  STORY_TOO_SHORT("EB-40002", 400, "讲述内容太短"),
+  UNAUTHENTICATED("EB-40101", 401, "未识别到用户"),
+  NOT_FOUND("EB-40401", 404, "资源不存在"),
+  PAYLOAD_TOO_LARGE("EB-41301", 413, "文件超过大小限制"),
+  UNSUPPORTED_MEDIA("EB-41501", 415, "不支持的文件类型"),
+  INTERNAL_ERROR("EB-50000", 500, "服务器开小差了，请稍后再试");
+
+  private final String code;
+  private final int httpStatus;
+  private final String defaultMessage;
+
+  ErrorCode(String code, int httpStatus, String defaultMessage) {
+    this.code = code;
+    this.httpStatus = httpStatus;
+    this.defaultMessage = defaultMessage;
+  }
+
+  public String code() {
+    return code;
+  }
+
+  public int httpStatus() {
+    return httpStatus;
+  }
+
+  public String defaultMessage() {
+    return defaultMessage;
+  }
+}
