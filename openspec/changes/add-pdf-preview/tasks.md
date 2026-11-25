@@ -16,7 +16,7 @@
 
 ## 3. HTTP 与 E2E
 
-- [ ] 3.1 `PreviewController`（POST，PDF 头与页数）
+- [x] 3.1 `PreviewController`（POST，PDF 头与页数）
   - 验证：`./mvnw -B -pl eb-presentation -am test -Dtest=PreviewControllerTest`
 - [ ] 3.2 HTTP E2E：建书 → 讲述 → 目录 → 预览 → 页数/文本断言 → 重复预览一致
   - 验证：`./mvnw -B -pl eb-bootstrap -am test -Dtest=PreviewE2ETest`
