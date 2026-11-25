@@ -136,6 +136,19 @@ class ConversationServiceTest {
     assertThat(resumed.conversation().state()).isIn(ConversationState.IDLE, ConversationState.PAUSED);
   }
 
+  @Test
+  void openingMessageIsCreatedOnceAndReused() {
+    Conversation conversation = service.create("u1", bookId, null);
+
+    var first = service.openingMessage("u1", conversation.id());
+    var second = service.openingMessage("u1", conversation.id());
+
+    assertThat(first.role()).isEqualTo(MessageRole.ASSISTANT);
+    assertThat(first.content()).isNotBlank();
+    assertThat(second.id()).isEqualTo(first.id());
+    assertThat(conversations.countAssistantMessages(conversation.id())).isEqualTo(1);
+  }
+
   private void seedStory(String content) {
     stories.save(
         new Story(

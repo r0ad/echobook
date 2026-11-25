@@ -71,6 +71,23 @@ public class ConversationService {
     return conversations.findLastAssistantMessage(conversationId).orElse(null);
   }
 
+  /** 流式端点在没有 assistant 消息时先补一条开场追问；已有则原样返回。 */
+  public Message openingMessage(String userId, String conversationId) {
+    Conversation conversation = requireConversation(userId, conversationId);
+    Message existing = conversations.findLastAssistantMessage(conversationId).orElse(null);
+    if (existing != null) {
+      return existing;
+    }
+    Instant now = clock.instant();
+    String turnId = UUID.randomUUID().toString();
+    String text = generateReply(conversation, "", 0, now);
+    Message opening =
+        Message.assistant(UUID.randomUUID().toString(), conversationId, turnId, text, now.plusMillis(1));
+    conversations.append(opening);
+    conversations.save(conversation.withLastTurn(turnId, now));
+    return opening;
+  }
+
   public ConversationTurn postMessage(String userId, String conversationId, String content) {
     Conversation conversation = requireConversation(userId, conversationId);
     String text = content == null ? "" : content.strip();
@@ -88,7 +105,7 @@ public class ConversationService {
     int answered = conversations.countAssistantMessages(conversationId);
     if (answered >= maxReplies) {
       Message closing =
-          Message.system(UUID.randomUUID().toString(), conversationId, turnId, CLOSING, now);
+          Message.system(UUID.randomUUID().toString(), conversationId, turnId, CLOSING, now.plusMillis(1));
       conversations.append(closing);
       Conversation finished =
           conversation.withLastTurn(turnId, now).withState(ConversationState.FINISHED, now);
@@ -98,7 +115,7 @@ public class ConversationService {
 
     String replyText = generateReply(conversation, text, answered, now);
     Message reply =
-        Message.assistant(UUID.randomUUID().toString(), conversationId, turnId, replyText, now);
+        Message.assistant(UUID.randomUUID().toString(), conversationId, turnId, replyText, now.plusMillis(1));
     conversations.append(reply);
 
     Conversation updated = conversation.withLastTurn(turnId, now).withState(ConversationState.IDLE, now);
