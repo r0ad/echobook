@@ -19,4 +19,4 @@
 ## 4. 验证与合并
 
 - [x] 4.1 全量验证：`pnpm test`、`pnpm build`、`pnpm e2e`、`./mvnw -B verify`、`check_links.py`、compose config、`openspec validate --strict`、`scripts/check_android_apk.sh`
-- [ ] 4.2 `--no-ff` 合并 main、删 worktree、签出 main、勾选本文件并提交
+- [x] 4.2 `--no-ff` 合并 main、删 worktree、签出 main、勾选本文件并提交
