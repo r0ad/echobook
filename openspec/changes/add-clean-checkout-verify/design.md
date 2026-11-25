@@ -1,8 +1,8 @@
 # Design — 干净检出验证
 
-## D1. 用 `git archive HEAD`，不用 `git clone`
+## D1. 用 `git worktree add --detach HEAD`，不用 `git clone`
 
-clone 会带上 `.git` 与工作区忽略规则之外的东西，且慢。`git archive` 只导出**已提交**文件，正好验证「仓库里该有的都有」；如果 wrapper jar 没提交，导出物里就没有，脚本在下游构建前就能给出清晰错误。
+clone 会带上 `.git` 历史、远端与工作区配置，且慢；`git archive` 在本机 Windows 上对中文文件名解包报 `Invalid empty pathname`（bsdtar 编码问题），实测不可靠。`git worktree add --detach HEAD` 只检出**已提交**文件、不带未提交修改，满足「干净检出」语义，且跨平台稳定。如果 wrapper jar 没提交，检出物里就没有，脚本在下游构建前就会失败。
 
 ## D2. 隔离 Cargo target 与 pnpm store
 

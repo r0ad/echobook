@@ -4,7 +4,7 @@
 
 ### Requirement: 干净检出可复现 Android 构建
 
-系统 SHALL 提供 `scripts/verify_clean_checkout.sh`，把当前提交（`git archive HEAD`）导出到临时目录，在隔离环境安装依赖并构建 Android debug APK，再用 `scripts/check_android_apk.sh` 验收。
+系统 SHALL 提供 `scripts/verify_clean_checkout.sh`，把当前提交（`git worktree add --detach HEAD`）检出到临时目录，在隔离环境安装依赖并构建 Android debug APK，再用 `scripts/check_android_apk.sh` 验收。
 
 #### Scenario: 干净检出构建成功
 
