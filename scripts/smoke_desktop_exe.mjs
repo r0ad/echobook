@@ -56,6 +56,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await sleep(waitMs);
 
 if (exited || child.exitCode !== null || child.signalCode) {
+  // DSH 沙箱内的子进程无法创建 WebView2 的用户数据目录（%LOCALAPPDATA%\...\EBWebView），
+  // Tauri 会在 setup 阶段 panic 并以 101 退出。这不是构建坏了，需要到普通终端/桌面验证。
+  if (child.exitCode === 101 && process.env.DSH_SESSION_ID) {
+    console.log('SKIP: running inside DSH sandbox; WebView2 cannot create its user-data folder (exit 101).');
+    console.log('      Run this script from a normal terminal or double-click the built executable to verify launch.');
+    process.exit(2);
+  }
   console.error(`FAIL: desktop process did not stay alive after ${waitMs}ms (${detail || `exitCode=${child.exitCode}`})`);
   process.exit(1);
 }

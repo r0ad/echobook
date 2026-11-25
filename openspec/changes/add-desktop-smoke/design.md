@@ -20,6 +20,10 @@ Tauri 应用可能派生 WebView2 子进程；Windows 用 `taskkill /pid <pid> /
 
 只使用 Node 24 内置 `node:child_process` / `node:fs` / `node:path` / `node:process`，不装 `execa` 之类。
 
+## D6 DSH 沙箱按 SKIP 处理（不抹掉崩溃信号）
+
+DSH 会话派生的子进程写不进 WebView2 的用户数据目录（`%LOCALAPPDATA%\...\EBWebView`），Tauri 在 setup 阶段 panic 并以 101 退出——这与「应用真的崩了」同一个退出码。判定条件收窄为「101 且 `DSH_SESSION_ID` 存在」，输出 SKIP + 手动验证指引；其余非 0 退出仍 FAIL。这样既不把沙箱限制伪装成通过，也不把环境问题报成产品缺陷。
+
 ## 风险
 
 - 6 秒内崩溃但退出码为 0（例如 WebView 初始化失败后正常退出）会被误判为存活？不会：只要进程退出，`exitCode` 非 null，即 FAIL。
