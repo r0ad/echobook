@@ -14,5 +14,5 @@
 - [x] 2.1 文档：`app/README.md` 加「验证干净检出可构建」，根 README 状态补一句
   - Verify: `python scripts/check_links.py`
 - [x] 2.2 全量验证：`mvnw -B verify`、`pnpm test/build/e2e`、links、compose、`openspec validate --strict`
-- [ ] 2.3 合并 `--no-ff`、删 worktree、勾选提交、签出 main
+- [x] 2.3 合并 `--no-ff`、删 worktree、勾选提交、签出 main
   - Verify: `git status --short --branch` 为 `## main`
