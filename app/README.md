@@ -87,6 +87,22 @@ pnpm tauri android build --debug --apk --target aarch64
 - debug 构建会打开 `usesCleartextTraffic`（Tauri 生成的 Gradle 配置按 debug/release 区分），release 保持默认禁止明文。
 - 构建若报 MSVC `D8050`（命令行过长/C 调试记录），把 `CARGO_TARGET_DIR` 指到短路径（如 `I:/eb-target`）并设 `CARGO_PROFILE_DEV_DEBUG=0`。
 
+## 验证干净检出可构建（Android）
+
+`fix-android-wrapper-jar` 之后，用一条命令证明「只靠已提交的文件」也能构建：
+
+```bash
+export JAVA_HOME="<Android Studio>/jbr"
+export ANDROID_HOME="<Android SDK>"
+export NDK_HOME="$ANDROID_HOME/ndk/<版本>"
+bash scripts/verify_clean_checkout.sh          # 3–6 分钟
+bash scripts/verify_clean_checkout.sh --print-plan   # 只看步骤，不联网
+```
+
+做法：`git worktree add --detach HEAD` 检出当前提交到 `.tmp/` 下的临时目录（不带未提交文件），
+在隔离的 `CARGO_TARGET_DIR` 里安装依赖、构建 debug APK，再用 `check_android_apk.sh` 断言包名/版本/minSdk。
+缺 SDK/NDK/Rust target 时脚本以非 0 退出并点名缺哪项，不会假通过；`--keep` 保留临时目录便于排查。
+
 ## Android release（签名 AAB）
 
 签名材料只从环境变量读，keystore 不进仓库。缺任一变量时 `tauri android build` 仍会成功，但产物未签名，Gradle 日志会明确提示「release 产物未签名，不能上架」。
