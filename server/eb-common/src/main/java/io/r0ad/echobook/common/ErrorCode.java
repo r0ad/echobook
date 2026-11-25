@@ -12,7 +12,8 @@ public enum ErrorCode {
   NOT_FOUND("EB-40401", 404, "资源不存在"),
   PAYLOAD_TOO_LARGE("EB-41301", 413, "文件超过大小限制"),
   UNSUPPORTED_MEDIA("EB-41501", 415, "不支持的文件类型"),
-  INTERNAL_ERROR("EB-50000", 500, "服务器开小差了，请稍后再试");
+  INTERNAL_ERROR("EB-50000", 500, "服务器开小差了，请稍后再试"),
+  SERVICE_UNAVAILABLE("EB-50301", 503, "生成服务暂时不可用");
 
   private final String code;
   private final int httpStatus;
