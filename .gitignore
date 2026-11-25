@@ -1,0 +1,88 @@
+# ---- OS ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- IDE ----
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+*.iml
+*.swp
+
+# ---- Node / 前端 ----
+node_modules/
+.pnpm-store/
+dist/
+dist-ssr/
+*.local
+coverage/
+playwright-report/
+test-results/
+.vite/
+.turbo/
+.eslintcache
+*.tsbuildinfo
+
+# ---- Tauri / Rust ----
+target/
+src-tauri/gen/
+src-tauri/target/
+*.pdb
+
+# ---- Java / Maven ----
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+!.mvn/wrapper/*.jar
+*.log
+hs_err_pid*
+replay_pid*
+
+# ---- 本地数据 / 运行产物 ----
+/data/
+/uploads/
+/exports/
+/recordings/
+*.db
+*.db-journal
+*.sqlite
+*.m4a
+*.wav
+*.mp3
+*.mp4
+!fixtures/**/*.m4a
+!fixtures/**/*.wav
+!docs/assets/**/*.mp3
+
+# ---- 密钥与配置 ----
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.keystore
+*.jks
+secrets/
+.tokens/
+
+# ---- 生成物 ----
+/docs/.vitepress/dist/
+/docs/.vitepress/cache/
+/sbom/
+/release/
+
+# ---- 本地参考 / 临时 ----
+.ref/
+.tmp/
+
+# ---- 本地工具与 worktree ----
+.tools/
+.worktrees/
+
+# ---- 系统 ----
+*.tmp
+*.bak
+~$*

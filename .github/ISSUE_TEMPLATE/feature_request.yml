@@ -1,0 +1,45 @@
+name: Feature request
+description: 提一个功能想法（请先看 ROADMAP，避免重复）
+title: "[feat] "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先看 [ROADMAP.md](../ROADMAP.md)：如果已经在计划里，欢迎在对应 issue 讨论。
+        重大变更请走 RFC（见 [GOVERNANCE.md](../GOVERNANCE.md)），不要直接提 PR。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的问题
+      description: 描述场景，不要只给方案
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望的方案
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案 / 你考虑过什么
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 影响范围
+      multiple: true
+      options:
+        - 讲述者体验（H5/App）
+        - 家人协作
+        - 成稿质量
+        - 成书/印刷
+        - 自托管/部署
+        - AI Provider
+        - 文档
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索过现有 issue 与 ROADMAP
+          required: true

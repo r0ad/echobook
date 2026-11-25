@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: 文档链接检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Link check
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --no-progress
+            --accept 200,204,206,301,302,403,429
+            --exclude-mail
+            --max-retries 2
+            README.md CONTRIBUTING.md GOVERNANCE.md SECURITY.md ROADMAP.md TRADEMARK.md "docs/**/*.md"
+          fail: true
+
+  reuse:
+    name: 许可证合规（REUSE）
+    runs-on: ubuntu-latest
+    # 设计阶段先观察；M1 起改为阻断（去掉 continue-on-error）
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: REUSE lint
+        uses: fsfe/reuse-action@v5
+
+  secrets:
+    name: 密钥扫描
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build:
+    name: 构建与测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检测代码是否已存在
+        id: probe
+        run: |
+          echo "server=$([ -f server/pom.xml ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+          echo "app=$([ -f app/package.json ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+
+      - name: 设计阶段跳过
+        if: steps.probe.outputs.server == 'no' && steps.probe.outputs.app == 'no'
+        run: |
+          echo "当前为设计阶段（v0.1），尚无代码可构建。"
+          echo "M1 起本 job 会真正执行 mvn verify 与 pnpm build。"
+
+      - uses: actions/setup-java@v4
+        if: steps.probe.outputs.server == 'yes'
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: 服务端测试
+        if: steps.probe.outputs.server == 'yes'
+        working-directory: server
+        run: ./mvnw -B verify
+
+      - uses: pnpm/action-setup@v4
+        if: steps.probe.outputs.app == 'yes'
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        if: steps.probe.outputs.app == 'yes'
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: 前端安装与测试
+        if: steps.probe.outputs.app == 'yes'
+        working-directory: app
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm -r lint
+          pnpm -r test -- --run
+          pnpm -r build

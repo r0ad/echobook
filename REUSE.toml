@@ -1,0 +1,37 @@
+# REUSE 配置（https://reuse.software/spec-3.3/）
+# 作用：给无法写 SPDX 头的文件登记许可证，使 `reuse lint` 能全量覆盖。
+# 规则：更具体的路径优先；同一路径不要重复登记。
+
+version = 1
+
+SPDX-PackageName = "EchoBook"
+SPDX-PackageSupplier = "EchoBook contributors"
+SPDX-PackageDownloadLocation = "https://github.com/echobook/echobook"
+
+# 文档：CC BY 4.0
+[[annotations]]
+path = "docs/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 EchoBook contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# 客户端：Apache-2.0（代码出现后；当前仅占位）
+[[annotations]]
+path = "app/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 EchoBook contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+# 根目录说明与治理文件：AGPL-3.0-or-later
+[[annotations]]
+path = ["README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "GOVERNANCE.md", "ROADMAP.md", "TRADEMARK.md"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 EchoBook contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# 构建 / CI / 部署配置：AGPL-3.0-or-later（与服务端同许可）
+[[annotations]]
+path = [".github/**", "deploy/**", ".editorconfig", ".gitignore", ".env.example", "REUSE.toml"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 EchoBook contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
