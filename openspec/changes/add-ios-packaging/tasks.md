@@ -2,8 +2,8 @@
 
 ## 1. 配置校验
 
-- [ ] 1.1 写 `scripts/tests/ios_config_test.sh`（正例 + 删 `bundle.iOS` 的负例），运行确认 RED（`check_ios_config.sh` 尚不存在）
-- [ ] 1.2 实现 `scripts/check_ios_config.sh`（`--root`、identifier/productName/version/minimumSystemVersion/图标校验），`bash scripts/tests/ios_config_test.sh` 通过（GREEN）
+- [x] 1.1 写 `scripts/tests/ios_config_test.sh`（正例 + 删 `bundle.iOS` 的负例），运行确认 RED（`check_ios_config.sh` 尚不存在）
+- [x] 1.2 实现 `scripts/check_ios_config.sh`（`--root`、identifier/productName/version/minimumSystemVersion/图标校验），`bash scripts/tests/ios_config_test.sh` 通过（GREEN）
 
 ## 2. 文档与边界
 
