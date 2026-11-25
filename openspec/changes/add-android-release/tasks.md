@@ -9,5 +9,5 @@
 ## 2. 文档与验证
 
 - [x] 2.1 更新 `app/.env.android.example`、`app/README.md`（生成 keystore/构建/CI secret）、根 `README.md`、`ROADMAP.md`、`AGENTS.md`
-- [ ] 2.2 全量验证：`cd server && ./mvnw -B verify`、`cd app && pnpm test && pnpm build`、`pnpm e2e`、`python scripts/check_links.py`、`docker compose --env-file .env.example -f deploy/docker-compose.yml config`、`openspec validate add-android-release --strict`
+- [x] 2.2 全量验证：`cd server && ./mvnw -B verify`、`cd app && pnpm test && pnpm build`、`pnpm e2e`、`python scripts/check_links.py`、`docker compose --env-file .env.example -f deploy/docker-compose.yml config`、`openspec validate add-android-release --strict`
 - [ ] 2.3 `--no-ff` 合并 main、删 worktree、勾选本文件并提交、签出 main
