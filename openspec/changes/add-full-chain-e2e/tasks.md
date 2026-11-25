@@ -11,4 +11,4 @@
 - [x] 2.1 `.github/workflows/ci.yml` build job 安装 `fonts-noto-cjk`
 - [x] 2.2 README/AGENTS/ROADMAP 同步测试数与「全链 E2E 已落地」；docs/08 验收条目引用 `FullChainE2ETest`
 - [x] 2.3 全量验证：`./mvnw -B verify`、`python scripts/check_links.py`、`docker compose --env-file .env.example config`、`openspec validate add-full-chain-e2e --strict`
-- [ ] 2.4 `--no-ff` 合并 main、删 worktree、勾选本文件并提交
+- [x] 2.4 `--no-ff` 合并 main、删 worktree、勾选本文件并提交
