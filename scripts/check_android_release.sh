@@ -34,8 +34,14 @@ fi
 
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
-if jarsigner -verify "$AAB" >"$LOG" 2>&1 && grep -q "jar verified" "$LOG"; then
-  echo "OK: 已签名 $(basename "$AAB")"
+# jarsigner 对自签名证书会给出 PKIX/自签名警告，但签名有效时退出码仍为 0；
+# 不能用本地化输出文案匹配（中英文环境不同）。
+if jarsigner -verify "$AAB" >"$LOG" 2>&1; then
+  if grep -qiE "self-signed|自签名|PKIX" "$LOG"; then
+    echo "OK: 已签名 $(basename "$AAB")（本地/自签名证书，未做 CA 信任链校验）"
+  else
+    echo "OK: 已签名 $(basename "$AAB")"
+  fi
   exit 0
 fi
 
