@@ -12,7 +12,18 @@ import type {
   Story,
 } from './types'
 
-const BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+import { API_BASE_STORAGE_KEY, resolveApiBase } from '../lib/endpoint'
+
+/** 每次请求现算：设置对话框保存后即时生效，无需刷新。 */
+export function apiBaseUrl(): string {
+  let stored = ''
+  try {
+    stored = localStorage.getItem(API_BASE_STORAGE_KEY) || ''
+  } catch {
+    // 非浏览器环境（如单元测试）按未配置处理。
+  }
+  return resolveApiBase(stored, import.meta.env.VITE_API_BASE_URL)
+}
 const DEMO_USER = import.meta.env.VITE_DEMO_USER || 'demo@echobook.local'
 
 interface Envelope<T> {
@@ -63,7 +74,7 @@ async function parseError(response: Response): Promise<ApiError> {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${BASE}${path}`, {
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
     ...init,
     headers: authHeaders({
       'Content-Type': 'application/json',
@@ -100,7 +111,7 @@ export const api = {
   uploadAsset: async (bookId: string, file: File): Promise<Asset> => {
     const form = new FormData()
     form.append('file', file)
-    const response = await fetch(`${BASE}/api/v1/books/${bookId}/assets`, {
+    const response = await fetch(`${apiBaseUrl()}/api/v1/books/${bookId}/assets`, {
       method: 'POST',
       headers: authHeaders(),
       body: form,
@@ -157,7 +168,7 @@ export const api = {
     request<Outline>(`/api/v1/books/${bookId}/outline${version ? `?version=${version}` : ''}`),
 
   renderPreview: async (bookId: string): Promise<PreviewResult> => {
-    const response = await fetch(`${BASE}/api/v1/books/${bookId}:render-preview`, {
+    const response = await fetch(`${apiBaseUrl()}/api/v1/books/${bookId}:render-preview`, {
       method: 'POST',
       headers: authHeaders(),
     })
@@ -166,7 +177,7 @@ export const api = {
     return { blob: await response.blob(), pages }
   },
 
-  assetUrl: (path: string) => (path.startsWith('http') ? path : `${BASE}${path}`),
+  assetUrl: (path: string) => (path.startsWith('http') ? path : `${apiBaseUrl()}${path}`),
 }
 
 export interface StreamHandlers {
@@ -182,7 +193,7 @@ export async function streamConversation(
   handlers: StreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
-  const response = await fetch(`${BASE}/api/v1/conversations/${conversationId}/stream`, {
+  const response = await fetch(`${apiBaseUrl()}/api/v1/conversations/${conversationId}/stream`, {
     headers: authHeaders({ Accept: 'text/event-stream' }),
     signal,
   })
