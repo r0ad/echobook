@@ -16,21 +16,21 @@ name: echobook
 x-app-env: &app-env
   SPRING_PROFILES_ACTIVE: prod
   ECHOBOOK_DB_URL: jdbc:mysql://mysql:3306/echobook?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
-  ECHOBOOK_DB_USER: ${MYSQL_USER:-echobook}
-  ECHOBOOK_DB_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+  ECHOBOOK_DB_USER: ${ECHOBOOK_DB_USER:-echobook}
+  ECHOBOOK_DB_PASSWORD: ${ECHOBOOK_DB_PASSWORD:?set ECHOBOOK_DB_PASSWORD in .env}
   ECHOBOOK_VALKEY_URL: redis://valkey:6379/0
   ECHOBOOK_S3_ENDPOINT: http://seaweedfs:8333
-  ECHOBOOK_S3_BUCKET: ${S3_BUCKET:-echobook}
-  ECHOBOOK_S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
-  ECHOBOOK_S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
-  ECHOBOOK_JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
-  ECHOBOOK_LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com/v1}
-  ECHOBOOK_LLM_API_KEY: ${LLM_API_KEY:-}
-  ECHOBOOK_LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
-  ECHOBOOK_ASR_BASE_URL: ${ASR_BASE_URL:-http://funasr:8000}
-  ECHOBOOK_CHROMA_URL: ${CHROMA_URL:-http://chroma:8000}
-  ECHOBOOK_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost}
-  ECHOBOOK_SHORTLINK_BASE_URL: ${SHORTLINK_BASE_URL:-http://localhost/s}
+  ECHOBOOK_S3_BUCKET: ${ECHOBOOK_S3_BUCKET:-echobook}
+  ECHOBOOK_S3_ACCESS_KEY: ${ECHOBOOK_S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+  ECHOBOOK_S3_SECRET_KEY: ${ECHOBOOK_S3_SECRET_KEY:?set S3_SECRET_KEY}
+  ECHOBOOK_JWT_SECRET: ${ECHOBOOK_JWT_SECRET:?set JWT_SECRET}
+  ECHOBOOK_LLM_BASE_URL: ${ECHOBOOK_LLM_BASE_URL:-https://api.deepseek.com/v1}
+  ECHOBOOK_LLM_API_KEY: ${ECHOBOOK_LLM_API_KEY:-}
+  ECHOBOOK_LLM_MODEL: ${ECHOBOOK_LLM_MODEL:-deepseek-chat}
+  ECHOBOOK_ASR_BASE_URL: ${ECHOBOOK_ASR_BASE_URL:-http://funasr:8000}
+  ECHOBOOK_CHROMA_URL: ${ECHOBOOK_CHROMA_URL:-http://chroma:8000}
+  ECHOBOOK_PUBLIC_BASE_URL: ${ECHOBOOK_PUBLIC_BASE_URL:-http://localhost}
+  ECHOBOOK_SHORTLINK_BASE_URL: ${ECHOBOOK_SHORTLINK_BASE_URL:-http://localhost/s}
   ECHOBOOK_TELEMETRY_ENABLED: "false"
   TZ: Asia/Shanghai
 
@@ -44,14 +44,14 @@ services:
       - --max_connections=200
     environment:
       MYSQL_DATABASE: echobook
-      MYSQL_USER: ${MYSQL_USER:-echobook}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: ${ECHOBOOK_DB_USER:-echobook}
+      MYSQL_PASSWORD: ${ECHOBOOK_DB_PASSWORD:?set ECHOBOOK_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${ECHOBOOK_DB_ROOT_PASSWORD:?set ECHOBOOK_DB_ROOT_PASSWORD}
       TZ: Asia/Shanghai
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${MYSQL_ROOT_PASSWORD}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${ECHOBOOK_DB_ROOT_PASSWORD}"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -85,6 +85,9 @@ services:
 
   app:
     image: ${ECHOBOOK_IMAGE:-ghcr.io/echobook/server:dev}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.server
     restart: unless-stopped
     depends_on:
       mysql:

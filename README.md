@@ -9,9 +9,9 @@
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB.svg)](https://v2.tauri.app/)
 [![Vue 3](https://img.shields.io/badge/Vue-3-42B883.svg)](https://vuejs.org/)
 [![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](https://openjdk.org/projects/jdk/17/)
-[![Status: design](https://img.shields.io/badge/status-design--stage-yellow.svg)](#项目状态)
+[![Status: P0 skeleton](https://img.shields.io/badge/status-P0%20skeleton-brightgreen.svg)](#项目状态)
 
-> **项目状态：设计阶段（v0.1）。** 本仓库当前交付的是**产品与技术设计文案**，代码尚未开始。所有命令、目录与接口均为设计目标，跑不通是正常的——请不要据此判断项目可用性。
+> **项目状态：P0 平台骨架已落地（2026-11）。** `server/` 可构建、可启动，33 个测试通过；P1 第一条闭环（建书 → 文字讲述 → 照片上传 → 查询）已跑通。**四端 `app/` 尚未开始**，本段之外的 UI 命令仍是设计目标。
 >
 > **P1 范围（2026-11 调整）**：先以**文字 + 照片**跑完整条出书链路（讲述 → 会话/记忆 → 成稿 → 整理 → 排版预览）；需要语音时用系统输入法听写，**原生录音/ASR 放到 P2**。见 [docs/13](docs/13-记忆与对话系统.md)、[docs/14](docs/14-书籍整理方案.md)。
 
@@ -101,28 +101,28 @@ flowchart LR
 
 ---
 
-## 快速开始（设计目标，代码尚未实现）
+## 快速开始（P0 服务端已可跑；四端 app/ 尚未开始）
 
 ```bash
-# 1. 起一套后端（M1 起可用；当前容器镜像尚未发布）
+# 1. 服务端本地开发（dev-lite：H2 + 本地文件存储，无需 Docker / 密钥）
+cd server
+./mvnw -B verify                                    # 33 个测试
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev-lite
+curl http://localhost:8080/api/v1/meta
+curl -H 'X-Demo-User: demo@echobook.local' http://localhost:8080/api/v1/books
+
+# 2. 容器方式（M1 起完整可用；当前镜像需本地构建）
 cp .env.example .env
-docker compose -f deploy/docker-compose.yml --profile local-ai up -d
+docker compose --env-file .env -f deploy/docker-compose.yml --profile local-ai up -d --build
 
-# 2. 前端（monorepo 在 app/）
-cd app && pnpm install
-pnpm dev:web        # 轻入口（长辈讲述 / 扫码播放）
-pnpm dev:desktop    # 桌面端
-pnpm tauri android dev   # 移动端
-
-# 3. 服务端本地开发（H2 + 本地文件 + Mock ASR/LLM）
-cd server && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev-lite
-curl -X POST http://localhost:8080/api/v1/dev/seed-demo   # 灌入示例书
-
-# 4. 端到端自检（M1 才有）
-cd server && ./mvnw verify && cd ../app && pnpm -r test
+# 3. 前端（monorepo 规划在 app/，尚未开始）
+# cd app && pnpm install
+# pnpm dev:web        # 轻入口（长辈讲述 / 扫码播放）
+# pnpm dev:desktop    # 桌面端
+# pnpm tauri android dev   # 移动端
 ```
 
-无 GPU / 无 API Key 也能开发：`dev-lite` profile 使用 H2 + 本地文件存储 + Mock ASR + Mock LLM。
+P0 的鉴权是占位：请求头 `X-Demo-User` 指定邮箱，缺省 `demo@echobook.local`（dev-lite 种子用户）。无 GPU / 无 API Key 也能开发。
 
 自托管完整指南：[docs/12-自托管部署设计](docs/12-自托管部署设计.md)。
 
