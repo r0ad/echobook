@@ -44,4 +44,4 @@
 - [x] 3.2 `AGENTS.md` 增「版本控制与合并」节：main 保护、change 分支、每任务一提交、完成后 `--no-ff` 合并、更新 main 并签出
 - [x] 3.3 `README.md` 快速开始改为 `cd server && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev-lite`
 - [x] 3.4 全量验证：`cd server && ./mvnw -B verify`、`python scripts/check_links.py`、`docker compose --env-file .env.example -f deploy/docker-compose.yml config`
-- [ ] 3.5 合并：`git merge --no-ff change/bootstrap-p0-skeleton` 到 main，签出 main，记录合并提交
+- [x] 3.5 合并：`git merge --no-ff change/bootstrap-p0-skeleton` 到 main，签出 main，记录合并提交（6c5549d）
