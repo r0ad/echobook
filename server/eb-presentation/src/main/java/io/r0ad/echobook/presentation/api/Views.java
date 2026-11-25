@@ -204,4 +204,42 @@ public final class Views {
           draft.id(), draft.version(), draft.title(), draft.createdAt());
     }
   }
+
+  public record OutlineStoryView(String id) {
+    public static OutlineStoryView of(io.r0ad.echobook.domain.outline.OutlineNode node) {
+      return new OutlineStoryView(node.storyId());
+    }
+  }
+
+  public record OutlineChapterView(
+      String theme, String title, int count, List<OutlineStoryView> stories) {
+  }
+
+  public record OutlineView(
+      String bookId,
+      int version,
+      Instant createdAt,
+      int totalStories,
+      List<OutlineChapterView> chapters,
+      List<String> gaps) {
+
+    public static OutlineView of(io.r0ad.echobook.domain.outline.Outline outline) {
+      List<OutlineChapterView> chapters = outline.chapters().stream()
+          .map(chapter -> new OutlineChapterView(
+              chapter.theme().name().toLowerCase(java.util.Locale.ROOT),
+              chapter.title(),
+              outline.storiesOf(chapter.id()).size(),
+              outline.storiesOf(chapter.id()).stream().map(OutlineStoryView::of).toList()))
+          .toList();
+      return new OutlineView(
+          outline.bookId(),
+          outline.version(),
+          outline.createdAt(),
+          outline.storyIds().size(),
+          chapters,
+          outline.gaps().stream()
+              .map(theme -> theme.name().toLowerCase(java.util.Locale.ROOT))
+              .toList());
+    }
+  }
 }

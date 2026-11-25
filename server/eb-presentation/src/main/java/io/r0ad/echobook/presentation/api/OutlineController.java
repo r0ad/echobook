@@ -1,0 +1,41 @@
+package io.r0ad.echobook.presentation.api;
+
+import io.r0ad.echobook.application.outline.OutlineService;
+import io.r0ad.echobook.common.ApiResponse;
+import io.r0ad.echobook.presentation.web.CurrentUserResolver;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1")
+public class OutlineController {
+
+  private final OutlineService outlines;
+  private final CurrentUserResolver currentUser;
+
+  public OutlineController(OutlineService outlines, CurrentUserResolver currentUser) {
+    this.outlines = outlines;
+    this.currentUser = currentUser;
+  }
+
+  @PostMapping("/books/{bookId}/outline:generate")
+  public ApiResponse<Views.OutlineView> generate(
+      @PathVariable String bookId, HttpServletRequest request) {
+    String userId = currentUser.resolve(request).id();
+    return ApiResponse.ok(Views.OutlineView.of(outlines.generate(userId, bookId)));
+  }
+
+  @GetMapping("/books/{bookId}/outline")
+  public ApiResponse<Views.OutlineView> get(
+      @PathVariable String bookId,
+      @RequestParam(name = "version", required = false) Integer version,
+      HttpServletRequest request) {
+    String userId = currentUser.resolve(request).id();
+    return ApiResponse.ok(Views.OutlineView.of(outlines.get(userId, bookId, version)));
+  }
+}

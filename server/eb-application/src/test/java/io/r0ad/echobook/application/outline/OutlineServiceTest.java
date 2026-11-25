@@ -1,0 +1,149 @@
+package io.r0ad.echobook.application.outline;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.r0ad.echobook.application.book.InMemoryBookRepository;
+import io.r0ad.echobook.application.story.InMemoryStoryRepository;
+import io.r0ad.echobook.common.BusinessException;
+import io.r0ad.echobook.common.ErrorCode;
+import io.r0ad.echobook.domain.book.Book;
+import io.r0ad.echobook.domain.outline.Outline;
+import io.r0ad.echobook.domain.outline.OutlineRepository;
+import io.r0ad.echobook.domain.outline.OutlineTheme;
+import io.r0ad.echobook.domain.story.Story;
+import io.r0ad.echobook.domain.story.StoryStatus;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class OutlineServiceTest {
+
+  private static final Instant NOW = Instant.parse("2026-11-25T04:00:00Z");
+  private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+
+  private InMemoryBookRepository books;
+  private InMemoryStoryRepository stories;
+  private InMemoryOutlineRepository outlines;
+  private OutlineService service;
+  private Book book;
+
+  @BeforeEach
+  void setUp() {
+    books = new InMemoryBookRepository();
+    stories = new InMemoryStoryRepository();
+    outlines = new InMemoryOutlineRepository();
+    service = new OutlineService(books, stories, outlines,
+        new KeywordOutlineThemeClassifier(), CLOCK);
+    book = books.seed("我的一生", "u1");
+  }
+
+  @Test
+  void generateGroupsStoriesByTheme() {
+    story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    story("进厂当了工人，跟着师傅学车床，一干就是十年。");
+    story("今天天气不错，出门走了走，心情也好了不少。");
+
+    Outline outline = service.generate("u1", book.id());
+
+    assertThat(outline.version()).isEqualTo(1);
+    assertThat(outline.chapters()).extracting(n -> n.theme().label())
+        .containsExactly("童年", "职业");
+    assertThat(outline.storyIds()).hasSize(2);
+    assertThat(outline.gaps()).hasSize(10).doesNotContain(OutlineTheme.CHILDHOOD, OutlineTheme.CAREER);
+  }
+
+  @Test
+  void secondGenerationIncrementsVersionAndKeepsOldOne() {
+    story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+
+    service.generate("u1", book.id());
+    Outline second = service.generate("u1", book.id());
+
+    assertThat(second.version()).isEqualTo(2);
+    assertThat(outlines.find(book.id(), 1)).isPresent();
+    assertThat(outlines.find(book.id(), 1).orElseThrow().version()).isEqualTo(1);
+  }
+
+  @Test
+  void nonMemberCannotGenerate() {
+    assertThatThrownBy(() -> service.generate("u2", book.id()))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+  }
+
+  @Test
+  void unknownBookIsNotFound() {
+    assertThatThrownBy(() -> service.generate("u1", "missing"))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+  }
+
+  @Test
+  void emptyBookProducesEmptyOutlineAndAllGaps() {
+    Outline outline = service.generate("u1", book.id());
+
+    assertThat(outline.chapters()).isEmpty();
+    assertThat(outline.gaps()).hasSize(12);
+  }
+
+  @Test
+  void getReturnsLatestOrSpecificVersion() {
+    story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    service.generate("u1", book.id());
+    service.generate("u1", book.id());
+
+    assertThat(service.get("u1", book.id(), null).version()).isEqualTo(2);
+    assertThat(service.get("u1", book.id(), 1).version()).isEqualTo(1);
+  }
+
+  @Test
+  void getWithoutOutlineIsNotFound() {
+    assertThatThrownBy(() -> service.get("u1", book.id(), null))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+  }
+
+  private Story story(String content) {
+    Story story = new Story(UUID.randomUUID().toString(), book.id(), "u1", content,
+        StoryStatus.DRAFT, content.length(), NOW, NOW);
+    stories.save(story);
+    return story;
+  }
+
+  static class InMemoryOutlineRepository implements OutlineRepository {
+
+    private final Map<String, Outline> outlines = new LinkedHashMap<>();
+
+    @Override
+    public void save(Outline outline) {
+      outlines.put(outline.bookId() + "#" + outline.version(), outline);
+    }
+
+    @Override
+    public Optional<Outline> find(String bookId, int version) {
+      return Optional.ofNullable(outlines.get(bookId + "#" + version));
+    }
+
+    @Override
+    public Optional<Outline> findLatest(String bookId) {
+      return outlines.values().stream()
+          .filter(o -> o.bookId().equals(bookId))
+          .max((a, b) -> Integer.compare(a.version(), b.version()));
+    }
+
+    @Override
+    public int nextVersion(String bookId) {
+      return findLatest(bookId).map(o -> o.version() + 1).orElse(1);
+    }
+  }
+}

@@ -7,6 +7,8 @@ import io.r0ad.echobook.application.draft.DraftService;
 import io.r0ad.echobook.application.draft.StubDraftGenerator;
 import io.r0ad.echobook.application.memory.MemoryService;
 import io.r0ad.echobook.application.memory.RuleBasedMemoryExtractor;
+import io.r0ad.echobook.application.outline.KeywordOutlineThemeClassifier;
+import io.r0ad.echobook.application.outline.OutlineService;
 import io.r0ad.echobook.application.story.StoryService;
 import io.r0ad.echobook.domain.asset.AssetRepository;
 import io.r0ad.echobook.domain.asset.AssetStorage;
@@ -17,6 +19,8 @@ import io.r0ad.echobook.domain.draft.DraftGenerator;
 import io.r0ad.echobook.domain.draft.DraftRepository;
 import io.r0ad.echobook.domain.memory.MemoryExtractor;
 import io.r0ad.echobook.domain.memory.MemoryRepository;
+import io.r0ad.echobook.domain.outline.OutlineGenerator;
+import io.r0ad.echobook.domain.outline.OutlineRepository;
 import io.r0ad.echobook.domain.story.StoryRepository;
 import io.r0ad.echobook.infrastructure.ai.AiProperties;
 import io.r0ad.echobook.infrastructure.ai.OpenAiReplyGenerator;
@@ -87,6 +91,21 @@ public class ApplicationConfig {
       ReplyGenerator generator,
       Clock clock) {
     return new ConversationService(books, stories, conversations, generator, clock, 3);
+  }
+
+  @Bean
+  public OutlineGenerator outlineGenerator() {
+    return new KeywordOutlineThemeClassifier();
+  }
+
+  @Bean
+  public OutlineService outlineService(
+      BookRepository books,
+      StoryRepository stories,
+      OutlineRepository outlines,
+      OutlineGenerator generator,
+      Clock clock) {
+    return new OutlineService(books, stories, outlines, generator, clock);
   }
 
   @Bean
