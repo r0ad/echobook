@@ -39,7 +39,8 @@
 
 ## M2 · Beta（第 4–5 月）
 
-- [ ] Tauri 四端：登录、书架、文字讲述、编辑、预览
+- [x] 桌面 + Web 界面：登录占位、书架、文字讲述/照片、会话、记忆、成稿、目录、PDF 预览（Vue 3 + Element Plus，Playwright 全链）
+- [ ] Tauri 四端打包：Android / iOS / macOS / Windows 安装包与商店材料
 - [ ] 原生 recorder 插件（桌面/Android/iOS，**P2 可选**；不启用则用系统输入法）
 - [ ] 二维码短链 + 扫码播放页（P1 先做「扫码看这页」）
 - [ ] 家人协作：邀请、投票、照片、留言

@@ -86,3 +86,7 @@ secrets/
 *.tmp
 *.bak
 ~$*
+
+# dev-lite 本地上传目录
+/server/data/
+/app/data/

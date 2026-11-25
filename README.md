@@ -11,7 +11,7 @@
 [![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](https://openjdk.org/projects/jdk/17/)
 [![Status: P0 skeleton](https://img.shields.io/badge/status-P0%20skeleton-brightgreen.svg)](#项目状态)
 
-> **项目状态：P0 平台骨架已落地（2026-11）。** `server/` 可构建、可启动，157 个测试通过（另有 1 条真实 LLM 全链冒烟默认排除）；P1 已跑通：建书 → 文字讲述/照片上传 → 查询 → 会话追问（HTTP E2E，含 SSE 回放）→ 记忆抽取/确认/书级查询 → 引用优先成稿（逐字出处、版本化）→ 12 主题目录（章节草案、缺口清单、版本化）→ PDF 预览（封面/目录/章节、字体守卫）；**一条全链 E2E** 串完整条主路径。**四端 `app/` 尚未开始**，本段之外的 UI 命令仍是设计目标。
+> **项目状态：P0 平台骨架 + 桌面/Web 界面已落地（2026-11）。** `server/` 可构建、可启动，157 个测试通过（另有 1 条真实 LLM 全链冒烟默认排除）；`app/` 是 Vue 3 + Element Plus 的界面，已接后端并跑通：建书 → 文字讲述/照片上传 → 会话追问（SSE）→ 记忆抽取/确认 → 引用优先成稿 → 12 主题目录 → PDF 预览下载；**Playwright 从界面走同一条全链**（Edge，1 条端到端）。Android/iOS 打包尚未开始，Tauri 桌面壳已通过 `cargo check`。
 >
 > **P1 范围（2026-11 调整）**：先以**文字 + 照片**跑完整条出书链路（讲述 → 会话/记忆 → 成稿 → 整理 → 排版预览）；需要语音时用系统输入法听写，**原生录音/ASR 放到 P2**。见 [docs/13](docs/13-记忆与对话系统.md)、[docs/14](docs/14-书籍整理方案.md)。
 
@@ -101,7 +101,7 @@ flowchart LR
 
 ---
 
-## 快速开始（P0 服务端已可跑；四端 app/ 尚未开始）
+## 快速开始（服务端 + 桌面/Web 界面已可跑；Android/iOS 尚未开始）
 
 ```bash
 # 1. 服务端本地开发（dev-lite：H2 + 本地文件存储，无需 Docker / 密钥）
@@ -116,10 +116,12 @@ cp .env.example .env
 docker compose --env-file .env -f deploy/docker-compose.yml --profile local-ai up -d --build
 
 # 3. 前端（monorepo 规划在 app/，尚未开始）
-# cd app && pnpm install
-# pnpm dev:web        # 轻入口（长辈讲述 / 扫码播放）
-# pnpm dev:desktop    # 桌面端
-# pnpm tauri android dev   # 移动端
+# 界面（另开终端；后端固定 18080，见下方端口说明）
+cd app && pnpm install
+pnpm dev              # http://127.0.0.1:5173
+# 先启动后端（当前终端或另一个终端）
+cd server && java -jar eb-bootstrap/target/eb-bootstrap-0.1.0-SNAPSHOT.jar \
+  --spring.profiles.active=dev-lite --server.port=18080
 ```
 
 P0 的鉴权是占位：请求头 `X-Demo-User` 指定邮箱，缺省 `demo@echobook.local`（dev-lite 种子用户）。无 GPU / 无 API Key 也能开发。

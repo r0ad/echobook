@@ -1,0 +1,146 @@
+:root {
+  color-scheme: light;
+  --ink: #2b2b2b;
+  --muted: #6b6b6b;
+  --paper: #fbf8f2;
+  --line: #e4ddd2;
+  --accent: #8a5a3b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.shell {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 0 20px 64px;
+}
+
+.topbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 0 14px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 22px;
+}
+
+.brand {
+  font-size: 20px;
+  letter-spacing: 0.08em;
+}
+
+.brand small {
+  color: var(--muted);
+  font-size: 12px;
+  margin-left: 8px;
+  letter-spacing: 0.02em;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 14px;
+}
+
+h1 {
+  font-size: 24px;
+  font-weight: 600;
+  margin: 6px 0 4px;
+}
+
+h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 26px 0 10px;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.card {
+  background: #fffdf9;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin: 12px 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.book-card {
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.book-card:hover {
+  border-color: var(--accent);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.quote {
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+  padding-left: 10px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.error {
+  margin: 12px 0;
+}
+
+pre {
+  white-space: pre-wrap;
+  font-family: inherit;
+}
+
+@media (max-width: 720px) {
+  .shell {
+    padding: 0 14px 48px;
+  }
+
+  .topbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
