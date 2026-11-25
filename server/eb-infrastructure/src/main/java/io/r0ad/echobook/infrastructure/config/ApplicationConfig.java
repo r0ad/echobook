@@ -3,6 +3,8 @@ package io.r0ad.echobook.infrastructure.config;
 import io.r0ad.echobook.application.asset.AssetService;
 import io.r0ad.echobook.application.book.BookService;
 import io.r0ad.echobook.application.conversation.ConversationService;
+import io.r0ad.echobook.application.draft.DraftService;
+import io.r0ad.echobook.application.draft.StubDraftGenerator;
 import io.r0ad.echobook.application.memory.MemoryService;
 import io.r0ad.echobook.application.memory.RuleBasedMemoryExtractor;
 import io.r0ad.echobook.application.story.StoryService;
@@ -11,6 +13,8 @@ import io.r0ad.echobook.domain.asset.AssetStorage;
 import io.r0ad.echobook.domain.book.BookRepository;
 import io.r0ad.echobook.domain.conversation.ConversationRepository;
 import io.r0ad.echobook.domain.conversation.ReplyGenerator;
+import io.r0ad.echobook.domain.draft.DraftGenerator;
+import io.r0ad.echobook.domain.draft.DraftRepository;
 import io.r0ad.echobook.domain.memory.MemoryExtractor;
 import io.r0ad.echobook.domain.memory.MemoryRepository;
 import io.r0ad.echobook.domain.story.StoryRepository;
@@ -83,5 +87,20 @@ public class ApplicationConfig {
       ReplyGenerator generator,
       Clock clock) {
     return new ConversationService(books, stories, conversations, generator, clock, 3);
+  }
+
+  @Bean
+  public DraftGenerator draftGenerator() {
+    return new StubDraftGenerator();
+  }
+
+  @Bean
+  public DraftService draftService(
+      BookRepository books,
+      StoryRepository stories,
+      DraftRepository drafts,
+      DraftGenerator generator,
+      Clock clock) {
+    return new DraftService(books, stories, drafts, generator, clock);
   }
 }

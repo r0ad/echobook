@@ -5,8 +5,12 @@ import io.r0ad.echobook.domain.asset.Asset;
 import io.r0ad.echobook.domain.book.Book;
 import io.r0ad.echobook.domain.conversation.Conversation;
 import io.r0ad.echobook.domain.conversation.Message;
+import io.r0ad.echobook.domain.draft.Draft;
+import io.r0ad.echobook.domain.draft.DraftParagraph;
+import io.r0ad.echobook.domain.draft.DraftWithParagraphs;
 import io.r0ad.echobook.domain.memory.Memory;
 import io.r0ad.echobook.domain.story.Story;
+import java.time.Instant;
 import java.util.List;
 
 public final class Views {
@@ -155,6 +159,49 @@ public final class Views {
           memory.status().name().toLowerCase(),
           memory.createdAt().toString(),
           memory.updatedAt().toString());
+    }
+  }
+
+  public record DraftParagraphView(
+      int orderNo, String text, String sourceQuote, boolean needsConfirmation) {
+
+    public static DraftParagraphView of(DraftParagraph paragraph) {
+      return new DraftParagraphView(
+          paragraph.orderNo(),
+          paragraph.text(),
+          paragraph.sourceQuote(),
+          paragraph.needsConfirmation());
+    }
+  }
+
+  public record DraftView(
+      String id,
+      String storyId,
+      int version,
+      String title,
+      String status,
+      String generatedBy,
+      Instant createdAt,
+      List<DraftParagraphView> paragraphs) {
+
+    public static DraftView of(DraftWithParagraphs value) {
+      return new DraftView(
+          value.draft().id(),
+          value.draft().storyId(),
+          value.draft().version(),
+          value.draft().title(),
+          value.draft().status().name(),
+          value.draft().generatedBy(),
+          value.draft().createdAt(),
+          value.paragraphs().stream().map(DraftParagraphView::of).toList());
+    }
+  }
+
+  public record DraftVersionView(String id, int version, String title, Instant createdAt) {
+
+    public static DraftVersionView of(Draft draft) {
+      return new DraftVersionView(
+          draft.id(), draft.version(), draft.title(), draft.createdAt());
     }
   }
 }
