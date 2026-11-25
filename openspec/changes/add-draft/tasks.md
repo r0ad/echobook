@@ -37,10 +37,10 @@
 
 ## 4. 文档、验证与合并
 
-- [ ] 4.1 文档同步
+- [x] 4.1 文档同步
   - Files: `docs/04-数据模型与接口契约.md`（V4/API）、`docs/05-AI能力设计.md`（成稿实现状态）、`README.md`（能力一句）
   - Verify: `python scripts/check_links.py`
-- [ ] 4.2 全量验证
+- [x] 4.2 全量验证
   - Verify: `cd server && ./mvnw -B verify`；`python scripts/check_links.py`；`docker compose --env-file .env.example -f deploy/docker-compose.yml config`；`openspec validate add-draft --strict`
 - [ ] 4.3 合并回 main
   - Verify: `git switch main && git merge --no-ff change/add-draft -m "merge: add-draft" && git worktree remove <worktree> && git switch main`
