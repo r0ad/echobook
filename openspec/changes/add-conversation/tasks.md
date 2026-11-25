@@ -32,7 +32,7 @@
 
 - [x] 5.1 文档同步：`docs/04` §2.5/§4.10 标注 UUID 主键与 P1 实现口径；`ROADMAP.md` M1 勾选会话；`README` 状态段补「会话追问」。
   - 验证：`python scripts/check_links.py`
-- [ ] 5.2 全量验证：`./mvnw -B verify`（含 E2E）、`docker compose --env-file .env.example config`、`openspec validate add-conversation --strict`。
+- [x] 5.2 全量验证：`./mvnw -B verify`（含 E2E）、`docker compose --env-file .env.example config`、`openspec validate add-conversation --strict`。
   - 验证：全部退出码 0，测试数 > 33
 - [x] 5.3 合并：`--no-ff` 合并回 main、删除 worktree、签出 main、勾选本文件并提交。
   - 验证：`git log --oneline --graph -6`、`git status --short`

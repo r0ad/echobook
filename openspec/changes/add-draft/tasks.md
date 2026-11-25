@@ -2,36 +2,36 @@
 
 ## 1. 领域与应用
 
-- [ ] 1.1 成稿领域模型与端口
+- [x] 1.1 成稿领域模型与端口
   - Files: `server/eb-domain/src/main/java/io/r0ad/echobook/domain/draft/{Draft,DraftParagraph,DraftRepository,DraftGenerator,GenerateDraftInput,GeneratedDraft,GeneratedParagraph,DraftWithParagraphs}.java`
   - Tests: `server/eb-domain/src/test/java/io/r0ad/echobook/domain/draft/DraftTest.java`
   - Verify: `cd server && ./mvnw -B -pl eb-domain test -Dtest=DraftTest`
-- [ ] 1.2 确定性成稿生成器
+- [x] 1.2 确定性成稿生成器
   - Files: `server/eb-application/src/main/java/io/r0ad/echobook/application/draft/StubDraftGenerator.java`
   - Tests: `server/eb-application/src/test/java/io/r0ad/echobook/application/draft/StubDraftGeneratorTest.java`
   - Verify: `cd server && ./mvnw -B -pl eb-application -am test -Dtest=StubDraftGeneratorTest`
-- [ ] 1.3 DraftService（成员校验、版本、出处校验、待确认标记）
+- [x] 1.3 DraftService（成员校验、版本、出处校验、待确认标记）
   - Files: `server/eb-application/src/main/java/io/r0ad/echobook/application/draft/DraftService.java`
   - Tests: `server/eb-application/src/test/java/io/r0ad/echobook/application/draft/{DraftServiceTest,InMemoryDraftRepository}.java`
   - Verify: `cd server && ./mvnw -B -pl eb-application -am test -Dtest=DraftServiceTest`
 
 ## 2. 持久化与装配
 
-- [ ] 2.1 Flyway V4 + JDBC 仓储
+- [x] 2.1 Flyway V4 + JDBC 仓储
   - Files: `server/eb-infrastructure/src/main/resources/db/migration/V4__draft.sql`、`server/eb-infrastructure/src/main/java/io/r0ad/echobook/infrastructure/persistence/JdbcDraftRepository.java`
   - Tests: `server/eb-infrastructure/src/test/java/io/r0ad/echobook/infrastructure/persistence/JdbcDraftRepositoryTest.java`
   - Verify: `cd server && ./mvnw -B -pl eb-infrastructure -am test -Dtest=JdbcDraftRepositoryTest`
-- [ ] 2.2 Bean 装配
+- [x] 2.2 Bean 装配
   - Files: `server/eb-infrastructure/src/main/java/io/r0ad/echobook/infrastructure/config/ApplicationConfig.java`
   - Verify: `cd server && ./mvnw -B -DskipTests compile`
 
 ## 3. HTTP
 
-- [ ] 3.1 DraftController 与视图
+- [x] 3.1 DraftController 与视图
   - Files: `server/eb-presentation/src/main/java/io/r0ad/echobook/presentation/api/{DraftController,Views}.java`
   - Tests: `server/eb-presentation/src/test/java/io/r0ad/echobook/presentation/api/DraftControllerTest.java`
   - Verify: `cd server && ./mvnw -B -pl eb-presentation -am test -Dtest=DraftControllerTest`
-- [ ] 3.2 HTTP 级 E2E
+- [x] 3.2 HTTP 级 E2E
   - Files: `server/eb-bootstrap/src/test/java/io/r0ad/echobook/bootstrap/DraftE2ETest.java`
   - Verify: `cd server && ./mvnw -B -pl eb-bootstrap -am test -Dtest=DraftE2ETest`
 
