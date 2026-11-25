@@ -29,6 +29,7 @@
 
   <properties>
     <java.version>17</java.version>
+    <surefire.excludedGroups>real-llm</surefire.excludedGroups>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <archunit.version>1.4.1</archunit.version>
@@ -72,6 +73,7 @@
           <artifactId>maven-surefire-plugin</artifactId>
           <configuration>
             <argLine>-Dfile.encoding=UTF-8</argLine>
+            <excludedGroups>${surefire.excludedGroups}</excludedGroups>
           </configuration>
         </plugin>
       </plugins>

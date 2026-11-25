@@ -25,12 +25,12 @@
 
 - [x] 4.1 `ConversationE2ETest`（`webEnvironment=RANDOM_PORT` + `HttpClient`）：建书 → 写含「城南电影院」的讲述 → 开会话 → 发消息 → 断言回复引用该片段 → GET 会话 → pause → 继续一条。
   - 验证：`cd server && ./mvnw -B -pl eb-bootstrap -Dtest=ConversationE2ETest test`
-- [ ] 4.2 `RealLlmSmokeTest`（`@Tag("real-llm")`，`@EnabledIfEnvironmentVariable`）：`DEEPSEEK_API_KEY` 存在时用 `deepseek-v4-flash` 真实调用一次；surefire 默认 `excludedGroups=real-llm`。
+- [x] 4.2 `RealLlmSmokeTest`（`@Tag("real-llm")`，`@EnabledIfEnvironmentVariable`）：`DEEPSEEK_API_KEY` 存在时用 `deepseek-v4-flash` 真实调用一次；surefire 默认 `excludedGroups=real-llm`。
   - 验证（有 key）：`cd server && DEEPSEEK_API_KEY=... ./mvnw -B -pl eb-bootstrap -Dgroups=real-llm -DexcludedGroups= -Dtest=RealLlmSmokeTest test`
 
 ## 5. 收尾
 
-- [ ] 5.1 文档同步：`docs/04` §2.5/§4.10 标注 UUID 主键与 P1 实现口径；`ROADMAP.md` M1 勾选会话；`README` 状态段补「会话追问」。
+- [x] 5.1 文档同步：`docs/04` §2.5/§4.10 标注 UUID 主键与 P1 实现口径；`ROADMAP.md` M1 勾选会话；`README` 状态段补「会话追问」。
   - 验证：`python scripts/check_links.py`
 - [ ] 5.2 全量验证：`./mvnw -B verify`（含 E2E）、`docker compose --env-file .env.example config`、`openspec validate add-conversation --strict`。
   - 验证：全部退出码 0，测试数 > 33
