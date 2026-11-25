@@ -212,3 +212,19 @@ pre {
     display: none;
   }
 }
+
+.server-test {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.server-result {
+  font-size: 13px;
+}
+.server-result.ok {
+  color: #2f9e44;
+}
+.server-result.fail {
+  color: #c92a2a;
+}
