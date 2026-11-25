@@ -9,6 +9,8 @@ import io.r0ad.echobook.application.memory.MemoryService;
 import io.r0ad.echobook.application.memory.RuleBasedMemoryExtractor;
 import io.r0ad.echobook.application.outline.KeywordOutlineThemeClassifier;
 import io.r0ad.echobook.application.outline.OutlineService;
+import io.r0ad.echobook.application.render.PreviewRenderer;
+import io.r0ad.echobook.application.render.PreviewService;
 import io.r0ad.echobook.application.story.StoryService;
 import io.r0ad.echobook.domain.asset.AssetRepository;
 import io.r0ad.echobook.domain.asset.AssetStorage;
@@ -25,6 +27,7 @@ import io.r0ad.echobook.domain.story.StoryRepository;
 import io.r0ad.echobook.infrastructure.ai.AiProperties;
 import io.r0ad.echobook.infrastructure.ai.OpenAiReplyGenerator;
 import io.r0ad.echobook.infrastructure.ai.StubReplyGenerator;
+import io.r0ad.echobook.infrastructure.render.PdfBoxPreviewRenderer;
 import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -111,6 +114,20 @@ public class ApplicationConfig {
   @Bean
   public DraftGenerator draftGenerator() {
     return new StubDraftGenerator();
+  }
+
+  @Bean
+  public PreviewRenderer previewRenderer() {
+    return new PdfBoxPreviewRenderer();
+  }
+
+  @Bean
+  public PreviewService previewService(
+      BookRepository books,
+      StoryRepository stories,
+      OutlineRepository outlines,
+      PreviewRenderer renderer) {
+    return new PreviewService(books, stories, outlines, renderer);
   }
 
   @Bean

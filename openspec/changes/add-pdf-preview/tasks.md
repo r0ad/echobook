@@ -9,9 +9,9 @@
 
 ## 2. 基础设施
 
-- [ ] 2.1 PDFBox 依赖 + `CjkFontResolver` + `PdfBoxPreviewRenderer`（封面/目录/章节/折行/分页）
+- [x] 2.1 PDFBox 依赖 + `CjkFontResolver` + `PdfBoxPreviewRenderer`（封面/目录/章节/折行/分页）
   - 验证：`./mvnw -B -pl eb-infrastructure -am test -Dtest=PdfBoxPreviewRendererTest`
-- [ ] 2.2 Bean 装配与错误码：`EB-40402`、`EB-50302`
+- [x] 2.2 Bean 装配与错误码：`EB-40402`、`EB-50302`
   - 验证：`./mvnw -B -pl eb-infrastructure -am test -DskipTests=false`
 
 ## 3. HTTP 与 E2E
