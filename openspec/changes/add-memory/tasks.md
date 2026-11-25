@@ -42,6 +42,6 @@
   - Verify: `python scripts/check_links.py`
 - [x] 4.2 全量验证
   - Verify: `cd server && ./mvnw -B verify`；`python scripts/check_links.py`；`docker compose --env-file .env.example -f deploy/docker-compose.yml config`；`openspec validate add-memory --strict`
-- [ ] 4.3 合并回 main
+- [x] 4.3 合并回 main
   - Verify: `git switch main && git merge --no-ff change/add-memory -m "merge: add-memory" && git worktree remove .worktrees/add-memory && git switch main`
   - 合并后勾选本文件全部条目并提交 `docs(spec): 勾选 add-memory 完成`
