@@ -23,6 +23,6 @@
 
 ## 4. 文档与收尾
 
-- [ ] 4.1 文档同步：docs/04（端点/错误码）、docs/06（字体与预览边界）、README（测试数与能力）、ROADMAP
+- [x] 4.1 文档同步：docs/04（端点/错误码）、docs/06（字体与预览边界）、README（测试数与能力）、ROADMAP
 - [ ] 4.2 全量验证：`./mvnw -B verify`、links、compose config、`openspec validate add-pdf-preview --strict`
 - [ ] 4.3 合并 main、删 worktree、勾选本文件
