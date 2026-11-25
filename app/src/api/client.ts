@@ -26,6 +26,49 @@ export function apiBaseUrl(): string {
 }
 const DEMO_USER = import.meta.env.VITE_DEMO_USER || 'demo@echobook.local'
 
+export interface ProbeResult {
+  ok: boolean
+  message: string
+}
+
+/** 只探测，不保存：让用户在写入 localStorage 前确认地址可达。 */
+export async function probeServer(base: string): Promise<ProbeResult> {
+  const root = base.trim().replace(/\/+$/, '')
+  if (!/^https?:\/\//i.test(root)) {
+    return { ok: false, message: '地址需要以 http:// 或 https:// 开头' }
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 5000)
+  try {
+    const response = await fetch(`${root}/api/v1/meta`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    })
+    if (!response.ok) {
+      return { ok: false, message: `HTTP ${response.status}` }
+    }
+    const body = (await response.json().catch(() => null)) as
+      | { data?: { app?: string; version?: string } }
+      | null
+    const app = body?.data?.app || ''
+    const version = body?.data?.version || ''
+    if (!app) {
+      return { ok: false, message: '响应不是回声册接口' }
+    }
+    const label = app === 'echobook' ? '回声册' : app
+    return { ok: true, message: `连接成功 · ${label} ${version || '未知版本'}` }
+  } catch {
+    return {
+      ok: false,
+      message: controller.signal.aborted
+        ? '连接超时（5 秒）'
+        : '网络不可达，检查地址与后端是否启动',
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 interface Envelope<T> {
   code: string
   message: string
