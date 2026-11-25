@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+.playwright/
+test-results/
+playwright-report/
+src-tauri/target/
+src-tauri/gen/
+data/

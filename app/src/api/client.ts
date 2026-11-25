@@ -1,0 +1,229 @@
+import type {
+  Asset,
+  Book,
+  Conversation,
+  ConversationDetail,
+  ConversationTurn,
+  Draft,
+  DraftVersion,
+  Memory,
+  Outline,
+  PreviewResult,
+  Story,
+} from './types'
+
+const BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const DEMO_USER = import.meta.env.VITE_DEMO_USER || 'demo@echobook.local'
+
+interface Envelope<T> {
+  code: string
+  message: string
+  data: T
+  requestId: string
+}
+
+export class ApiError extends Error {
+  readonly code: string
+  readonly status: number
+  readonly requestId: string
+
+  constructor(message: string, code: string, status: number, requestId: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = code
+    this.status = status
+    this.requestId = requestId
+  }
+
+  get display(): string {
+    const parts = [this.message]
+    if (this.code) parts.push(`（${this.code}）`)
+    if (this.requestId) parts.push(`请求号 ${this.requestId}`)
+    return parts.join(' ')
+  }
+}
+
+function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return { 'X-Demo-User': DEMO_USER, ...extra }
+}
+
+async function parseError(response: Response): Promise<ApiError> {
+  let code = `HTTP_${response.status}`
+  let message = `请求失败（${response.status}）`
+  let requestId = response.headers.get('X-Request-Id') || ''
+  try {
+    const body = await response.json()
+    code = body.code || code
+    message = body.message || message
+    requestId = body.requestId || requestId
+  } catch {
+    // keep defaults
+  }
+  return new ApiError(message, code, response.status, requestId)
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: authHeaders({
+      'Content-Type': 'application/json',
+      ...(init.headers as Record<string, string> | undefined),
+    }),
+  })
+  if (!response.ok) throw await parseError(response)
+  const body = (await response.json()) as Envelope<T>
+  if (body.code !== '0') {
+    throw new ApiError(body.message, body.code, response.status, body.requestId)
+  }
+  return body.data
+}
+
+export const api = {
+  listBooks: () => request<Book[]>('/api/v1/books'),
+
+  createBook: (title: string, subtitle = '', dedication = '') =>
+    request<Book>('/api/v1/books', {
+      method: 'POST',
+      body: JSON.stringify({ title, subtitle, dedication }),
+    }),
+
+  getBook: (bookId: string) => request<Book>(`/api/v1/books/${bookId}`),
+
+  listStories: (bookId: string) => request<Story[]>(`/api/v1/books/${bookId}/stories`),
+
+  addStory: (bookId: string, content: string) =>
+    request<Story>(`/api/v1/books/${bookId}/stories`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    }),
+
+  uploadAsset: async (bookId: string, file: File): Promise<Asset> => {
+    const form = new FormData()
+    form.append('file', file)
+    const response = await fetch(`${BASE}/api/v1/books/${bookId}/assets`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: form,
+    })
+    if (!response.ok) throw await parseError(response)
+    const body = (await response.json()) as Envelope<Asset>
+    if (body.code !== '0') throw new ApiError(body.message, body.code, response.status, body.requestId)
+    return body.data
+  },
+
+  createConversation: (bookId: string) =>
+    request<Conversation>(`/api/v1/books/${bookId}/conversations`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
+  getConversation: (conversationId: string) =>
+    request<ConversationDetail>(`/api/v1/conversations/${conversationId}`),
+
+  postMessage: (conversationId: string, content: string) =>
+    request<ConversationTurn>(`/api/v1/conversations/${conversationId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    }),
+
+  pauseConversation: (conversationId: string) =>
+    request<Conversation>(`/api/v1/conversations/${conversationId}:pause`, { method: 'POST' }),
+
+  extractMemories: (storyId: string) =>
+    request<Memory[]>(`/api/v1/stories/${storyId}:extract-memories`, { method: 'POST' }),
+
+  listMemories: (bookId: string, status?: string) =>
+    request<Memory[]>(
+      `/api/v1/books/${bookId}/memories${status ? `?status=${encodeURIComponent(status)}` : ''}`,
+    ),
+
+  confirmMemory: (memoryId: string) =>
+    request<Memory>(`/api/v1/memories/${memoryId}:confirm`, { method: 'POST' }),
+
+  dismissMemory: (memoryId: string) =>
+    request<Memory>(`/api/v1/memories/${memoryId}:dismiss`, { method: 'POST' }),
+
+  generateDraft: (storyId: string) =>
+    request<Draft>(`/api/v1/stories/${storyId}:generate-draft`, { method: 'POST' }),
+
+  getDraft: (draftId: string) => request<Draft>(`/api/v1/drafts/${draftId}`),
+
+  listDrafts: (storyId: string) => request<DraftVersion[]>(`/api/v1/stories/${storyId}/drafts`),
+
+  generateOutline: (bookId: string) =>
+    request<Outline>(`/api/v1/books/${bookId}/outline:generate`, { method: 'POST' }),
+
+  getOutline: (bookId: string, version?: number) =>
+    request<Outline>(`/api/v1/books/${bookId}/outline${version ? `?version=${version}` : ''}`),
+
+  renderPreview: async (bookId: string): Promise<PreviewResult> => {
+    const response = await fetch(`${BASE}/api/v1/books/${bookId}:render-preview`, {
+      method: 'POST',
+      headers: authHeaders(),
+    })
+    if (!response.ok) throw await parseError(response)
+    const pages = Number(response.headers.get('X-Preview-Pages') || '0')
+    return { blob: await response.blob(), pages }
+  },
+
+  assetUrl: (path: string) => (path.startsWith('http') ? path : `${BASE}${path}`),
+}
+
+export interface StreamHandlers {
+  onState?: (state: string) => void
+  onDelta?: (text: string) => void
+  onDone?: (messageId: string) => void
+  onError?: (error: Error) => void
+}
+
+/** 读取服务端 SSE（conversation.state / message.delta / message.done）。 */
+export async function streamConversation(
+  conversationId: string,
+  handlers: StreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  const response = await fetch(`${BASE}/api/v1/conversations/${conversationId}/stream`, {
+    headers: authHeaders({ Accept: 'text/event-stream' }),
+    signal,
+  })
+  if (!response.ok) throw await parseError(response)
+  if (!response.body) throw new Error('浏览器不支持流式响应')
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let eventName = ''
+
+  const dispatch = (event: string, data: string) => {
+    let payload: Record<string, unknown> = {}
+    try {
+      payload = data ? JSON.parse(data) : {}
+    } catch {
+      return
+    }
+    if (event === 'conversation.state') handlers.onState?.(String(payload.state ?? ''))
+    if (event === 'message.delta') handlers.onDelta?.(String(payload.text ?? ''))
+    if (event === 'message.done') handlers.onDone?.(String(payload.messageId ?? ''))
+  }
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let index = buffer.indexOf('\n\n')
+      while (index >= 0) {
+        const chunk = buffer.slice(0, index)
+        buffer = buffer.slice(index + 2)
+        eventName = ''
+        for (const line of chunk.split('\n')) {
+          if (line.startsWith('event:')) eventName = line.slice(6).trim()
+          else if (line.startsWith('data:')) dispatch(eventName, line.slice(5).trim())
+        }
+        index = buffer.indexOf('\n\n')
+      }
+    }
+  } catch (error) {
+    if ((error as Error).name !== 'AbortError') handlers.onError?.(error as Error)
+  }
+}

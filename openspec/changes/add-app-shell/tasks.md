@@ -2,17 +2,17 @@
 
 ## 1. 工程骨架
 
-- [ ] 1.1 创建 `app/`（package.json、Vite、TS、Pinia、Router、Element Plus、`index.html`、`vite.config.ts`），`pnpm install` 成功、`pnpm build` 通过
-- [ ] 1.2 实现 API 客户端（信封解包、`X-Demo-User`、`ApiError`、requestId）、布局与路由（书架/讲述/会话/记忆/成稿/目录/预览），`pnpm build` 通过
+- [x] 1.1 创建 `app/`（package.json、Vite、TS、Pinia、Router、Element Plus、`index.html`、`vite.config.ts`），`pnpm install` 成功、`pnpm build` 通过
+- [x] 1.2 实现 API 客户端（信封解包、`X-Demo-User`、`ApiError`、requestId）、布局与路由（书架/讲述/会话/记忆/成稿/目录/预览），`pnpm build` 通过
 
 ## 2. 主路径页面
 
-- [ ] 2.1 书架页：列表、空状态、建书表单、错误重试；`pnpm build` 通过
-- [ ] 2.2 讲述页：文字提交、照片上传、篇目列表、字数校验；`pnpm build` 通过
-- [ ] 2.3 会话页：创建会话、发消息、SSE 流式显示、暂停、刷新恢复；`pnpm build` 通过
-- [ ] 2.4 记忆页：抽取、待确认/已确认筛选、确认/忽略；`pnpm build` 通过
-- [ ] 2.5 成稿页：生成、逐段出处、版本切换；`pnpm build` 通过
-- [ ] 2.6 目录页与预览页：生成目录、缺口展示、PDF 页数与下载；`pnpm build` 通过
+- [x] 2.1 书架页：列表、空状态、建书表单、错误重试；`pnpm build` 通过
+- [x] 2.2 讲述页：文字提交、照片上传、篇目列表、字数校验；`pnpm build` 通过
+- [x] 2.3 会话页：创建会话、发消息、SSE 流式显示、暂停、刷新恢复；`pnpm build` 通过
+- [x] 2.4 记忆页：抽取、待确认/已确认筛选、确认/忽略；`pnpm build` 通过
+- [x] 2.5 成稿页：生成、逐段出处、版本切换；`pnpm build` 通过
+- [x] 2.6 目录页与预览页：生成目录、缺口展示、PDF 页数与下载；`pnpm build` 通过
 
 ## 3. 桌面壳与 E2E
 
