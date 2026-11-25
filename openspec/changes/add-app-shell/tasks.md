@@ -23,4 +23,4 @@
 
 - [x] 4.1 文档：README 增加界面跑通步骤、ROADMAP 标记客户端第一阶段、AGENTS 计数更新
 - [x] 4.2 全量验证：`pnpm build`、`pnpm e2e`、`./mvnw -B verify`、`check_links.py`、compose config、`openspec validate --strict`
-- [ ] 4.3 `--no-ff` 合并 main、删 worktree、勾选本文件并提交
+- [x] 4.3 `--no-ff` 合并 main、删 worktree、勾选本文件并提交
