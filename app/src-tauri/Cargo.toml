@@ -1,9 +1,13 @@
 [package]
 name = "echobook"
 version = "0.1.0"
-description = "EchoBook desktop shell"
+description = "EchoBook desktop and mobile shell"
 edition = "2021"
 rust-version = "1.77"
+
+[lib]
+name = "echobook_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
