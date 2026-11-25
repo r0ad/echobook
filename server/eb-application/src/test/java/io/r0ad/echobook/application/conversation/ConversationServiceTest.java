@@ -1,0 +1,200 @@
+package io.r0ad.echobook.application.conversation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.r0ad.echobook.application.book.InMemoryBookRepository;
+import io.r0ad.echobook.application.story.InMemoryStoryRepository;
+import io.r0ad.echobook.common.BusinessException;
+import io.r0ad.echobook.common.ErrorCode;
+import io.r0ad.echobook.domain.conversation.Conversation;
+import io.r0ad.echobook.domain.conversation.ConversationState;
+import io.r0ad.echobook.domain.conversation.MessageRole;
+import io.r0ad.echobook.domain.conversation.ReplyGenerator;
+import io.r0ad.echobook.domain.story.Story;
+import io.r0ad.echobook.domain.story.StoryStatus;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class ConversationServiceTest {
+
+  private static final Instant NOW = Instant.parse("2026-11-25T00:00:00Z");
+  private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+
+  private InMemoryBookRepository books;
+  private InMemoryStoryRepository stories;
+  private InMemoryConversationRepository conversations;
+  private ConversationService service;
+  private String bookId;
+
+  @BeforeEach
+  void setUp() {
+    books = new InMemoryBookRepository();
+    stories = new InMemoryStoryRepository();
+    conversations = new InMemoryConversationRepository();
+    service =
+        new ConversationService(
+            books,
+            stories,
+            conversations,
+            prompt -> new ReplyGenerator.Reply("那年你常去「" + quote(prompt) + "」吗？", false, "stub"),
+            CLOCK,
+            3);
+    bookId = books.seed("我的一生", "u1").id();
+  }
+
+  private static String quote(ReplyGenerator.Prompt prompt) {
+    return prompt.recentStories().isEmpty() ? "老地方" : "城南电影院";
+  }
+
+  @Test
+  void createRequiresMember() {
+    Conversation conversation = service.create("u1", bookId, null);
+    assertThat(conversation.bookId()).isEqualTo(bookId);
+    assertThat(conversation.state()).isEqualTo(ConversationState.IDLE);
+
+    assertThatThrownBy(() -> service.create("u2", bookId, null))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+  }
+
+  @Test
+  void postMessageStoresUserAndAssistantUnderSameTurn() {
+    Conversation conversation = service.create("u1", bookId, null);
+    seedStory("小时候最难忘的是去城南电影院看露天电影，散场时天上都是星星。");
+
+    ConversationTurn turn = service.postMessage("u1", conversation.id(), "  后来呢？  ");
+
+    assertThat(turn.userMessage().content()).isEqualTo("后来呢？");
+    assertThat(turn.userMessage().role()).isEqualTo(MessageRole.USER);
+    assertThat(turn.reply().role()).isEqualTo(MessageRole.ASSISTANT);
+    assertThat(turn.userMessage().turnId()).isEqualTo(turn.reply().turnId());
+    assertThat(conversations.listMessages(conversation.id(), 10)).hasSize(2);
+    assertThat(turn.conversation().state()).isEqualTo(ConversationState.IDLE);
+  }
+
+  @Test
+  void fourthMessageClosesConversationWithoutExtraAssistant() {
+    Conversation conversation = service.create("u1", bookId, null);
+    seedStory("小时候最难忘的是去城南电影院看露天电影，散场时天上都是星星。");
+
+    service.postMessage("u1", conversation.id(), "第一段");
+    service.postMessage("u1", conversation.id(), "第二段");
+    service.postMessage("u1", conversation.id(), "第三段");
+    ConversationTurn fourth = service.postMessage("u1", conversation.id(), "第四段");
+
+    assertThat(fourth.reply().role()).isEqualTo(MessageRole.SYSTEM);
+    assertThat(fourth.reply().content()).contains("今天先到这");
+    assertThat(fourth.conversation().state()).isEqualTo(ConversationState.FINISHED);
+    assertThat(conversations.countAssistantMessages(conversation.id())).isEqualTo(3);
+  }
+
+  @Test
+  void blankMessageRejected() {
+    Conversation conversation = service.create("u1", bookId, null);
+
+    assertThatThrownBy(() -> service.postMessage("u1", conversation.id(), "   "))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_FAILED);
+  }
+
+  @Test
+  void generatorFailureFallsBackAndStillPersists() {
+    Conversation conversation = service.create("u1", bookId, null);
+    ReplyGenerator broken =
+        prompt -> {
+          throw new IllegalStateException("boom");
+        };
+    ConversationService fallbackService =
+        new ConversationService(
+            books, stories, conversations, broken, CLOCK, 3);
+
+    ConversationTurn turn = fallbackService.postMessage("u1", conversation.id(), "那年我十岁");
+
+    assertThat(turn.reply().content()).startsWith("[降级]");
+    assertThat(conversations.listMessages(conversation.id(), 10)).hasSize(2);
+  }
+
+  @Test
+  void pauseKeepsLastTurnAndAllowsContinue() {
+    Conversation conversation = service.create("u1", bookId, null);
+    seedStory("小时候最难忘的是去城南电影院看露天电影，散场时天上都是星星。");
+    ConversationTurn first = service.postMessage("u1", conversation.id(), "那年的夏天");
+
+    Conversation paused = service.pause("u1", conversation.id());
+    assertThat(paused.state()).isEqualTo(ConversationState.PAUSED);
+    assertThat(paused.lastTurnId()).isEqualTo(first.userMessage().turnId());
+
+    ConversationTurn resumed = service.postMessage("u1", conversation.id(), "后来呢");
+    assertThat(resumed.conversation().state()).isIn(ConversationState.IDLE, ConversationState.PAUSED);
+  }
+
+  private void seedStory(String content) {
+    stories.save(
+        new Story(
+            java.util.UUID.randomUUID().toString(),
+            bookId,
+            "u1",
+            content,
+            StoryStatus.DONE,
+            content.length(),
+            NOW,
+            NOW));
+  }
+
+  static final class InMemoryConversationRepository
+      implements io.r0ad.echobook.domain.conversation.ConversationRepository {
+
+    private final List<Conversation> conversations = new ArrayList<>();
+    private final List<io.r0ad.echobook.domain.conversation.Message> messages = new ArrayList<>();
+
+    @Override
+    public void save(Conversation conversation) {
+      conversations.removeIf(c -> c.id().equals(conversation.id()));
+      conversations.add(conversation);
+    }
+
+    @Override
+    public java.util.Optional<Conversation> findById(String id) {
+      return conversations.stream().filter(c -> c.id().equals(id)).findFirst();
+    }
+
+    @Override
+    public void append(io.r0ad.echobook.domain.conversation.Message message) {
+      messages.add(message);
+    }
+
+    @Override
+    public List<io.r0ad.echobook.domain.conversation.Message> listMessages(String conversationId, int limit) {
+      return messages.stream()
+          .filter(m -> m.conversationId().equals(conversationId))
+          .limit(limit)
+          .toList();
+    }
+
+    @Override
+    public int countAssistantMessages(String conversationId) {
+      return (int)
+          messages.stream()
+              .filter(m -> m.conversationId().equals(conversationId))
+              .filter(m -> m.role() == MessageRole.ASSISTANT)
+              .count();
+    }
+
+    @Override
+    public java.util.Optional<io.r0ad.echobook.domain.conversation.Message> findLastAssistantMessage(
+        String conversationId) {
+      return messages.stream()
+          .filter(m -> m.conversationId().equals(conversationId))
+          .filter(m -> m.role() == MessageRole.ASSISTANT)
+          .reduce((a, b) -> b);
+    }
+  }
+}

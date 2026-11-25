@@ -4,7 +4,7 @@
 
 - [x] 1.1 领域模型与端口：`Conversation`、`Message`、`ConversationState`、`MessageRole`、`ConversationRepository`（保存/查询/追加消息/统计 assistant 数/更新状态/记录 lastTurnId）、`ReplyGenerator`；先写 `ConversationTest` / `MessageTest` 失败用例。
   - 验证：`cd server && ./mvnw -B -pl eb-domain test`（先红后绿）
-- [ ] 1.2 应用服务：`ConversationService.create/get/postMessage/pause`，成员校验、1–2000 字校验、追问上限 3、轮次生成；先写 `ConversationServiceTest`（内存仓储 + fake generator）。
+- [x] 1.2 应用服务：`ConversationService.create/detail/lastAssistant/postMessage/pause`，成员校验、1–2000 字校验、追问上限 3、轮次生成；先写 `ConversationServiceTest`（内存仓储 + fake generator）。
   - 验证：`cd server && ./mvnw -B -pl eb-application test`
 
 ## 2. 持久化与模型适配

@@ -1,0 +1,180 @@
+package io.r0ad.echobook.application.conversation;
+
+import io.r0ad.echobook.common.BusinessException;
+import io.r0ad.echobook.common.ErrorCode;
+import io.r0ad.echobook.domain.book.Book;
+import io.r0ad.echobook.domain.book.BookRepository;
+import io.r0ad.echobook.domain.conversation.Conversation;
+import io.r0ad.echobook.domain.conversation.ConversationRepository;
+import io.r0ad.echobook.domain.conversation.ConversationState;
+import io.r0ad.echobook.domain.conversation.Message;
+import io.r0ad.echobook.domain.conversation.ReplyGenerator;
+import io.r0ad.echobook.domain.story.Story;
+import io.r0ad.echobook.domain.story.StoryRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+/** 会话的应用服务：成员校验、只追加消息、追问上限、降级与暂停。 */
+public class ConversationService {
+
+  private static final int RECENT_STORY_LIMIT = 3;
+  private static final int STORY_EXCERPT_LIMIT = 300;
+  private static final int MESSAGE_PAGE_LIMIT = 100;
+  private static final String CLOSING =
+      "今天先到这，你讲的这些我都记下了。下次想接着讲，随时点开。";
+  private static final String FALLBACK_PREFIX = "[降级] ";
+
+  private final BookRepository books;
+  private final StoryRepository stories;
+  private final ConversationRepository conversations;
+  private final ReplyGenerator generator;
+  private final Clock clock;
+  private final int maxReplies;
+
+  public ConversationService(
+      BookRepository books,
+      StoryRepository stories,
+      ConversationRepository conversations,
+      ReplyGenerator generator,
+      Clock clock,
+      int maxReplies) {
+    this.books = books;
+    this.stories = stories;
+    this.conversations = conversations;
+    this.generator = generator;
+    this.clock = clock;
+    this.maxReplies = Math.max(1, maxReplies);
+  }
+
+  public Conversation create(String userId, String bookId, String storytellerId) {
+    if (!books.isMember(bookId, userId)) {
+      throw new BusinessException(ErrorCode.NOT_FOUND, "书不存在");
+    }
+    Instant now = clock.instant();
+    Conversation conversation =
+        Conversation.create(UUID.randomUUID().toString(), bookId, storytellerId, now);
+    conversations.save(conversation);
+    return conversation;
+  }
+
+  public ConversationDetail detail(String userId, String conversationId) {
+    Conversation conversation = requireConversation(userId, conversationId);
+    return new ConversationDetail(
+        conversation, conversations.listMessages(conversation.id(), MESSAGE_PAGE_LIMIT));
+  }
+
+  public Message lastAssistant(String userId, String conversationId) {
+    requireConversation(userId, conversationId);
+    return conversations.findLastAssistantMessage(conversationId).orElse(null);
+  }
+
+  public ConversationTurn postMessage(String userId, String conversationId, String content) {
+    Conversation conversation = requireConversation(userId, conversationId);
+    String text = content == null ? "" : content.strip();
+    if (text.isEmpty() || text.length() > Message.MAX_CONTENT_LENGTH) {
+      throw new BusinessException(
+          ErrorCode.VALIDATION_FAILED, "消息不能为空，且最多 " + Message.MAX_CONTENT_LENGTH + " 个字符");
+    }
+
+    Instant now = clock.instant();
+    String turnId = UUID.randomUUID().toString();
+    Message userMessage =
+        Message.user(UUID.randomUUID().toString(), conversationId, turnId, text, now);
+    conversations.append(userMessage);
+
+    int answered = conversations.countAssistantMessages(conversationId);
+    if (answered >= maxReplies) {
+      Message closing =
+          Message.system(UUID.randomUUID().toString(), conversationId, turnId, CLOSING, now);
+      conversations.append(closing);
+      Conversation finished =
+          conversation.withLastTurn(turnId, now).withState(ConversationState.FINISHED, now);
+      conversations.save(finished);
+      return new ConversationTurn(finished, userMessage, closing);
+    }
+
+    String replyText = generateReply(conversation, text, answered, now);
+    Message reply =
+        Message.assistant(UUID.randomUUID().toString(), conversationId, turnId, replyText, now);
+    conversations.append(reply);
+
+    Conversation updated = conversation.withLastTurn(turnId, now).withState(ConversationState.IDLE, now);
+    conversations.save(updated);
+    return new ConversationTurn(updated, userMessage, reply);
+  }
+
+  public Conversation pause(String userId, String conversationId) {
+    Conversation conversation = requireConversation(userId, conversationId);
+    Conversation paused = conversation.withState(ConversationState.PAUSED, clock.instant());
+    conversations.save(paused);
+    return paused;
+  }
+
+  private Conversation requireConversation(String userId, String conversationId) {
+    Conversation conversation =
+        conversations
+            .findById(conversationId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "会话不存在"));
+    if (!books.isMember(conversation.bookId(), userId)) {
+      throw new BusinessException(ErrorCode.NOT_FOUND, "会话不存在");
+    }
+    return conversation;
+  }
+
+  private String generateReply(Conversation conversation, String text, int answered, Instant now) {
+    List<Story> recent =
+        stories.findByBookId(conversation.bookId()).stream()
+            .sorted(Comparator.comparing(Story::createdAt).reversed())
+            .limit(RECENT_STORY_LIMIT)
+            .toList();
+    List<String> excerpts =
+        recent.stream().map(story -> excerpt(story.content())).toList();
+    String bookTitle =
+        books.findById(conversation.bookId()).map(Book::title).orElse("这本书");
+    ReplyGenerator.Prompt prompt =
+        new ReplyGenerator.Prompt(bookTitle, excerpts, text, answered + 1);
+    try {
+      ReplyGenerator.Reply reply = generator.generate(prompt);
+      if (reply == null || reply.text() == null || reply.text().isBlank()) {
+        return fallback(recent);
+      }
+      String value = reply.text().strip();
+      return value.length() > Message.MAX_CONTENT_LENGTH
+          ? value.substring(0, Message.MAX_CONTENT_LENGTH)
+          : value;
+    } catch (RuntimeException e) {
+      return fallback(recent);
+    }
+  }
+
+  private String fallback(List<Story> recent) {
+    String quote = recent.isEmpty() ? "这一段" : quoteFrom(recent.get(0).content());
+    return FALLBACK_PREFIX + "我先记下你说的这段。可以再讲讲「" + quote + "」当时的样子吗？";
+  }
+
+  private static String excerpt(String content) {
+    if (content == null) {
+      return "";
+    }
+    String stripped = content.strip();
+    return stripped.length() > STORY_EXCERPT_LIMIT
+        ? stripped.substring(0, STORY_EXCERPT_LIMIT)
+        : stripped;
+  }
+
+  private static String quoteFrom(String content) {
+    String stripped = content == null ? "" : content.strip();
+    if (stripped.isEmpty()) {
+      return "这一段";
+    }
+    int start = Math.max(0, stripped.length() - 8);
+    String tail = stripped.substring(start);
+    while (!tail.isEmpty() && "，。！？、；：“”‘’…".indexOf(tail.charAt(tail.length() - 1)) >= 0) {
+      tail = tail.substring(0, tail.length() - 1);
+    }
+    return tail.length() >= 2 ? tail : "这一段";
+  }
+}
