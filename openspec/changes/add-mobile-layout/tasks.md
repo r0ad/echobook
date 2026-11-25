@@ -5,4 +5,4 @@
 - [x] 1.3 `playwright.config.ts` 增加 `mobile` project；新增 `e2e/mobile-shell.spec.ts`（先跑失败，再通过）
 - [x] 2.1 同步 `app/README.md`、`README.md`、`ROADMAP.md`、`AGENTS.md` 的状态与验证命令
 - [x] 2.2 全量验证：`pnpm test`、`pnpm build`、`pnpm e2e`（桌面+mobile）、`mvnw -B verify`、`check_links.py`、compose config、`openspec validate --strict`
-- [ ] 2.3 `--no-ff` 合并 main、删 worktree、签出 main、勾选提交
+- [x] 2.3 `--no-ff` 合并 main、删 worktree、签出 main、勾选提交
