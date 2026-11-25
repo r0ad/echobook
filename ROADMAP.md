@@ -41,9 +41,10 @@
 
 - [x] 桌面 + Web 界面：登录占位、书架、文字讲述/照片、会话、记忆、成稿、目录、PDF 预览（Vue 3 + Element Plus，Playwright 全链）
 - [x] Android debug APK（`pnpm tauri android build --debug --apk`，aapt2 断言包名/版本/minSdk）
+- [x] Android release AAB（签名变量驱动，缺变量则未签名；`check_android_release.sh --require-signed`）
 - [x] Windows 桌面安装包（NSIS + MSI，未签名，本地验证）
 - [x] 移动端窄屏布局（Vant Tabbar，390×844 Playwright 用例）
-- [ ] Tauri 发布剩余：Android release 签名、iOS（需 macOS）、macOS 公证、Windows 代码签名与商店材料
+- [ ] Tauri 发布剩余：Android 正式签名/上架材料、iOS（需 macOS）、macOS 公证、Windows 代码签名与商店材料
 - [ ] 原生 recorder 插件（桌面/Android/iOS，**P2 可选**；不启用则用系统输入法）
 - [ ] 二维码短链 + 扫码播放页（P1 先做「扫码看这页」）
 - [ ] 家人协作：邀请、投票、照片、留言

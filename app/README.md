@@ -68,6 +68,37 @@ pnpm tauri android build --debug --apk --target aarch64
 - debug 构建会打开 `usesCleartextTraffic`（Tauri 生成的 Gradle 配置按 debug/release 区分），release 保持默认禁止明文。
 - 构建若报 MSVC `D8050`（命令行过长/C 调试记录），把 `CARGO_TARGET_DIR` 指到短路径（如 `I:/eb-target`）并设 `CARGO_PROFILE_DEV_DEBUG=0`。
 
+## Android release（签名 AAB）
+
+签名材料只从环境变量读，keystore 不进仓库。缺任一变量时 `tauri android build` 仍会成功，但产物未签名，Gradle 日志会明确提示「release 产物未签名，不能上架」。
+
+```bash
+# 1) 准备 keystore（只做一次；别提交）
+keytool -genkeypair -v -keystore release.jks -alias echobook \
+  -keyalg RSA -keysize 2048 -validity 10000
+
+# 2) 导出签名变量（本地临时；CI 用 secret）
+export ECHOBOOK_ANDROID_KEYSTORE_PATH="I:/path/to/release.jks"
+export ECHOBOOK_ANDROID_KEY_ALIAS="echobook"
+export ECHOBOOK_ANDROID_KEYSTORE_PASSWORD="<store-pass>"
+export ECHOBOOK_ANDROID_KEY_PASSWORD="<key-pass>"
+
+# 3) 构建 AAB（默认产物）与 release APK
+cd app
+pnpm tauri android build --target aarch64
+
+# 4) 断言 AAB 存在、>1MB、已签名
+bash ../scripts/check_android_release.sh --require-signed
+```
+
+产物：
+
+- AAB：`src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab`
+- APK：`src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`
+
+`check_android_release.sh` 用 `jarsigner -verify` 的退出码判断签名；自签名证书会出现 PKIX 警告，脚本按「本地/自签名证书」提示，不代表可以直接上架——正式发布要换成 Google Play 认可的签名密钥。
+CI 中把四个变量放进 secret，并把 keystore base64 解码到 runner 的临时目录，构建后立即删除。
+
 ## iOS（需要 macOS）
 
 Windows 无法生成 iOS 工程或构建。到 macOS 上（Xcode + Command Line Tools）：
