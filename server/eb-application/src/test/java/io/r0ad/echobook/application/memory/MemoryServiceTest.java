@@ -1,0 +1,148 @@
+package io.r0ad.echobook.application.memory;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.r0ad.echobook.application.book.BookService;
+import io.r0ad.echobook.application.book.InMemoryBookRepository;
+import io.r0ad.echobook.application.story.InMemoryStoryRepository;
+import io.r0ad.echobook.application.story.StoryService;
+import io.r0ad.echobook.common.BusinessException;
+import io.r0ad.echobook.domain.book.Book;
+import io.r0ad.echobook.domain.memory.CandidateMemory;
+import io.r0ad.echobook.domain.memory.ExtractionInput;
+import io.r0ad.echobook.domain.memory.Memory;
+import io.r0ad.echobook.domain.memory.MemoryExtractor;
+import io.r0ad.echobook.domain.memory.MemoryStatus;
+import io.r0ad.echobook.domain.memory.MemoryType;
+import io.r0ad.echobook.domain.story.Story;
+import io.r0ad.echobook.domain.story.StoryStatus;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class MemoryServiceTest {
+
+  private static final Instant NOW = Instant.parse("2026-11-25T03:00:00Z");
+  private static final String CONTENT = "小时候父亲带我去城南电影院看电影，那天下着小雨。";
+
+  private InMemoryBookRepository bookRepository;
+  private InMemoryStoryRepository storyRepository;
+  private InMemoryMemoryRepository memoryRepository;
+  private BookService bookService;
+  private StoryService storyService;
+  private Book book;
+  private Story story;
+
+  @BeforeEach
+  void setUp() {
+    Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+    bookRepository = new InMemoryBookRepository();
+    storyRepository = new InMemoryStoryRepository();
+    memoryRepository = new InMemoryMemoryRepository();
+    bookService = new BookService(bookRepository, clock);
+    storyService = new StoryService(storyRepository, bookService, clock);
+    book = bookService.create("u1", "我的一生", null, null);
+    story = storyService.add(book.id(), "u1", CONTENT, StoryStatus.DRAFT);
+  }
+
+  @Test
+  void extractsCandidatesWithQuoteFromStory() {
+    MemoryExtractor extractor = input -> List.of(
+        new CandidateMemory(MemoryType.PERSON, "父亲", "小时候父亲带我去城南电影院看电影"),
+        new CandidateMemory(MemoryType.PLACE, "城南电影院", "小时候父亲带我去城南电影院看电影"));
+    MemoryService service = service(extractor);
+
+    List<Memory> memories = service.extract("u1", story.id());
+
+    assertThat(memories).hasSize(2);
+    assertThat(memories).allSatisfy(m -> {
+      assertThat(m.status()).isEqualTo(MemoryStatus.PENDING);
+      assertThat(m.bookId()).isEqualTo(book.id());
+      assertThat(CONTENT).contains(m.quote());
+    });
+  }
+
+  @Test
+  void skipsCandidateWhoseQuoteIsNotInStory() {
+    MemoryExtractor extractor =
+        input -> List.of(new CandidateMemory(MemoryType.PERSON, "母亲", "母亲在家做饭"));
+    MemoryService service = service(extractor);
+
+    assertThat(service.extract("u1", story.id())).isEmpty();
+    assertThat(memoryRepository.listByStory(story.id())).isEmpty();
+  }
+
+  @Test
+  void repeatedExtractionKeepsExistingStatusAndDoesNotDuplicate() {
+    MemoryExtractor extractor = input ->
+        List.of(new CandidateMemory(MemoryType.PLACE, "城南电影院", "小时候父亲带我去城南电影院看电影"));
+    MemoryService service = service(extractor);
+    Memory first = service.extract("u1", story.id()).get(0);
+    service.confirm("u1", first.id());
+
+    List<Memory> again = service.extract("u1", story.id());
+
+    assertThat(again).hasSize(1);
+    assertThat(again.get(0).status()).isEqualTo(MemoryStatus.CONFIRMED);
+    assertThat(memoryRepository.listByStory(story.id())).hasSize(1);
+  }
+
+  @Test
+  void confirmAndDismissAreIdempotent() {
+    MemoryExtractor extractor = input ->
+        List.of(new CandidateMemory(MemoryType.PERSON, "父亲", "小时候父亲带我去城南电影院看电影"));
+    MemoryService service = service(extractor);
+    Memory memory = service.extract("u1", story.id()).get(0);
+
+    Memory confirmed = service.confirm("u1", memory.id());
+    Memory confirmedAgain = service.confirm("u1", memory.id());
+
+    assertThat(confirmed.status()).isEqualTo(MemoryStatus.CONFIRMED);
+    assertThat(confirmedAgain.status()).isEqualTo(MemoryStatus.CONFIRMED);
+    assertThat(service.dismiss("u1", memory.id()).status()).isEqualTo(MemoryStatus.DISMISSED);
+    assertThat(service.dismiss("u1", memory.id()).status()).isEqualTo(MemoryStatus.DISMISSED);
+  }
+
+  @Test
+  void defaultListExcludesDismissed() {
+    MemoryExtractor extractor = input -> List.of(
+        new CandidateMemory(MemoryType.PERSON, "父亲", "小时候父亲带我去城南电影院看电影"),
+        new CandidateMemory(MemoryType.PLACE, "城南电影院", "小时候父亲带我去城南电影院看电影"));
+    MemoryService service = service(extractor);
+    List<Memory> memories = service.extract("u1", story.id());
+    service.confirm("u1", memories.get(0).id());
+    service.dismiss("u1", memories.get(1).id());
+
+    assertThat(service.list("u1", book.id(), null))
+        .extracting(Memory::status)
+        .containsExactly(MemoryStatus.CONFIRMED);
+    assertThat(service.list("u1", book.id(), List.of(MemoryStatus.DISMISSED))).hasSize(1);
+  }
+
+  @Test
+  void nonMemberCannotExtractOrList() {
+    MemoryService service = service(input -> List.of());
+
+    assertThatThrownBy(() -> service.extract("u2", story.id()))
+        .isInstanceOf(BusinessException.class);
+    assertThatThrownBy(() -> service.list("u2", book.id(), null))
+        .isInstanceOf(BusinessException.class);
+  }
+
+  @Test
+  void unknownStoryIsNotFound() {
+    MemoryService service = service(input -> List.of());
+
+    assertThatThrownBy(() -> service.extract("u1", "missing-story"))
+        .isInstanceOf(BusinessException.class);
+  }
+
+  private MemoryService service(MemoryExtractor extractor) {
+    return new MemoryService(bookService, storyRepository, memoryRepository, extractor,
+        Clock.fixed(NOW, ZoneOffset.UTC));
+  }
+}
