@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
 
-import { apiBaseUrl } from './api/client'
+import { apiBaseUrl, probeServer, type ProbeResult } from './api/client'
 import { API_BASE_STORAGE_KEY, resolveApiBase } from './lib/endpoint'
 
 const route = useRoute()
@@ -31,10 +31,13 @@ function bookPath(suffix: string) {
 const serverDialog = ref(false)
 const serverInput = ref('')
 const currentBase = ref('')
+const probing = ref(false)
+const probeResult = ref<ProbeResult | null>(null)
 
 function openServerDialog() {
   serverInput.value = localStorage.getItem(API_BASE_STORAGE_KEY) || ''
   currentBase.value = apiBaseUrl() || '同源（开发代理）'
+  probeResult.value = null
   serverDialog.value = true
 }
 
@@ -53,6 +56,16 @@ function saveServerBase() {
   currentBase.value = normalized
   serverDialog.value = false
   ElMessage.success(`后端地址已保存：${normalized}`)
+}
+
+async function testServer() {
+  probing.value = true
+  probeResult.value = null
+  try {
+    probeResult.value = await probeServer(serverInput.value || apiBaseUrl())
+  } finally {
+    probing.value = false
+  }
 }
 
 function clearServerBase() {
@@ -93,7 +106,11 @@ function clearServerBase() {
 
     <el-dialog v-model="serverDialog" title="后端地址" width="440px" append-to-body>
       <p class="server-hint">留空表示同源（开发时由 Vite 代理转发）。桌面应用请填写可访问的后端，例如 http://127.0.0.1:18080。</p>
-      <el-input v-model="serverInput" placeholder="http://127.0.0.1:18080" clearable />
+      <el-input v-model="serverInput" placeholder="http://127.0.0.1:18080" clearable @input="probeResult = null" />
+      <div class="server-test">
+        <el-button :loading="probing" size="small" @click="testServer">测试连接</el-button>
+        <span v-if="probeResult" :class="['server-result', probeResult.ok ? 'ok' : 'fail']">{{ probeResult.message }}</span>
+      </div>
       <p class="server-current">当前生效：{{ currentBase }}</p>
       <template #footer>
         <el-button @click="clearServerBase">清除</el-button>
