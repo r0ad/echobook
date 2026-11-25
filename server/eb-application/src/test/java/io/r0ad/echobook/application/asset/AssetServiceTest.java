@@ -1,0 +1,128 @@
+package io.r0ad.echobook.application.asset;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.r0ad.echobook.application.book.BookService;
+import io.r0ad.echobook.application.book.InMemoryBookRepository;
+import io.r0ad.echobook.common.BusinessException;
+import io.r0ad.echobook.common.ErrorCode;
+import io.r0ad.echobook.domain.asset.Asset;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import javax.imageio.ImageIO;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class AssetServiceTest {
+
+  private InMemoryAssetRepository assets;
+  private InMemoryAssetStorage storage;
+  private AssetService service;
+  private String bookId;
+
+  @BeforeEach
+  void setUp() {
+    InMemoryBookRepository books = new InMemoryBookRepository();
+    assets = new InMemoryAssetRepository();
+    storage = new InMemoryAssetStorage();
+    service = new AssetService(
+        assets, new BookService(books, InMemoryBookRepository.fixedClock()), storage,
+        InMemoryBookRepository.fixedClock());
+    bookId = books.seed("给妈妈的书", "u1").id();
+  }
+
+  @Test
+  void uploadsPngAndRecordsMetadata() throws Exception {
+    Asset asset = service.upload(bookId, "u1", "ma.png", "image/png", png(2, 3));
+
+    assertThat(asset.mime()).isEqualTo("image/png");
+    assertThat(asset.sizeBytes()).isEqualTo(png(2, 3).length);
+    assertThat(asset.width()).isEqualTo(2);
+    assertThat(asset.height()).isEqualTo(3);
+    assertThat(asset.sha256()).hasSize(64);
+    assertThat(storage.load(asset.storageKey())).isNotEmpty();
+  }
+
+  @Test
+  void rejectsOversizedFile() {
+    byte[] tooLarge = new byte[AssetService.MAX_BYTES + 1];
+
+    assertThatThrownBy(() -> service.upload(bookId, "u1", "big.png", "image/png", tooLarge))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.PAYLOAD_TOO_LARGE);
+  }
+
+  @Test
+  void rejectsUnsupportedMedia() {
+    assertThatThrownBy(() -> service.upload(bookId, "u1", "a.txt", "text/plain", "hello".getBytes()))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.UNSUPPORTED_MEDIA);
+  }
+
+  @Test
+  void rejectsNonMember() throws Exception {
+    assertThatThrownBy(() -> service.upload(bookId, "u2", "ma.png", "image/png", png(1, 1)))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+  }
+
+  @Test
+  void memberCanReadContent() throws Exception {
+    Asset asset = service.upload(bookId, "u1", "ma.png", "image/png", png(1, 1));
+
+    assertThat(service.content(asset.id(), "u1")).isNotEmpty();
+    assertThatThrownBy(() -> service.content(asset.id(), "u2"))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+  }
+
+  private static byte[] png(int width, int height) throws Exception {
+    BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    ImageIO.write(image, "png", out);
+    return out.toByteArray();
+  }
+
+  static class InMemoryAssetRepository implements io.r0ad.echobook.domain.asset.AssetRepository {
+    private final Map<String, Asset> assets = new HashMap<>();
+
+    @Override
+    public void save(Asset asset) {
+      assets.put(asset.id(), asset);
+    }
+
+    @Override
+    public Optional<Asset> findById(String assetId) {
+      return Optional.ofNullable(assets.get(assetId));
+    }
+  }
+
+  static class InMemoryAssetStorage implements io.r0ad.echobook.domain.asset.AssetStorage {
+    private final Map<String, byte[]> files = new HashMap<>();
+
+    @Override
+    public String store(String bookId, String assetId, String extension, byte[] content) {
+      String key = bookId + "/" + assetId + "." + extension;
+      files.put(key, content);
+      return key;
+    }
+
+    @Override
+    public byte[] load(String storageKey) {
+      return files.get(storageKey);
+    }
+
+    @Override
+    public boolean exists(String storageKey) {
+      return files.containsKey(storageKey);
+    }
+  }
+}
