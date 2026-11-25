@@ -2,7 +2,7 @@
 
 > **读者**：在本仓库工作的 AI 代理（DSH / Claude Code / Codex / Cursor 等）与人类贡献者。
 > **优先级**：用户当轮明确指令 > 本文件 > Superpowers 技能 > 模型默认习惯。
-> **当前阶段**：v0.1 设计文档阶段，**尚无 `server/` 与 `app/` 代码**；README 里的运行命令是设计目标，不是已实现能力。
+> **当前阶段**：P0 平台骨架已落地（2026-11-25）。`server/` 可构建、可启动，33 个测试通过；P1 第一条闭环（建书 → 文字讲述 → 照片上传 → 查询）已跑通；**四端 `app/` 尚未开始**。
 > **一句话**：**OpenSpec 决定「做什么、算做完」；Superpowers 决定「怎么想、怎么建、怎么验」。**
 
 ---
@@ -241,6 +241,23 @@ openspec archive "<change-id>" -y
 
 一个 PR 只做一个 change。需要同时改两个 capability 时，先问是否拆成两个 change；确实耦合才合并，并在 proposal 写明。
 
+### 5.1 版本控制与合并（每次 change 都执行）
+
+- `main` 只接受合并提交，不直接在 `main` 上开发或提交（初始设计文档那次提交是历史例外）。
+- **每完成一个任务就提交一次**，提交信息带任务编号：`feat(platform-foundation): 1.2 统一响应信封`；不要攒到最后一次提交。
+- 全部任务完成、`./mvnw -B verify` 与文档检查通过后，按顺序执行：
+
+```bash
+git switch main
+git merge --no-ff change/<change-id> -m "merge: <change-id>"
+git worktree remove .worktrees/<change-id>
+git switch main          # 确保最后停在 main
+```
+
+- 合并后勾选 `openspec/changes/<change-id>/tasks.md` 并提交；确认无遗漏后再由用户决定 `openspec archive`。
+- **不 push、不打 tag、不动远端**，除非用户明确要求。
+- 收尾汇报必须贴 `git log --oneline --graph -8` 与 `git status --short` 的真实输出。
+
 ---
 
 ## 6. 技能路由表
@@ -366,21 +383,18 @@ reuse lint            # SPDX 头与许可证
 
 ---
 
-## 11. 首次初始化清单（仓库当前尚未执行）
+## 11. 初始化状态（已于 2026-11-25 执行）
 
 ```bash
-# 1) 版本库
-git init
-git add -A
-git commit -m "chore: initial design docs and open-source governance"
+# 已完成，不要重复执行：
+#   git init -b main && git add -A && git commit -m "chore: initial design docs ..."
+#   openspec init --tools dsh --language zh-CN --scope project --no-animation
+#   openspec/config.yaml 的 context 已写入项目定位、P1 范围、技术栈、groupId、许可证边界
 
-# 2) OpenSpec（会创建 openspec/ 与工具说明；不要手写这些文件）
-openspec init --tools dsh --language zh-CN --scope project
-openspec list --json          # 确认 root 不为 null
-# 在 openspec/config.yaml 的 context 写入：项目定位、P1 范围、技术栈、许可证边界
-
-# 3) 自检
-python scripts/check_links.py
+# 新克隆后的自检：
+openspec list --json          # root 不为 null
+python scripts/check_links.py # 0 坏链
+cd server && ./mvnw -B verify # 33 个测试
 ```
 
 > `openspec init` 可能会向 `AGENTS.md` 追加受管区块；保留本文件的流程约定，让受管区块单独存在，不要重复粘贴 OpenSpec 的命令说明。

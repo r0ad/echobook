@@ -1,0 +1,52 @@
+package io.r0ad.echobook.presentation.api;
+
+import io.r0ad.echobook.application.book.BookService;
+import io.r0ad.echobook.common.ApiResponse;
+import io.r0ad.echobook.domain.book.Book;
+import io.r0ad.echobook.domain.user.User;
+import io.r0ad.echobook.presentation.web.CurrentUserResolver;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/books")
+public class BookController {
+
+  private final BookService books;
+  private final CurrentUserResolver currentUser;
+
+  public BookController(BookService books, CurrentUserResolver currentUser) {
+    this.books = books;
+    this.currentUser = currentUser;
+  }
+
+  @GetMapping
+  public ApiResponse<List<Views.BookView>> list(HttpServletRequest request) {
+    User user = currentUser.resolve(request);
+    return ApiResponse.ok(books.listForUser(user.id()).stream().map(Views.BookView::of).toList());
+  }
+
+  @PostMapping
+  public ResponseEntity<ApiResponse<Views.BookView>> create(
+      @Valid @RequestBody CreateBookRequest body, HttpServletRequest request) {
+    User user = currentUser.resolve(request);
+    Book book = books.create(user.id(), body.title(), body.subtitle(), body.dedication());
+    return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(Views.BookView.of(book)));
+  }
+
+  @GetMapping("/{bookId}")
+  public ApiResponse<Views.BookView> get(
+      @PathVariable String bookId, HttpServletRequest request) {
+    User user = currentUser.resolve(request);
+    return ApiResponse.ok(Views.BookView.of(books.getForMember(bookId, user.id())));
+  }
+}
