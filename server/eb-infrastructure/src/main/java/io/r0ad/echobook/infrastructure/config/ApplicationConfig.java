@@ -3,12 +3,16 @@ package io.r0ad.echobook.infrastructure.config;
 import io.r0ad.echobook.application.asset.AssetService;
 import io.r0ad.echobook.application.book.BookService;
 import io.r0ad.echobook.application.conversation.ConversationService;
+import io.r0ad.echobook.application.memory.MemoryService;
+import io.r0ad.echobook.application.memory.RuleBasedMemoryExtractor;
 import io.r0ad.echobook.application.story.StoryService;
 import io.r0ad.echobook.domain.asset.AssetRepository;
 import io.r0ad.echobook.domain.asset.AssetStorage;
 import io.r0ad.echobook.domain.book.BookRepository;
 import io.r0ad.echobook.domain.conversation.ConversationRepository;
 import io.r0ad.echobook.domain.conversation.ReplyGenerator;
+import io.r0ad.echobook.domain.memory.MemoryExtractor;
+import io.r0ad.echobook.domain.memory.MemoryRepository;
 import io.r0ad.echobook.domain.story.StoryRepository;
 import io.r0ad.echobook.infrastructure.ai.AiProperties;
 import io.r0ad.echobook.infrastructure.ai.OpenAiReplyGenerator;
@@ -54,6 +58,21 @@ public class ApplicationConfig {
     return properties.usable()
         ? new OpenAiReplyGenerator(properties, builder)
         : new StubReplyGenerator();
+  }
+
+  @Bean
+  public MemoryExtractor memoryExtractor() {
+    return new RuleBasedMemoryExtractor();
+  }
+
+  @Bean
+  public MemoryService memoryService(
+      BookService books,
+      StoryRepository stories,
+      MemoryRepository memories,
+      MemoryExtractor extractor,
+      Clock clock) {
+    return new MemoryService(books, stories, memories, extractor, clock);
   }
 
   @Bean
