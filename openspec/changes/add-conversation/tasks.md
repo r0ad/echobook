@@ -9,21 +9,21 @@
 
 ## 2. 持久化与模型适配
 
-- [ ] 2.1 Flyway `V2__conversation.sql`（`eb_conversation`、`eb_message`）与 `JdbcConversationRepository`；H2/MySQL 兼容。
+- [x] 2.1 Flyway `V2__conversation.sql`（`eb_conversation`、`eb_message`）与 `JdbcConversationRepository`；H2/MySQL 兼容。
   - 验证：`cd server && ./mvnw -B -pl eb-infrastructure test`（含仓储集成测试，H2）
-- [ ] 2.2 `StubReplyGenerator` + `OpenAiReplyGenerator`（`RestClient`，超时 8s，失败返回 `[降级]`）+ `AiProperties` 配置绑定；用 JDK `HttpServer` 写成功/超时两个失败测试。
+- [x] 2.2 `StubReplyGenerator` + `OpenAiReplyGenerator`（`RestClient`，超时 8s，失败返回 `[降级]`）+ `AiProperties` 配置绑定；用 JDK `HttpServer` 写成功/超时两个失败测试。
   - 验证：`cd server && ./mvnw -B -pl eb-infrastructure test`
 
 ## 3. HTTP 接口
 
-- [ ] 3.1 控制器：`POST /books/{bookId}/conversations`、`GET /conversations/{id}`、`POST /conversations/{id}/messages`、`POST /conversations/{id}:pause`；DTO + 成员/404/400 映射。
+- [x] 3.1 控制器：`POST /books/{bookId}/conversations`、`GET /conversations/{id}`、`POST /conversations/{id}/messages`、`POST /conversations/{id}:pause`；DTO + 成员/404/400 映射。
   - 验证：`cd server && ./mvnw -B -pl eb-presentation test`
-- [ ] 3.2 SSE：`GET /conversations/{id}/stream` 回放最后一条 assistant 消息，事件序列 `conversation.state` → `message.delta`* → `message.done`；无 assistant 时先补一条。
+- [x] 3.2 SSE：`GET /conversations/{id}/stream` 回放最后一条 assistant 消息，事件序列 `conversation.state` → `message.delta`* → `message.done`；无 assistant 时先补一条。
   - 验证：MockMvc 测试断言 `text/event-stream` 与事件名
 
 ## 4. 端到端验收
 
-- [ ] 4.1 `ConversationE2ETest`（`webEnvironment=RANDOM_PORT` + `HttpClient`）：建书 → 写含「城南电影院」的讲述 → 开会话 → 发消息 → 断言回复引用该片段 → GET 会话 → pause → 继续一条。
+- [x] 4.1 `ConversationE2ETest`（`webEnvironment=RANDOM_PORT` + `HttpClient`）：建书 → 写含「城南电影院」的讲述 → 开会话 → 发消息 → 断言回复引用该片段 → GET 会话 → pause → 继续一条。
   - 验证：`cd server && ./mvnw -B -pl eb-bootstrap -Dtest=ConversationE2ETest test`
 - [ ] 4.2 `RealLlmSmokeTest`（`@Tag("real-llm")`，`@EnabledIfEnvironmentVariable`）：`DEEPSEEK_API_KEY` 存在时用 `deepseek-v4-flash` 真实调用一次；surefire 默认 `excludedGroups=real-llm`。
   - 验证（有 key）：`cd server && DEEPSEEK_API_KEY=... ./mvnw -B -pl eb-bootstrap -Dgroups=real-llm -DexcludedGroups= -Dtest=RealLlmSmokeTest test`
