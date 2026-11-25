@@ -27,4 +27,4 @@
 
 - [x] 4.1 文档同步：docs/04（实现口径）、docs/14（实现进度）、README（能力与测试数）、ROADMAP
 - [x] 4.2 全量验证：`./mvnw -B verify`、`python scripts/check_links.py`、compose config、`openspec validate add-outline --strict`
-- [ ] 4.3 合并：`git switch main && git merge --no-ff change/add-outline`，删 worktree，勾选本文件并提交
+- [x] 4.3 合并：`git switch main && git merge --no-ff change/add-outline`，删 worktree，勾选本文件并提交
