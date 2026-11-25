@@ -11,7 +11,7 @@
 [![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](https://openjdk.org/projects/jdk/17/)
 [![Status: P0 skeleton](https://img.shields.io/badge/status-P0%20skeleton-brightgreen.svg)](#项目状态)
 
-> **项目状态：P0 平台骨架 + 桌面/Web 界面已落地（2026-11）。** `server/` 可构建、可启动，157 个测试通过（另有 1 条真实 LLM 全链冒烟默认排除）；`app/` 是 Vue 3 + Element Plus 的界面，已接后端并跑通：建书 → 文字讲述/照片上传 → 会话追问（SSE）→ 记忆抽取/确认 → 引用优先成稿 → 12 主题目录 → PDF 预览下载；**Playwright 从界面走同一条全链**（Edge，1 条端到端）；窄屏（390×844）有独立移动端用例与 Vant 底部导航。Android debug APK 已构建并通过 aapt2 校验（包名 `cn.echobook.app`、minSdk 24）；release AAB 已用临时证书签名并通过 `jarsigner` 校验（签名材料只读环境变量，正式签名走 CI secret）；iOS 配置已就绪，构建需 macOS（未验证）；Tauri 桌面壳已通过 `cargo check`，Windows NSIS/MSI 安装包已构建（未签名，本地验证）。
+> **项目状态：P0 平台骨架 + 桌面/Web 界面已落地（2026-11）。** `server/` 可构建、可启动，157 个测试通过（另有 1 条真实 LLM 全链冒烟默认排除）；`app/` 是 Vue 3 + Element Plus 的界面，已接后端并跑通：建书 → 文字讲述/照片上传 → 会话追问（SSE）→ 记忆抽取/确认 → 引用优先成稿 → 12 主题目录 → PDF 预览下载；**Playwright 从界面走同一条全链**（Edge，1 条端到端）；窄屏（390×844）有独立移动端用例与 Vant 底部导航。Android debug APK 已构建并通过 aapt2 校验（包名 `cn.echobook.app`、minSdk 24）；release AAB 已用临时证书签名并通过 `jarsigner` 校验（签名材料只读环境变量，正式签名走 CI secret）；iOS 配置可用 `scripts/check_ios_config.sh` 校验，构建需 macOS（未验证）；Tauri 桌面壳已通过 `cargo check`，Windows NSIS/MSI 安装包已构建（未签名，本地验证）。
 >
 > **P1 范围（2026-11 调整）**：先以**文字 + 照片**跑完整条出书链路（讲述 → 会话/记忆 → 成稿 → 整理 → 排版预览）；需要语音时用系统输入法听写，**原生录音/ASR 放到 P2**。见 [docs/13](docs/13-记忆与对话系统.md)、[docs/14](docs/14-书籍整理方案.md)。
 

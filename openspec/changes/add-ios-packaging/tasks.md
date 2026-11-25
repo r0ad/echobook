@@ -7,8 +7,8 @@
 
 ## 2. 文档与边界
 
-- [ ] 2.1 新增 `app/.env.ios.example`；重写 `app/README.md` 的 iOS 节（macOS+Xcode、developmentTeam、模拟器/真机地址、未验证声明）
-- [ ] 2.2 同步根 `README.md`、`ROADMAP.md`、`AGENTS.md` 的 iOS 状态口径
+- [x] 2.1 新增 `app/.env.ios.example`；重写 `app/README.md` 的 iOS 节（macOS+Xcode、developmentTeam、模拟器/真机地址、未验证声明）
+- [x] 2.2 同步根 `README.md`、`ROADMAP.md`、`AGENTS.md` 的 iOS 状态口径
 
 ## 3. 验证与合并
 

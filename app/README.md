@@ -99,19 +99,40 @@ bash ../scripts/check_android_release.sh --require-signed
 `check_android_release.sh` 用 `jarsigner -verify` 的退出码判断签名；自签名证书会出现 PKIX 警告，脚本按「本地/自签名证书」提示，不代表可以直接上架——正式发布要换成 Google Play 认可的签名密钥。
 CI 中把四个变量放进 secret，并把 keystore base64 解码到 runner 的临时目录，构建后立即删除。
 
-## iOS（需要 macOS）
+## iOS（需要 macOS + Xcode）
 
-Windows 无法生成 iOS 工程或构建。到 macOS 上（Xcode + Command Line Tools）：
+Windows 既不能 `tauri ios init`，也不能构建 iOS。以下步骤只能在 macOS 上执行，本机未验证，不要宣称已通过。
+
+前置：Xcode + Command Line Tools、Node 24/pnpm、Rust 目标：
+
+```bash
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+```
 
 ```bash
 cd app
 pnpm install
+# 可选：先校验配置（Windows 也能跑）
+bash ../scripts/check_ios_config.sh
+
+# 生成/刷新 iOS 工程（首次会写 src-tauri/gen/apple）
 pnpm tauri ios init
-pnpm tauri ios build        # 或 pnpm tauri ios dev
+
+# 模拟器运行；或 build 出 .app/.ipa（需签名）
+pnpm tauri ios dev      # 或 pnpm tauri ios build
 ```
 
-`src-tauri/tauri.conf.json` 已设置 `bundle.iOS.minimumSystemVersion = 13.0`；
-签名团队在 `developmentTeam` 或 Xcode 工程里配置。**本机未验证 iOS 构建，不要宣称通过。**
+签名：
+
+- `src-tauri/tauri.conf.json` 的 `bundle.iOS.minimumSystemVersion` 已设 `13.0`。
+- `bundle.iOS.developmentTeam` 留空时只能跑模拟器；真机/上架要填 Apple Developer Team ID，或在 Xcode 工程里选 Team。
+- 证书、Provisioning Profile、App Store Connect 材料不提交到仓库。
+
+后端地址：
+
+- 模拟器用 `http://127.0.0.1:18080`（Mac 本机）。
+- 真机用 Mac 的局域网 IP（见 `app/.env.ios.example`），且后端要监听 `0.0.0.0`。
+- iOS 的 App Transport Security 默认拒绝明文 HTTP：开发期需给 Info.plist 加 ATS 例外，正式环境应上 HTTPS。
 
 ## 已知边界
 
