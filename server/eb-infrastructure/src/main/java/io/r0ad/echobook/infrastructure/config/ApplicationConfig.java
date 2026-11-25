@@ -2,16 +2,25 @@ package io.r0ad.echobook.infrastructure.config;
 
 import io.r0ad.echobook.application.asset.AssetService;
 import io.r0ad.echobook.application.book.BookService;
+import io.r0ad.echobook.application.conversation.ConversationService;
 import io.r0ad.echobook.application.story.StoryService;
 import io.r0ad.echobook.domain.asset.AssetRepository;
 import io.r0ad.echobook.domain.asset.AssetStorage;
 import io.r0ad.echobook.domain.book.BookRepository;
+import io.r0ad.echobook.domain.conversation.ConversationRepository;
+import io.r0ad.echobook.domain.conversation.ReplyGenerator;
 import io.r0ad.echobook.domain.story.StoryRepository;
+import io.r0ad.echobook.infrastructure.ai.AiProperties;
+import io.r0ad.echobook.infrastructure.ai.OpenAiReplyGenerator;
+import io.r0ad.echobook.infrastructure.ai.StubReplyGenerator;
 import java.time.Clock;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestClient;
 
 @Configuration
+@EnableConfigurationProperties(AiProperties.class)
 public class ApplicationConfig {
 
   @Bean
@@ -33,5 +42,27 @@ public class ApplicationConfig {
   public AssetService assetService(
       AssetRepository assets, BookService books, AssetStorage storage, Clock clock) {
     return new AssetService(assets, books, storage, clock);
+  }
+
+  @Bean
+  public RestClient.Builder restClientBuilder() {
+    return RestClient.builder();
+  }
+
+  @Bean
+  public ReplyGenerator replyGenerator(AiProperties properties, RestClient.Builder builder) {
+    return properties.usable()
+        ? new OpenAiReplyGenerator(properties, builder)
+        : new StubReplyGenerator();
+  }
+
+  @Bean
+  public ConversationService conversationService(
+      BookRepository books,
+      StoryRepository stories,
+      ConversationRepository conversations,
+      ReplyGenerator generator,
+      Clock clock) {
+    return new ConversationService(books, stories, conversations, generator, clock, 3);
   }
 }
