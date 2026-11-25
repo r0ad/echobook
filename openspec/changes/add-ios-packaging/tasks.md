@@ -13,4 +13,4 @@
 ## 3. 验证与合并
 
 - [x] 3.1 全量验证：`cd server && ./mvnw -B verify`、`cd app && pnpm test && pnpm build`、`pnpm e2e`、`python scripts/check_links.py`、`docker compose --env-file .env.example -f deploy/docker-compose.yml config`、`openspec validate add-ios-packaging --strict`
-- [ ] 3.2 `--no-ff` 合并 main、删 worktree、勾选本文件并提交、签出 main
+- [x] 3.2 `--no-ff` 合并 main、删 worktree、勾选本文件并提交、签出 main
