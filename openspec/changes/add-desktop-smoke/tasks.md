@@ -9,4 +9,4 @@
 
 - [x] 2.1 `app/README.md` 增「启动冒烟」；根 `README.md` 状态补一句；`AGENTS.md`/`ROADMAP.md` 同步
 - [x] 2.2 真跑：构建 release exe（如已有则复用）→ `node scripts/smoke_desktop_exe.mjs` → OK；跑 `mvnw -B verify`、`pnpm test/build/e2e`、links、compose、openspec validate
-- [ ] 2.3 `git merge --no-ff` 合并、删 worktree、勾选并提交、main 复跑冒烟
+- [x] 2.3 `git merge --no-ff` 合并、删 worktree、勾选并提交、main 复跑冒烟
