@@ -1,7 +1,7 @@
-# EchoBook 界面（桌面 + Web）
+# EchoBook 界面（桌面 + Web + 移动端）
 
 Vue 3 + Vite + TypeScript + Pinia + Vue Router + Element Plus，一套代码服务 Web 和 Tauri 2 桌面壳。
-Android / iOS 打包尚未开始（P2）。
+窄屏（≤768px）使用 Vant Tabbar 提供底部导航；Android debug APK 已构建，iOS 需 macOS。
 
 ## 本地运行
 
@@ -39,6 +39,13 @@ Vite 把 `/api` 代理到 `http://127.0.0.1:18080`，可用 `ECHOBOOK_API_URL` �
 ## 页面
 
 `/` 书架 → `/books/:id` 讲述（文字 + 照片）→ `conversation` 追问 → `memory` 记忆 → `draft` 成稿 → `outline` 目录 → `preview` PDF。
+
+## 移动端（窄屏）
+
+- 断点：`max-width: 768px`。底部显示 Vant `Tabbar`（书架 / 讲述 / 会话 / 记忆 / 目录），顶栏横向导航隐藏。
+- 桌面（>768px）不渲染底部导航，视觉不变。
+- 移动端 E2E：`pnpm exec playwright test --project=mobile`（390×844、触屏，走「建书 → 讲述 → 目录」）。
+- 真机安装后需把 `VITE_API_BASE_URL` 指向可访问的后端（见 `.env.android.example`）。
 
 ## Android（debug APK）
 
