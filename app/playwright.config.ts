@@ -16,7 +16,20 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'edge', use: { ...devices['Desktop Edge'] } }],
+  projects: [
+    { name: 'desktop', testDir: './e2e/desktop', use: { ...devices['Desktop Edge'] } },
+    {
+      name: 'mobile',
+      testDir: './e2e/mobile',
+      use: {
+        ...devices['Pixel 5'],
+        viewport: { width: 390, height: 844 },
+        channel: 'msedge',
+        isMobile: true,
+        hasTouch: true,
+      },
+    },
+  ],
   webServer: [
     {
       command:

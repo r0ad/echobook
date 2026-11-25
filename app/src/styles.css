@@ -144,3 +144,49 @@ pre {
     flex-direction: column;
   }
 }
+
+/* 移动端：底部导航 + 窄屏适配（桌面不受影响） */
+@media (max-width: 768px) {
+  .shell {
+    padding: 0 14px calc(66px + env(safe-area-inset-bottom));
+  }
+
+  .topbar {
+    padding: 16px 0 12px;
+    margin-bottom: 16px;
+  }
+
+  .brand {
+    font-size: 18px;
+  }
+
+  .nav {
+    display: none;
+  }
+
+  h1 {
+    font-size: 21px;
+  }
+
+  .card {
+    padding: 14px 15px;
+    border-radius: 12px;
+  }
+
+  .row > .el-button,
+  .row > button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .row > .el-input,
+  .row > input {
+    width: 100%;
+  }
+}
+
+@media (min-width: 769px) {
+  .mobile-tabbar {
+    display: none !important;
+  }
+}
