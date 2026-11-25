@@ -25,6 +25,15 @@ pnpm dev          # http://127.0.0.1:5173
 Vite 把 `/api` 代理到 `http://127.0.0.1:18080`，可用 `ECHOBOOK_API_URL` 覆盖。
 演示用户由 `X-Demo-User: demo@echobook.local` 注入，dev-lite 启动时会自动建这个用户和一本示例书。
 
+## 桌面连接后端（打包后）
+
+打包后的 Tauri 应用没有 Vite 代理，相对路径会落到 WebView 自身来源，必须显式指定后端地址：
+
+1. 打开应用，点顶栏右侧「服务器」，填入 `http://127.0.0.1:18080`（或你的自托管地址）保存；地址存在 `localStorage`，重启仍生效；清除则回到同源/开发代理。
+2. 或在构建时注入：`VITE_API_BASE_URL=https://your-host pnpm tauri build`（运行期设置优先于构建期）。
+
+后端已默认放行 Tauri 来源（`http://tauri.localhost`、`https://tauri.localhost`、`tauri://localhost`）与本地 5173；自托管到其它域名时改 `ECHOBOOK_CORS_ALLOWED_ORIGINS`（逗号分隔），否则浏览器会拦跨源请求。
+
 ## 命令
 
 | 命令 | 作用 |
