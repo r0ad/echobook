@@ -84,7 +84,9 @@ pnpm tauri android build --debug --apk --target aarch64
 `../scripts/check_android_apk.sh` 断言包名 / 版本 / minSdk。
 
 - 后端要能被设备访问：模拟器用 `10.0.2.2` 指向宿主机；真机需后端 `--server.address=0.0.0.0` 且在同一局域网。
-- debug 构建会打开 `usesCleartextTraffic`（Tauri 生成的 Gradle 配置按 debug/release 区分），release 保持默认禁止明文。
+- 模拟器是 x86_64 时把 `--target` 换成 `x86_64`，产物在 `.../apk/universal/debug/`。
+- debug 的明文 HTTP 由 `app/src-tauri/gen/android/app/src/debug/AndroidManifest.xml` 打开（`usesCleartextTraffic` + `network_security_config.xml`），release 不合并该文件、保持默认禁止明文。
+- 模拟器上若出现 `Failed to fetch`，先清掉系统代理：`adb shell settings put global http_proxy :0`——WebView 会走全局代理，`127.0.0.1:10808` 在模拟器内不可达。已在 x86_64 模拟器实测书架加载《我的一生》。
 - 构建若报 MSVC `D8050`（命令行过长/C 调试记录），把 `CARGO_TARGET_DIR` 指到短路径（如 `I:/eb-target`）并设 `CARGO_PROFILE_DEV_DEBUG=0`。
 
 ## 验证干净检出可构建（Android）
