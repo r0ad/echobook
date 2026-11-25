@@ -2,9 +2,9 @@
 
 ## 1. 应用层
 
-- [ ] 1.1 预览模型与端口：`PreviewBook`/`PreviewChapter`/`PreviewStory`/`PreviewResult`/`PreviewRenderer`
+- [x] 1.1 预览模型与端口：`PreviewBook`/`PreviewChapter`/`PreviewStory`/`PreviewResult`/`PreviewRenderer`
   - 验证：`cd server && ./mvnw -B -pl eb-application -am test -DskipTests=false`
-- [ ] 1.2 `PreviewService`：成员校验、无目录 404、装配预览输入、只读
+- [x] 1.2 `PreviewService`：成员校验、无目录 404、装配预览输入、只读
   - 验证：`./mvnw -B -pl eb-application -am test -Dtest=PreviewServiceTest`
 
 ## 2. 基础设施

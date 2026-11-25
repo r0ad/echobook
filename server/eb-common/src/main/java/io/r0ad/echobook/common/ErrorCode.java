@@ -12,6 +12,8 @@ public enum ErrorCode {
   NOT_FOUND("EB-40401", 404, "资源不存在"),
   PAYLOAD_TOO_LARGE("EB-41301", 413, "文件超过大小限制"),
   UNSUPPORTED_MEDIA("EB-41501", 415, "不支持的文件类型"),
+  PREVIEW_REQUIRES_OUTLINE("EB-40402", 404, "先生成目录，再预览"),
+  SERVICE_UNAVAILABLE_FONT("EB-50302", 503, "预览需要中文字体"),
   INTERNAL_ERROR("EB-50000", 500, "服务器开小差了，请稍后再试"),
   SERVICE_UNAVAILABLE("EB-50301", 503, "生成服务暂时不可用");
 
