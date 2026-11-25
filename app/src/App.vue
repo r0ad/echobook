@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
+
+import { apiBaseUrl } from './api/client'
+import { API_BASE_STORAGE_KEY, resolveApiBase } from './lib/endpoint'
 
 const route = useRoute()
 const bookId = computed(() => (route.params.bookId as string) || '')
@@ -23,6 +27,40 @@ const activeTab = computed(() => {
 function bookPath(suffix: string) {
   return bookId.value ? `/books/${bookId.value}${suffix}` : '/'
 }
+
+const serverDialog = ref(false)
+const serverInput = ref('')
+const currentBase = ref('')
+
+function openServerDialog() {
+  serverInput.value = localStorage.getItem(API_BASE_STORAGE_KEY) || ''
+  currentBase.value = apiBaseUrl() || '同源（开发代理）'
+  serverDialog.value = true
+}
+
+function saveServerBase() {
+  const raw = serverInput.value.trim()
+  if (!raw) {
+    clearServerBase()
+    return
+  }
+  const normalized = resolveApiBase(raw)
+  if (!normalized) {
+    ElMessage.warning('地址需要以 http:// 或 https:// 开头，例如 http://127.0.0.1:18080')
+    return
+  }
+  localStorage.setItem(API_BASE_STORAGE_KEY, normalized)
+  currentBase.value = normalized
+  serverDialog.value = false
+  ElMessage.success(`后端地址已保存：${normalized}`)
+}
+
+function clearServerBase() {
+  localStorage.removeItem(API_BASE_STORAGE_KEY)
+  serverInput.value = ''
+  currentBase.value = apiBaseUrl() || '同源（开发代理）'
+  ElMessage.success('已清除，恢复开发代理/同源')
+}
 </script>
 
 <template>
@@ -42,6 +80,7 @@ function bookPath(suffix: string) {
           <router-link :to="`/books/${bookId}/preview`">预览</router-link>
         </template>
       </nav>
+      <el-button class="server-btn" text size="small" @click="openServerDialog">服务器</el-button>
     </header>
     <router-view />
     <van-tabbar class="mobile-tabbar" :model-value="activeTab" route safe-area-inset-bottom>
@@ -51,5 +90,15 @@ function bookPath(suffix: string) {
       <van-tabbar-item replace :to="bookPath('/memory')">记忆</van-tabbar-item>
       <van-tabbar-item replace :to="bookPath('/outline')">目录</van-tabbar-item>
     </van-tabbar>
+
+    <el-dialog v-model="serverDialog" title="后端地址" width="440px" append-to-body>
+      <p class="server-hint">留空表示同源（开发时由 Vite 代理转发）。桌面应用请填写可访问的后端，例如 http://127.0.0.1:18080。</p>
+      <el-input v-model="serverInput" placeholder="http://127.0.0.1:18080" clearable />
+      <p class="server-current">当前生效：{{ currentBase }}</p>
+      <template #footer>
+        <el-button @click="clearServerBase">清除</el-button>
+        <el-button type="primary" @click="saveServerBase">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>

@@ -190,3 +190,25 @@ pre {
     display: none !important;
   }
 }
+
+/* 服务器地址入口仅桌面显示；窄屏用构建期 VITE_API_BASE_URL。 */
+.server-btn {
+  margin-left: auto;
+  color: var(--el-text-color-secondary, #6b6459);
+}
+.server-hint {
+  margin: 0 0 10px;
+  color: #6b6459;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.server-current {
+  margin: 10px 0 0;
+  color: #8a8377;
+  font-size: 12px;
+}
+@media (max-width: 768px) {
+  .server-btn {
+    display: none;
+  }
+}
