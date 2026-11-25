@@ -36,7 +36,9 @@ target/
 !.mvn/wrapper/maven-wrapper.jar
 *.class
 *.jar
+!app/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.jar
 !.mvn/wrapper/*.jar
+!app/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.jar
 *.log
 hs_err_pid*
 replay_pid*
