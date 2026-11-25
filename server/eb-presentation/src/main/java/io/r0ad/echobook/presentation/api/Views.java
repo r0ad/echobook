@@ -1,8 +1,12 @@
 package io.r0ad.echobook.presentation.api;
 
+import io.r0ad.echobook.application.conversation.ConversationDetail;
 import io.r0ad.echobook.domain.asset.Asset;
 import io.r0ad.echobook.domain.book.Book;
+import io.r0ad.echobook.domain.conversation.Conversation;
+import io.r0ad.echobook.domain.conversation.Message;
 import io.r0ad.echobook.domain.story.Story;
+import java.util.List;
 
 public final class Views {
 
@@ -66,6 +70,66 @@ public final class Views {
           asset.width(),
           asset.height(),
           "/api/v1/assets/" + asset.id());
+    }
+  }
+
+  public record ConversationView(
+      String id,
+      String bookId,
+      String storytellerId,
+      String state,
+      String lastTurnId,
+      String createdAt,
+      String updatedAt) {
+    public static ConversationView of(Conversation conversation) {
+      return new ConversationView(
+          conversation.id(),
+          conversation.bookId(),
+          conversation.storytellerId(),
+          conversation.state().name().toLowerCase(),
+          conversation.lastTurnId(),
+          conversation.createdAt().toString(),
+          conversation.updatedAt().toString());
+    }
+  }
+
+  public record MessageView(
+      String id,
+      String conversationId,
+      String turnId,
+      String role,
+      String content,
+      String createdAt) {
+    public static MessageView of(Message message) {
+      return new MessageView(
+          message.id(),
+          message.conversationId(),
+          message.turnId(),
+          message.role().name().toLowerCase(),
+          message.content(),
+          message.createdAt().toString());
+    }
+  }
+
+  public record ConversationTurnView(
+      ConversationView conversation, MessageView userMessage, MessageView reply) {
+    public static ConversationTurnView of(
+        Conversation conversation, Message userMessage, Message reply) {
+      return new ConversationTurnView(
+          ConversationView.of(conversation), MessageView.of(userMessage), MessageView.of(reply));
+    }
+
+    public static ConversationTurnView of(
+        io.r0ad.echobook.application.conversation.ConversationTurn turn) {
+      return of(turn.conversation(), turn.userMessage(), turn.reply());
+    }
+  }
+
+  public record ConversationDetailView(ConversationView conversation, List<MessageView> messages) {
+    public static ConversationDetailView of(ConversationDetail detail) {
+      return new ConversationDetailView(
+          ConversationView.of(detail.conversation()),
+          detail.messages().stream().map(MessageView::of).toList());
     }
   }
 }

@@ -23,9 +23,9 @@
 
 ## M1 · 可跑通（第 2–3 月）
 
-- [ ] 服务端骨架：领域模型、Flyway、鉴权、书/篇/照片 API
+- [x] 服务端骨架：领域模型、Flyway、鉴权、书/篇/照片 API
 - [ ] 文字讲述 + 照片上传：草稿、自动保存、预签名
-- [ ] 会话服务：Spring AI 2.1 Session Memory（JDBC）+ SSE 流式
+- [ ] 会话服务：Spring AI 2.1 Session Memory（JDBC）+ SSE 流式（P1 基础：会话/追问/暂停 + SSE 回放已完成，Session Memory 待接）
 - [ ] 书籍记忆：抽取 worker、确认/冲突、上下文包快照
 - [ ] 成稿管道：引用优先 + 事实校验（规则）
 - [ ] 书籍整理：归类、章节草案、diff、拖拽

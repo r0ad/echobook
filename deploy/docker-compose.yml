@@ -48,6 +48,8 @@ services:
       MYSQL_PASSWORD: ${ECHOBOOK_DB_PASSWORD:?set ECHOBOOK_DB_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${ECHOBOOK_DB_ROOT_PASSWORD:?set ECHOBOOK_DB_ROOT_PASSWORD}
       TZ: Asia/Shanghai
+    ports:
+      - "${ECHOBOOK_DB_PORT:-3306}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -61,6 +63,8 @@ services:
     image: valkey/valkey:8-alpine
     restart: unless-stopped
     command: ["valkey-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "${ECHOBOOK_VALKEY_PORT:-6379}:6379"
     volumes:
       - valkey-data:/data
     healthcheck:
@@ -75,6 +79,9 @@ services:
     command: >
       server -dir=/data -s3 -s3.port=8333
       -master.volumeSizeLimitMB=1024 -volume.max=40
+    ports:
+      - "${ECHOBOOK_S3_PORT:-8333}:8333"
+      - "${ECHOBOOK_S3_GRPC_PORT:-18888}:18888"
     volumes:
       - seaweed-data:/data
     healthcheck:
