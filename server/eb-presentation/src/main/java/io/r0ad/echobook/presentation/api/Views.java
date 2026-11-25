@@ -5,6 +5,7 @@ import io.r0ad.echobook.domain.asset.Asset;
 import io.r0ad.echobook.domain.book.Book;
 import io.r0ad.echobook.domain.conversation.Conversation;
 import io.r0ad.echobook.domain.conversation.Message;
+import io.r0ad.echobook.domain.memory.Memory;
 import io.r0ad.echobook.domain.story.Story;
 import java.util.List;
 
@@ -130,6 +131,30 @@ public final class Views {
       return new ConversationDetailView(
           ConversationView.of(detail.conversation()),
           detail.messages().stream().map(MessageView::of).toList());
+    }
+  }
+
+  public record MemoryView(
+      String id,
+      String bookId,
+      String storyId,
+      String type,
+      String value,
+      String quote,
+      String status,
+      String createdAt,
+      String updatedAt) {
+    public static MemoryView of(Memory memory) {
+      return new MemoryView(
+          memory.id(),
+          memory.bookId(),
+          memory.storyId(),
+          memory.type().name().toLowerCase(),
+          memory.value(),
+          memory.quote(),
+          memory.status().name().toLowerCase(),
+          memory.createdAt().toString(),
+          memory.updatedAt().toString());
     }
   }
 }
