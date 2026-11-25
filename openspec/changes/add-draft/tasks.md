@@ -42,6 +42,6 @@
   - Verify: `python scripts/check_links.py`
 - [x] 4.2 全量验证
   - Verify: `cd server && ./mvnw -B verify`；`python scripts/check_links.py`；`docker compose --env-file .env.example -f deploy/docker-compose.yml config`；`openspec validate add-draft --strict`
-- [ ] 4.3 合并回 main
+- [x] 4.3 合并回 main
   - Verify: `git switch main && git merge --no-ff change/add-draft -m "merge: add-draft" && git worktree remove <worktree> && git switch main`
   - 合并后勾选本文件全部条目并提交 `docs(spec): 勾选 add-draft 完成`
