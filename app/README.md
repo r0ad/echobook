@@ -192,3 +192,14 @@ pnpm tauri build
 校验脚本：`bash scripts/check_desktop_bundle.sh`（断言版本与尺寸）。
 安装包未签名，Windows SmartScreen 会提示「未知发布者」；本轮不发布，仅本地验证。
 macOS 需在 macOS 上执行 `pnpm tauri build`，当前未验证。
+
+## 启动冒烟（Windows）
+
+```bash
+# 需先构建：cd app && pnpm tauri build --no-bundle
+node ../scripts/smoke_desktop_exe.mjs            # 默认找 app/src-tauri/target/release/echobook.exe
+node ../scripts/smoke_desktop_exe.mjs --exe <path> --wait-ms 6000
+```
+
+- `OK:` 进程在等待期内存活；`FAIL:` 启动即退；`SKIP:` 没有产物，或在 DSH 沙箱内（WebView2 数据目录写不进，exit 101）。
+- 只证明「起来后没有立刻崩」，不证明界面渲染正确；界面正确性由 Playwright 全链覆盖。

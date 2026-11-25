@@ -21,3 +21,9 @@
 
 - **WHEN** 找不到可执行文件且未通过 `--exe` 指定
 - **THEN** 脚本输出 `SKIP: desktop executable not found` 并以 2 退出，不算通过
+
+#### Scenario: 在无法创建 WebView2 数据目录的沙箱中运行
+
+- **WHEN** 进程以 101 退出且环境变量 `DSH_SESSION_ID` 存在
+- **THEN** 脚本输出 `SKIP: running inside DSH sandbox`，提示到普通终端或双击验证，并以 2 退出
+- **AND** 其他退出码仍按崩溃处理，不降级为 SKIP
