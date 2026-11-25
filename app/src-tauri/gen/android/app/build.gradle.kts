@@ -14,6 +14,16 @@ val tauriProperties = Properties().apply {
     }
 }
 
+val releaseKeystorePath: String? = System.getenv("ECHOBOOK_ANDROID_KEYSTORE_PATH")
+val releaseKeyAlias: String? = System.getenv("ECHOBOOK_ANDROID_KEY_ALIAS")
+val releaseStorePassword: String? = System.getenv("ECHOBOOK_ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyPassword: String? = System.getenv("ECHOBOOK_ANDROID_KEY_PASSWORD")
+val releaseSigningReady: Boolean =
+    releaseKeystorePath != null && releaseKeystorePath.isNotBlank() && file(releaseKeystorePath).exists() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
 android {
     compileSdk = 37
     namespace = "cn.echobook.app"
@@ -24,6 +34,16 @@ android {
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
     buildTypes {
         getByName("debug") {
@@ -39,6 +59,11 @@ android {
             }
         }
         getByName("release") {
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("release")
+            } else {
+                logger.lifecycle("ECHOBOOK_ANDROID_KEYSTORE_PATH 等签名变量未齐全，release 产物未签名，不能上架")
+            }
             optimization {
                enable = true
             }
