@@ -1,0 +1,68 @@
+package io.r0ad.echobook.application.memory;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.r0ad.echobook.domain.memory.CandidateMemory;
+import io.r0ad.echobook.domain.memory.ExtractionInput;
+import io.r0ad.echobook.domain.memory.MemoryType;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class RuleBasedMemoryExtractorTest {
+
+  private final RuleBasedMemoryExtractor extractor = new RuleBasedMemoryExtractor();
+
+  @Test
+  void extractsRelationsWithSentenceQuote() {
+    List<CandidateMemory> result = extractor.extract(new ExtractionInput(
+        "我的一生", "小时候父亲带我去城南电影院看电影。母亲在家做饭。"));
+
+    assertThat(result)
+        .filteredOn(c -> c.type() == MemoryType.PERSON)
+        .extracting(CandidateMemory::value)
+        .containsExactly("父亲", "母亲");
+    assertThat(result)
+        .filteredOn(c -> c.value().equals("父亲"))
+        .singleElement()
+        .satisfies(c -> assertThat(c.quote()).isEqualTo("小时候父亲带我去城南电影院看电影"));
+  }
+
+  @Test
+  void extractsPlaceWithSuffixAndPrefix() {
+    List<CandidateMemory> result = extractor.extract(new ExtractionInput(
+        "我的一生", "小时候父亲带我去城南电影院看电影。"));
+
+    assertThat(result)
+        .filteredOn(c -> c.type() == MemoryType.PLACE)
+        .extracting(CandidateMemory::value)
+        .contains("城南电影院");
+  }
+
+  @Test
+  void deduplicatesSameTypeAndValue() {
+    List<CandidateMemory> result = extractor.extract(new ExtractionInput(
+        "我的一生", "城南电影院很好。后来我又去了城南电影院。"));
+
+    assertThat(result)
+        .filteredOn(c -> c.type() == MemoryType.PLACE)
+        .extracting(CandidateMemory::value)
+        .containsExactly("城南电影院");
+  }
+
+  @Test
+  void returnsEmptyForPlainText() {
+    assertThat(extractor.extract(new ExtractionInput("我的一生", "今天天气不错。")))
+        .isEmpty();
+  }
+
+  @Test
+  void capsCandidatesAtTwenty() {
+    StringBuilder content = new StringBuilder();
+    for (int i = 1; i <= 25; i++) {
+      content.append("去过").append(i).append("号电影院。");
+    }
+
+    assertThat(extractor.extract(new ExtractionInput("我的一生", content.toString())))
+        .hasSizeLessThanOrEqualTo(20);
+  }
+}
