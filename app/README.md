@@ -81,3 +81,20 @@ pnpm tauri ios build        # 或 pnpm tauri ios dev
 - 照片只上传、列表展示，尚未进入 PDF 排版。
 - 会话为 SSE 回放最后一条回复；逐字流式生成是 P2。
 - Element Plus 全量引入，主包约 1 MB；后续按需引入或拆包。
+
+
+## Windows 安装包
+
+```bash
+cd app
+pnpm tauri build
+```
+
+产物：
+
+- `src-tauri/target/release/bundle/nsis/EchoBook_<version>_x64-setup.exe`
+- `src-tauri/target/release/bundle/msi/EchoBook_<version>_x64_zh-CN.msi`（另有 en-US）
+
+校验脚本：`bash scripts/check_desktop_bundle.sh`（断言版本与尺寸）。
+安装包未签名，Windows SmartScreen 会提示「未知发布者」；本轮不发布，仅本地验证。
+macOS 需在 macOS 上执行 `pnpm tauri build`，当前未验证。

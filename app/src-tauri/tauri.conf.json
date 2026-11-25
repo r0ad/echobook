@@ -26,8 +26,11 @@
     }
   },
   "bundle": {
-    "active": false,
-    "targets": "all",
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -35,6 +38,27 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "publisher": "EchoBook",
+    "copyright": "© 2026 EchoBook contributors",
+    "category": "Productivity",
+    "shortDescription": "把家人的讲述整理成一本可以翻开、可以听的书",
+    "longDescription": "回声册把文字与照片讲述、会话追问、记忆确认、引用优先成稿与 12 主题目录整理成可打印的书；AI 生成内容均可回溯原话。",
+    "createUpdaterArtifacts": false,
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "SimpChinese",
+          "English"
+        ]
+      },
+      "wix": {
+        "language": [
+          "zh-CN",
+          "en-US"
+        ]
+      }
+    },
     "iOS": {
       "minimumSystemVersion": "13.0",
       "developmentTeam": ""
