@@ -2,7 +2,7 @@
 
 > **读者**：在本仓库工作的 AI 代理（DSH / Claude Code / Codex / Cursor 等）与人类贡献者。
 > **优先级**：用户当轮明确指令 > 本文件 > Superpowers 技能 > 模型默认习惯。
-> **当前阶段**：P0 平台骨架已落地（2026-11-25）。`server/` 可构建、可启动，33 个测试通过；P1 第一条闭环（建书 → 文字讲述 → 照片上传 → 查询）已跑通；**四端 `app/` 尚未开始**。
+> **当前阶段**：P0 平台骨架 + 三个 P1 切片已落地（2026-11-25）。`server/` 可构建、可启动，93 个测试通过；已跑通建书 → 文字讲述/照片上传 → 查询 → 会话追问（SSE）→ 记忆抽取/确认；**四端 `app/` 尚未开始**。
 > **一句话**：**OpenSpec 决定「做什么、算做完」；Superpowers 决定「怎么想、怎么建、怎么验」。**
 
 ---
@@ -394,7 +394,7 @@ reuse lint            # SPDX 头与许可证
 # 新克隆后的自检：
 openspec list --json          # root 不为 null
 python scripts/check_links.py # 0 坏链
-cd server && ./mvnw -B verify # 33 个测试
+cd server && ./mvnw -B verify # 93 个测试
 ```
 
 > `openspec init` 可能会向 `AGENTS.md` 追加受管区块；保留本文件的流程约定，让受管区块单独存在，不要重复粘贴 OpenSpec 的命令说明。
