@@ -23,14 +23,29 @@ fn resolve_webview_dir(
     (cwd.join(".echobook").join("WebView2"), "cwd")
 }
 
-fn log_file_path(local_app_data: Option<&Path>, temp: Option<&Path>) -> PathBuf {
+fn log_paths(local_app_data: Option<&Path>, temp: Option<&Path>) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
     if let Some(base) = local_app_data {
-        return base.join(APP_DIR).join("logs").join("startup.log");
+        paths.push(base.join(APP_DIR).join("logs").join("startup.log"));
     }
     if let Some(base) = temp {
-        return base.join(APP_DIR).join("logs").join("startup.log");
+        paths.push(base.join(APP_DIR).join("logs").join("startup.log"));
     }
-    PathBuf::from("startup.log")
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            paths.push(dir.join("startup.log"));
+        }
+    }
+    if paths.is_empty() {
+        paths.push(PathBuf::from("startup.log"));
+    }
+    paths
+}
+
+fn log_all(paths: &[PathBuf], message: &str) {
+    for path in paths {
+        append_log(path, message);
+    }
 }
 
 fn append_log(path: &Path, message: &str) {
@@ -51,63 +66,95 @@ pub fn run() {
     let override_dir = std::env::var_os("ECHOBOOK_WEBVIEW_DATA_DIR").map(PathBuf::from);
     let local_app_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
     let temp = std::env::var_os("TEMP").map(PathBuf::from);
-    let log_path = log_file_path(local_app_data.as_deref(), temp.as_deref());
+    let paths = log_paths(local_app_data.as_deref(), temp.as_deref());
 
-    append_log(
-        &log_path,
+    log_all(
+        &paths,
         &format!(
-            "startup begin version={} log={}",
+            "startup begin version={} logs={:?}",
             env!("CARGO_PKG_VERSION"),
-            log_path.display()
+            paths
         ),
     );
 
-    let (mut data_dir, mut source) = resolve_webview_dir(
+    let (first_dir, source) = resolve_webview_dir(
         override_dir.as_deref(),
         local_app_data.as_deref(),
         temp.as_deref(),
     );
-    if let Err(err) = fs::create_dir_all(&data_dir) {
-        append_log(
-            &log_path,
-            &format!("webview dir unavailable path={} err={err}", data_dir.display()),
-        );
-        let fallback = temp
-            .clone()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join(APP_DIR)
-            .join("WebView2");
-        let _ = fs::create_dir_all(&fallback);
-        data_dir = fallback;
-        source = "temp-fallback";
-    }
-    append_log(
-        &log_path,
-        &format!("webview dir={} source={source}", data_dir.display()),
+    log_all(
+        &paths,
+        &format!("webview dir={} source={source}", first_dir.display()),
     );
-    std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", &data_dir);
 
-    let panic_log = log_path.clone();
+    let hook_paths = paths.clone();
     std::panic::set_hook(Box::new(move |info| {
-        append_log(&panic_log, &format!("panic: {info}"));
+        log_all(&hook_paths, &format!("panic: {info}"));
         eprintln!("{info}");
     }));
 
-    let setup_log = log_path.clone();
-    let result = tauri::Builder::default()
-        .setup(move |_app| {
-            append_log(&setup_log, "setup ok");
-            Ok(())
-        })
-        .run(tauri::generate_context!());
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
 
-    match result {
-        Ok(()) => append_log(&log_path, "run exited cleanly"),
-        Err(err) => {
-            append_log(&log_path, &format!("run failed: {err}"));
-            std::panic::panic_any(err);
+    let mut data_dir = first_dir;
+    for attempt in 1..=2 {
+        if attempt == 2 {
+            data_dir = data_dir.with_file_name(format!("WebView2-retry-{secs}"));
+            log_all(
+                &paths,
+                &format!("retry with fresh webview dir={}", data_dir.display()),
+            );
+        }
+        if let Err(err) = fs::create_dir_all(&data_dir) {
+            log_all(
+                &paths,
+                &format!(
+                    "webview dir unavailable attempt={attempt} path={} err={err}",
+                    data_dir.display()
+                ),
+            );
+            let fallback = temp
+                .clone()
+                .unwrap_or_else(|| PathBuf::from("."))
+                .join(APP_DIR)
+                .join("WebView2");
+            let _ = fs::create_dir_all(&fallback);
+            data_dir = fallback;
+        }
+        std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", &data_dir);
+        log_all(
+            &paths,
+            &format!("launch attempt={attempt} dir={}", data_dir.display()),
+        );
+
+        let setup_paths = paths.clone();
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            tauri::Builder::default()
+                .setup(move |_app| {
+                    log_all(&setup_paths, "setup ok");
+                    Ok(())
+                })
+                .run(tauri::generate_context!())
+        }));
+
+        match outcome {
+            Ok(Ok(())) => {
+                log_all(&paths, "run exited cleanly");
+                return;
+            }
+            Ok(Err(err)) => {
+                log_all(&paths, &format!("run failed: {err}"));
+            }
+            Err(_) => {
+                log_all(&paths, "run panicked");
+            }
         }
     }
+
+    log_all(&paths, "giving up after retry");
+    std::process::exit(101);
 }
 
 #[cfg(test)]
@@ -148,9 +195,9 @@ mod tests {
 
     #[test]
     fn log_paths_stay_under_app_dir() {
-        let local = log_file_path(Some(Path::new("C:/Users/u/AppData/Local")), None);
-        assert!(local.ends_with("EchoBook/logs/startup.log"));
-        let temp = log_file_path(None, Some(Path::new("C:/Temp")));
-        assert!(temp.starts_with("C:/Temp"));
+        let paths = log_paths(Some(Path::new("C:/Users/u/AppData/Local")), Some(Path::new("C:/Temp")));
+        assert!(paths[0].ends_with("EchoBook/logs/startup.log"));
+        assert!(paths[1].starts_with("C:/Temp"));
+        assert!(paths.len() >= 2);
     }
 }
