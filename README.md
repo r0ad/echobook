@@ -11,7 +11,7 @@
 [![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](https://openjdk.org/projects/jdk/17/)
 [![Status: P0 skeleton](https://img.shields.io/badge/status-P0%20skeleton-brightgreen.svg)](#项目状态)
 
-> **项目状态：P0 平台骨架 + 桌面/Web 界面已落地（2026-11）。** `server/` 可构建、可启动，184 个测试通过（另有 1 条真实 LLM 全链冒烟默认排除）；`app/` 是 Vue 3 + Element Plus 的界面，已接后端并跑通：建书 → 文字讲述/照片上传 → 会话追问（SSE）→ 记忆抽取/确认 → 引用优先成稿 → 12 主题目录 → PDF 预览下载；邮箱密码注册/登录（JWT，BCrypt）已接入，未登录会跳登录页，演示账号 `demo@echobook.local / demo1234`；**Playwright 从界面走同一条全链（含登录/注册用例）**（Edge，1 条端到端）；窄屏（390×844）有独立移动端用例与 Vant 底部导航。Android debug APK 已构建并通过 aapt2 校验（包名 `cn.echobook.app`、minSdk 24），并在 x86_64 模拟器实测书架加载（debug 允许明文 HTTP，release 不放开）；release AAB 已用临时证书签名并通过 `jarsigner` 校验（签名材料只读环境变量，正式签名走 CI secret）；iOS 配置可用 `scripts/check_ios_config.sh` 校验，构建需 macOS（未验证）；Tauri 桌面壳已通过 `cargo check`，Windows NSIS/MSI 安装包已构建（未签名，本地验证）；`scripts/smoke_desktop_exe.mjs` 判定桌面进程能否存活（DSH 沙箱内按 SKIP，需在普通终端/桌面人工验证）；打包后可在应用内「服务器」设置后端地址，测试连接确认可达后保存，后端按允许列表放行 Tauri 来源的 CORS；桌面启动会写 `%LOCALAPPDATA%\EchoBook\logs\startup.log`（失败回退 TEMP），打包桌面默认连 `http://127.0.0.1:18080`，连不上时顶部有提示；另有 `scripts/verify_clean_checkout.sh` 验证「干净检出可构建 Android」。
+> **项目状态：P0 平台骨架 + 桌面/Web 界面已落地（2026-11）。** `server/` 可构建、可启动，199 个测试通过（另有真实 LLM 冒烟默认排除：追问/成稿/记忆与全链各 1 条）；`app/` 是 Vue 3 + Element Plus 的界面，已接后端并跑通：建书 → 文字讲述/照片上传 → 会话追问（SSE）→ 记忆抽取/确认 → 引用优先成稿 → 12 主题目录 → PDF 预览下载；邮箱密码注册/登录（JWT，BCrypt）已接入，未登录会跳登录页，演示账号 `demo@echobook.local / demo1234`；**Playwright 从界面走同一条全链（含登录/注册用例）**（Edge，1 条端到端）；窄屏（390×844）有独立移动端用例与 Vant 底部导航。Android debug APK 已构建并通过 aapt2 校验（包名 `cn.echobook.app`、minSdk 24），并在 x86_64 模拟器实测书架加载（debug 允许明文 HTTP，release 不放开）；release AAB 已用临时证书签名并通过 `jarsigner` 校验（签名材料只读环境变量，正式签名走 CI secret）；iOS 配置可用 `scripts/check_ios_config.sh` 校验，构建需 macOS（未验证）；Tauri 桌面壳已通过 `cargo check`，Windows NSIS/MSI 安装包已构建（未签名，本地验证）；`scripts/smoke_desktop_exe.mjs` 判定桌面进程能否存活（DSH 沙箱内按 SKIP，需在普通终端/桌面人工验证）；打包后可在应用内「服务器」设置后端地址，测试连接确认可达后保存，后端按允许列表放行 Tauri 来源的 CORS；桌面启动会写 `%LOCALAPPDATA%\EchoBook\logs\startup.log`（失败回退 TEMP），打包桌面默认连 `http://127.0.0.1:18080`，连不上时顶部有提示；另有 `scripts/verify_clean_checkout.sh` 验证「干净检出可构建 Android」。
 >
 > **P1 范围（2026-11 调整）**：先以**文字 + 照片**跑完整条出书链路（讲述 → 会话/记忆 → 成稿 → 整理 → 排版预览）；需要语音时用系统输入法听写，**原生录音/ASR 放到 P2**。见 [docs/13](docs/13-记忆与对话系统.md)、[docs/14](docs/14-书籍整理方案.md)。
 
@@ -53,7 +53,7 @@
 
 - 📝 **零门槛讲述（P1 文字+照片）**：免安装 H5，两步开始写；可传 1–9 张照片；断网草稿本地保留，联网自动续传。语音用系统输入法听写，不装插件。
 - 🧠 **会追问、也有记性**：基于刚讲的内容追问细节（"你刚才说院子里有棵槐树，夏天在树下做什么？"），最多 3 轮；人物/地点/事件/未解问题进「书籍记忆」，每条都能点回原话。**当前进度**：追问与会话已通，记忆的抽取/确认/查询已落地，记忆注入追问待下一片。
-- ✍️ **引用优先的成稿**：每段文字都能点回讲述原文；人名/地名/年份/数字必须能在原文里找到，找不到就标黄让你确认——**AI 不许编**。**当前进度**：确定性成稿生成、逐字出处二次校验、版本化与 `[待确认]` 标记已落地；LLM 生成与事实校验待后续切片。
+- ✍️ **引用优先的成稿**：每段文字都能点回讲述原文；人名/地名/年份/数字必须能在原文里找到，找不到就标黄让你确认——**AI 不许编**。**当前进度**：确定性成稿已落地；配置 API key 后可走真实模型（DeepSeek `deepseek-v4-flash`），逐字出处、`[待确认]` 与失败回退保持不变；事实校验规则待补。
 - 🗂️ **从散稿到目录**：自动归类 12 主题、生成卷/章/篇草案、检测重复与缺口，拖拽可改、版本可回滚。
 - 👨‍👩‍👧 **全家一起完成**：投票选题、照片墙、语音留言、事实确认，四个角色分权。
 - 📖 **打印级排版**：服务端 Chromium + Paged.js 渲染，出血/DPI/字体/页码预检，跨页预览。
@@ -106,7 +106,7 @@ flowchart LR
 ```bash
 # 1. 服务端本地开发（dev-lite：H2 + 本地文件存储，无需 Docker / 密钥）
 cd server
-./mvnw -B verify                                    # 184 个测试
+./mvnw -B verify                                    # 199 个测试
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev-lite
 curl http://localhost:8080/api/v1/meta
 curl -H 'X-Demo-User: demo@echobook.local' http://localhost:8080/api/v1/books
