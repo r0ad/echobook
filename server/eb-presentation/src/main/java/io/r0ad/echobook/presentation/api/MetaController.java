@@ -30,12 +30,30 @@ public class MetaController {
   @GetMapping("/meta")
   public ApiResponse<Map<String, Object>> meta() {
     List<String> profiles = Arrays.asList(environment.getActiveProfiles());
+    String mode = aiMode();
+    List<String> capabilities =
+        "llm".equals(mode)
+            ? List.of("text-capture", "photo-upload", "books", "ai")
+            : List.of("text-capture", "photo-upload", "books");
     return ApiResponse.ok(
         Map.of(
             "app", appName,
             "version", version,
             "profile", profiles.isEmpty() ? List.of("default") : profiles,
             "java", System.getProperty("java.version"),
-            "capabilities", List.of("text-capture", "photo-upload", "books")));
+            "capabilities", capabilities,
+            "ai", Map.of("mode", mode, "model", aiModel())));
+  }
+
+  /** 与 AiProperties.usable() 同规则；只暴露模式，不暴露 key 与端点。 */
+  private String aiMode() {
+    boolean enabled = Boolean.parseBoolean(environment.getProperty("echobook.ai.enabled", "true"));
+    String key = environment.getProperty("echobook.ai.api-key", "");
+    String baseUrl = environment.getProperty("echobook.ai.base-url", "");
+    return enabled && !key.isBlank() && !baseUrl.isBlank() ? "llm" : "stub";
+  }
+
+  private String aiModel() {
+    return environment.getProperty("echobook.ai.model", "deepseek-v4-flash");
   }
 }

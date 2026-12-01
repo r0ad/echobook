@@ -9,6 +9,7 @@ const route = useRoute()
 const bookId = computed(() => route.params.bookId as string)
 
 const conversation = ref<Conversation | null>(null)
+const ai = ref<{ mode: 'llm' | 'stub'; model: string } | null>(null)
 const messages = ref<Message[]>([])
 const draft = ref('')
 const sending = ref(false)
@@ -129,6 +130,11 @@ onMounted(async () => {
   } catch (e) {
     error.value = (e as Error).message
   }
+  try {
+    ai.value = (await api.meta()).ai ?? null
+  } catch {
+    ai.value = null
+  }
 })
 
 onBeforeUnmount(() => controller?.abort())
@@ -138,6 +144,15 @@ onBeforeUnmount(() => controller?.abort())
   <section>
     <PageHeader eyebrow="再说说" title="把刚才那段，聊得再细一点。" :description="stateLabel">
       <template #actions>
+        <el-tooltip
+          v-if="ai"
+          content="接入模型后由 DeepSeek 生成追问与成稿；未配置时使用本地模板，内容仍可编辑。"
+          placement="bottom"
+        >
+          <el-tag class="ai-status" size="small" :type="ai.mode === 'llm' ? 'success' : 'info'" effect="plain">
+            {{ ai.mode === 'llm' ? `AI 已接入 · ${ai.model}` : 'AI 未配置 · 本地回复' }}
+          </el-tag>
+        </el-tooltip>
         <el-button v-if="conversation" data-testid="pause-conversation" @click="pause">先歇会儿</el-button>
         <el-button @click="$router.push(`/books/${bookId}/draft`)">去成稿</el-button>
       </template>

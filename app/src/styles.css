@@ -1119,3 +1119,8 @@ img {
     transition-duration: 0.001ms !important;
   }
 }
+
+.ai-status {
+  margin-right: var(--eb-space-2);
+  font-variant-numeric: tabular-nums;
+}

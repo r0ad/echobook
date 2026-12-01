@@ -127,3 +127,9 @@ export interface AuthSession {
   expiresAt: string
   user: AuthUser
 }
+
+export interface MetaInfo {
+  app: string
+  version: string
+  ai?: { mode: 'llm' | 'stub'; model: string }
+}

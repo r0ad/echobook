@@ -44,6 +44,9 @@ class ApiIntegrationTest {
         .andExpect(header().string("X-Request-Id", "test-123"))
         .andExpect(jsonPath("$.code").value("0"))
         .andExpect(jsonPath("$.data.app").value("echobook"))
+        .andExpect(jsonPath("$.data.ai.mode").value("stub"))
+        .andExpect(jsonPath("$.data.ai.model").isNotEmpty())
+        .andExpect(jsonPath("$.data.ai.apiKey").doesNotExist())
         .andExpect(jsonPath("$.requestId").value("test-123"));
   }
 

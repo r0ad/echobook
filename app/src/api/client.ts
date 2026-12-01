@@ -1,4 +1,5 @@
 import type {
+  MetaInfo,
   Asset,
   AuthSession,
   AuthUser,
@@ -156,6 +157,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  meta: () => request<MetaInfo>('/api/v1/meta'),
   register: (email: string, password: string, displayName: string) =>
     request<AuthSession>('/api/v1/auth/register', {
       method: 'POST',

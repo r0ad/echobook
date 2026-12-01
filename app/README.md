@@ -55,6 +55,10 @@ dev-lite 启动时会自动建演示账号 `demo@echobook.local / demo1234` 与�
 | `pnpm tauri dev` | Tauri 桌面窗口（需 Rust 工具链） |
 | `pnpm tauri build` | 桌面安装包（需签名/图标） |
 
+## AI 状态
+
+会话页顶部显示当前 AI 模式：后端配置了 `ECHOBOOK_AI_API_KEY` 时是「AI 已接入 · deepseek-v4-flash」，未配置时是「AI 未配置 · 本地回复」。状态来自 `/api/v1/meta` 的 `ai` 字段，不暴露 key；取不到就隐藏，不影响会话。
+
 ## 设计与视觉基线
 
 - 令牌：`src/styles/tokens.css`（纸/墨/线条/强调色、间距、圆角、阴影、中英字体栈，并把 Element Plus 变量映射到 `--eb-*`）；单测 `src/styles/tokens.test.ts` 守住键名。
