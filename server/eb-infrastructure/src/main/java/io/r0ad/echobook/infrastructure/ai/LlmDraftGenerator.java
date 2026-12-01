@@ -6,6 +6,8 @@ import io.r0ad.echobook.domain.draft.DraftGenerator;
 import io.r0ad.echobook.domain.draft.GenerateDraftInput;
 import io.r0ad.echobook.domain.draft.GeneratedDraft;
 import io.r0ad.echobook.domain.draft.GeneratedParagraph;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,6 +18,8 @@ import java.util.List;
  * <p>提示词版本：v1（2026-12）。
  */
 public class LlmDraftGenerator implements DraftGenerator {
+
+  private static final Logger log = LoggerFactory.getLogger(LlmDraftGenerator.class);
 
   static final int MAX_PARAGRAPHS = 5;
   static final int MAX_TITLE_CHARS = 80;
@@ -68,6 +72,11 @@ public class LlmDraftGenerator implements DraftGenerator {
       }
       return new GeneratedDraft(titleOf(title, paragraphs), paragraphs);
     } catch (RuntimeException e) {
+      log.warn(
+          "draft generator fallback model={} reason={}: {}",
+          properties.getModel(),
+          e.getClass().getSimpleName(),
+          e.getMessage());
       return fallback.generate(input);
     }
   }
