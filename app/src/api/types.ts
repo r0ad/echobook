@@ -115,3 +115,15 @@ export interface PreviewResult {
   blob: Blob
   pages: number
 }
+
+export interface AuthUser {
+  id: string
+  email: string
+  displayName: string
+}
+
+export interface AuthSession {
+  token: string
+  expiresAt: string
+  user: AuthUser
+}

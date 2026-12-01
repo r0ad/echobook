@@ -1,5 +1,7 @@
 import type {
   Asset,
+  AuthSession,
+  AuthUser,
   Book,
   Conversation,
   ConversationDetail,
@@ -13,6 +15,7 @@ import type {
 } from './types'
 
 import { API_BASE_STORAGE_KEY, DESKTOP_DEFAULT_API_BASE, resolveApiBase } from '../lib/endpoint'
+import { clearSession, getToken, UNAUTHORIZED_EVENT } from '../lib/session'
 
 function isTauriDesktop(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -29,8 +32,6 @@ export function apiBaseUrl(): string {
   const desktopDefault = isTauriDesktop() ? DESKTOP_DEFAULT_API_BASE : undefined
   return resolveApiBase(stored, import.meta.env.VITE_API_BASE_URL, desktopDefault)
 }
-const DEMO_USER = import.meta.env.VITE_DEMO_USER || 'demo@echobook.local'
-
 export interface ProbeResult {
   ok: boolean
   message: string
@@ -103,7 +104,21 @@ export class ApiError extends Error {
 }
 
 function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  return { 'X-Demo-User': DEMO_USER, ...extra }
+  const token = getToken()
+  return token ? { Authorization: `Bearer ${token}`, ...extra } : { ...extra }
+}
+
+function isAuthEndpoint(path: string): boolean {
+  return path.startsWith('/api/v1/auth/')
+}
+
+function handleUnauthorized(): void {
+  clearSession()
+  try {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+  } catch {
+    // ignore
+  }
 }
 
 async function parseError(response: Response): Promise<ApiError> {
@@ -129,7 +144,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...(init.headers as Record<string, string> | undefined),
     }),
   })
-  if (!response.ok) throw await parseError(response)
+  if (!response.ok) {
+    if (response.status === 401 && !isAuthEndpoint(path)) handleUnauthorized()
+    throw await parseError(response)
+  }
   const body = (await response.json()) as Envelope<T>
   if (body.code !== '0') {
     throw new ApiError(body.message, body.code, response.status, body.requestId)
@@ -138,6 +156,22 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  register: (email: string, password: string, displayName: string) =>
+    request<AuthSession>('/api/v1/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, displayName }),
+    }),
+
+  login: (email: string, password: string) =>
+    request<AuthSession>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+
+  logout: () => request<void>('/api/v1/auth/logout', { method: 'POST' }),
+
+  me: () => request<AuthUser>('/api/v1/auth/me'),
+
   listBooks: () => request<Book[]>('/api/v1/books'),
 
   createBook: (title: string, subtitle = '', dedication = '') =>

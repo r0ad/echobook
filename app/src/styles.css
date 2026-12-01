@@ -241,3 +241,17 @@ pre {
 .connection-action {
   flex: none;
 }
+
+.auth-shell { min-height: 100vh; }
+.user-chip {
+  margin-left: 10px;
+  font-size: 13px;
+  color: #7a7268;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 768px) {
+  .user-chip { display: none; }
+}

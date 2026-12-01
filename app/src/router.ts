@@ -1,8 +1,10 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { useAuthStore } from './stores/auth'
 
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
+    { path: '/login', name: 'login', component: () => import('./views/LoginView.vue') },
     { path: '/', name: 'books', component: () => import('./views/BooksView.vue') },
     { path: '/books/:bookId', name: 'book', component: () => import('./views/BookView.vue') },
     {
@@ -31,4 +33,15 @@ export const router = createRouter({
       component: () => import('./views/PreviewView.vue'),
     },
   ],
+})
+
+router.beforeEach((to) => {
+  const auth = useAuthStore()
+  if (to.name === 'login') {
+    return auth.isAuthenticated ? { name: 'books' } : true
+  }
+  if (!auth.isAuthenticated) {
+    return { name: 'login', query: { next: to.fullPath } }
+  }
+  return true
 })
