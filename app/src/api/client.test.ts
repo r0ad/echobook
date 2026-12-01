@@ -36,3 +36,22 @@ describe('probeServer', () => {
     expect(result.message).toContain('503')
   })
 })
+
+describe('meta', () => {
+  it('returns ai mode and model', async () => {
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          code: '0',
+          message: 'ok',
+          data: { app: 'echobook', version: '0.1.0', ai: { mode: 'stub', model: 'deepseek-v4-flash' } },
+          requestId: 'r1',
+        }),
+        { status: 200 },
+      )) as typeof fetch
+    const { api } = await import('./client')
+    const meta = await api.meta()
+    expect(meta.ai?.mode).toBe('stub')
+    expect(meta.ai?.model).toBe('deepseek-v4-flash')
+  })
+})
