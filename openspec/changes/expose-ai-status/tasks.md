@@ -15,4 +15,4 @@
 
 - [x] 3.1 更新 `app/README.md` 与根 `README.md` 的 AI 说明
 - [x] 3.2 `pnpm test`、`pnpm build`、`pnpm e2e`、`./mvnw -B verify`、`check_links.py`、`compose config`、`openspec validate expose-ai-status --strict`
-- [ ] 3.3 `git merge --no-ff change/expose-ai-status`、删 worktree、勾选并提交
+- [x] 3.3 `git merge --no-ff change/expose-ai-status`、删 worktree、勾选并提交
