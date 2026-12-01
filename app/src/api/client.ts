@@ -12,7 +12,11 @@ import type {
   Story,
 } from './types'
 
-import { API_BASE_STORAGE_KEY, resolveApiBase } from '../lib/endpoint'
+import { API_BASE_STORAGE_KEY, DESKTOP_DEFAULT_API_BASE, resolveApiBase } from '../lib/endpoint'
+
+function isTauriDesktop(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+}
 
 /** 每次请求现算：设置对话框保存后即时生效，无需刷新。 */
 export function apiBaseUrl(): string {
@@ -22,7 +26,8 @@ export function apiBaseUrl(): string {
   } catch {
     // 非浏览器环境（如单元测试）按未配置处理。
   }
-  return resolveApiBase(stored, import.meta.env.VITE_API_BASE_URL)
+  const desktopDefault = isTauriDesktop() ? DESKTOP_DEFAULT_API_BASE : undefined
+  return resolveApiBase(stored, import.meta.env.VITE_API_BASE_URL, desktopDefault)
 }
 const DEMO_USER = import.meta.env.VITE_DEMO_USER || 'demo@echobook.local'
 

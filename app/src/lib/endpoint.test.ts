@@ -28,4 +28,11 @@ describe('resolveApiBase', () => {
   it('strips trailing slashes', () => {
     expect(resolveApiBase('http://localhost:8080////')).toBe('http://localhost:8080')
   })
+
+  it('uses the desktop default only when nothing is configured', () => {
+    const desktop = 'http://127.0.0.1:18080'
+    expect(resolveApiBase(undefined, undefined, desktop)).toBe(desktop)
+    expect(resolveApiBase('http://saved.example', undefined, desktop)).toBe('http://saved.example')
+    expect(resolveApiBase(undefined, 'https://env.example', desktop)).toBe('https://env.example')
+  })
 })
