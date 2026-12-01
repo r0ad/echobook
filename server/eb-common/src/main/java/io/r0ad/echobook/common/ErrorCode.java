@@ -9,6 +9,8 @@ public enum ErrorCode {
   VALIDATION_FAILED("EB-40001", 400, "参数校验失败"),
   STORY_TOO_SHORT("EB-40002", 400, "讲述内容太短"),
   UNAUTHENTICATED("EB-40101", 401, "未识别到用户"),
+  TOKEN_INVALID("EB-40102", 401, "登录已失效，请重新登录"),
+  EMAIL_ALREADY_EXISTS("EB-40901", 409, "这个邮箱已经注册过了"),
   NOT_FOUND("EB-40401", 404, "资源不存在"),
   PAYLOAD_TOO_LARGE("EB-41301", 413, "文件超过大小限制"),
   UNSUPPORTED_MEDIA("EB-41501", 415, "不支持的文件类型"),

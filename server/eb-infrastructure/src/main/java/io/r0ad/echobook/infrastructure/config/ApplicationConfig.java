@@ -1,6 +1,7 @@
 package io.r0ad.echobook.infrastructure.config;
 
 import io.r0ad.echobook.application.asset.AssetService;
+import io.r0ad.echobook.application.auth.AuthService;
 import io.r0ad.echobook.application.book.BookService;
 import io.r0ad.echobook.application.conversation.ConversationService;
 import io.r0ad.echobook.application.draft.DraftService;
@@ -14,6 +15,8 @@ import io.r0ad.echobook.application.render.PreviewService;
 import io.r0ad.echobook.application.story.StoryService;
 import io.r0ad.echobook.domain.asset.AssetRepository;
 import io.r0ad.echobook.domain.asset.AssetStorage;
+import io.r0ad.echobook.domain.auth.PasswordHasher;
+import io.r0ad.echobook.domain.auth.TokenService;
 import io.r0ad.echobook.domain.book.BookRepository;
 import io.r0ad.echobook.domain.conversation.ConversationRepository;
 import io.r0ad.echobook.domain.conversation.ReplyGenerator;
@@ -24,9 +27,12 @@ import io.r0ad.echobook.domain.memory.MemoryRepository;
 import io.r0ad.echobook.domain.outline.OutlineGenerator;
 import io.r0ad.echobook.domain.outline.OutlineRepository;
 import io.r0ad.echobook.domain.story.StoryRepository;
+import io.r0ad.echobook.domain.user.UserRepository;
 import io.r0ad.echobook.infrastructure.ai.AiProperties;
 import io.r0ad.echobook.infrastructure.ai.OpenAiReplyGenerator;
 import io.r0ad.echobook.infrastructure.ai.StubReplyGenerator;
+import io.r0ad.echobook.infrastructure.auth.BCryptPasswordHasher;
+import io.r0ad.echobook.infrastructure.auth.JjwtTokenService;
 import io.r0ad.echobook.infrastructure.render.PdfBoxPreviewRenderer;
 import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -35,7 +41,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestClient;
 
 @Configuration
-@EnableConfigurationProperties(AiProperties.class)
+@EnableConfigurationProperties({AiProperties.class, AuthProperties.class})
 public class ApplicationConfig {
 
   @Bean
@@ -128,6 +134,22 @@ public class ApplicationConfig {
       OutlineRepository outlines,
       PreviewRenderer renderer) {
     return new PreviewService(books, stories, outlines, renderer);
+  }
+
+  @Bean
+  public PasswordHasher passwordHasher() {
+    return new BCryptPasswordHasher();
+  }
+
+  @Bean
+  public TokenService tokenService(AuthProperties properties, Clock clock) {
+    return new JjwtTokenService(properties.getJwtSecret(), properties.getTokenTtl(), clock);
+  }
+
+  @Bean
+  public AuthService authService(
+      UserRepository users, PasswordHasher hasher, TokenService tokens, Clock clock) {
+    return new AuthService(users, hasher, tokens, clock);
   }
 
   @Bean

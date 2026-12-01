@@ -6,6 +6,7 @@ package io.r0ad.echobook.common;
 public final class RequestContext {
 
   private static final ThreadLocal<String> REQUEST_ID = new ThreadLocal<>();
+  private static final ThreadLocal<String> USER_ID = new ThreadLocal<>();
 
   private RequestContext() {
   }
@@ -19,7 +20,16 @@ public final class RequestContext {
     return value == null ? "" : value;
   }
 
+  public static void setUserId(String userId) {
+    USER_ID.set(userId);
+  }
+
+  public static String currentUserId() {
+    return USER_ID.get();
+  }
+
   public static void clear() {
     REQUEST_ID.remove();
+    USER_ID.remove();
   }
 }

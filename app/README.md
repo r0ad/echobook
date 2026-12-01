@@ -23,7 +23,7 @@ pnpm dev          # http://127.0.0.1:5173
 ```
 
 Vite 把 `/api` 代理到 `http://127.0.0.1:18080`，可用 `ECHOBOOK_API_URL` 覆盖。
-演示用户由 `X-Demo-User: demo@echobook.local` 注入，dev-lite 启动时会自动建这个用户和一本示例书。
+dev-lite 启动时会自动建演示账号 `demo@echobook.local / demo1234` 与一本示例书；首次打开会进登录页，登录后按 JWT 访问接口。
 
 ## 桌面连接后端（打包后）
 
@@ -173,7 +173,7 @@ pnpm tauri ios dev      # 或 pnpm tauri ios build
 
 ## 已知边界
 
-- 登录是占位（`X-Demo-User`），真实账号/邀请未接。
+- 登录已接（邮箱+密码、JWT、BCrypt）；找回密码、邮箱验证、OAuth、邀请注册尚未做。
 - 照片只上传、列表展示，尚未进入 PDF 排版。
 - 会话为 SSE 回放最后一条回复；逐字流式生成是 P2。
 - Element Plus 全量引入，主包约 1 MB；后续按需引入或拆包。

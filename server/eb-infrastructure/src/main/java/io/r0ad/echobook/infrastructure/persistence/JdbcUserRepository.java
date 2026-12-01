@@ -36,14 +36,28 @@ public class JdbcUserRepository implements UserRepository {
 
   @Override
   public void save(User user) {
+    int updated = jdbc.sql("""
+            UPDATE eb_user
+               SET email = :email, display_name = :displayName, password_hash = :passwordHash
+             WHERE id = :id
+            """)
+        .param("id", user.id())
+        .param("email", user.email())
+        .param("displayName", user.displayName())
+        .param("passwordHash", user.passwordHash())
+        .update();
+    if (updated > 0) {
+      return;
+    }
     jdbc.sql("""
-            INSERT INTO eb_user (id, email, display_name, created_at)
-            VALUES (:id, :email, :displayName, :createdAt)
+            INSERT INTO eb_user (id, email, display_name, created_at, password_hash)
+            VALUES (:id, :email, :displayName, :createdAt, :passwordHash)
             """)
         .param("id", user.id())
         .param("email", user.email())
         .param("displayName", user.displayName())
         .param("createdAt", Timestamp.from(user.createdAt()))
+        .param("passwordHash", user.passwordHash())
         .update();
   }
 
@@ -52,6 +66,7 @@ public class JdbcUserRepository implements UserRepository {
         rs.getString("id"),
         rs.getString("email"),
         rs.getString("display_name"),
-        rs.getTimestamp("created_at").toInstant());
+        rs.getTimestamp("created_at").toInstant(),
+        rs.getString("password_hash"));
   }
 }

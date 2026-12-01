@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { apiBaseUrl, probeServer, type ProbeResult } from './api/client'
 import { API_BASE_STORAGE_KEY, resolveApiBase } from './lib/endpoint'
+import { UNAUTHORIZED_EVENT } from './lib/session'
+import { useAuthStore } from './stores/auth'
 
 const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const isLogin = computed(() => route.name === 'login')
 const bookId = computed(() => (route.params.bookId as string) || '')
 
 const activeTab = computed(() => {
@@ -41,7 +46,32 @@ async function checkConnection() {
   connectionError.value = result.ok ? '' : result.message
 }
 
-onMounted(checkConnection)
+onMounted(() => {
+  checkConnection()
+  if (auth.isAuthenticated) {
+    auth.loadMe().catch(() => {
+      // 401 由 UNAUTHORIZED_EVENT 统一跳转。
+    })
+  }
+  window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+})
+
+function handleUnauthorized() {
+  auth.clear()
+  if (route.name !== 'login') {
+    router.replace({ name: 'login', query: { next: route.fullPath } })
+  }
+}
+
+async function logout() {
+  await auth.logout()
+  await router.replace({ name: 'login' })
+  ElMessage.success('已退出登录')
+}
 
 function openServerDialog() {
   serverInput.value = localStorage.getItem(API_BASE_STORAGE_KEY) || ''
@@ -88,7 +118,10 @@ function clearServerBase() {
 </script>
 
 <template>
-  <div class="shell">
+  <div v-if="isLogin" class="auth-shell">
+    <router-view />
+  </div>
+  <div v-else class="shell">
     <header class="topbar">
       <div class="brand">
         回声册 <small>EchoBook</small>
@@ -105,6 +138,8 @@ function clearServerBase() {
         </template>
       </nav>
       <el-button class="server-btn" text size="small" @click="openServerDialog">服务器</el-button>
+      <span v-if="auth.user" class="user-chip">{{ auth.user.displayName || auth.user.email }}</span>
+      <el-button v-if="auth.user" link size="small" @click="logout">退出</el-button>
     </header>
     <div v-if="connectionError" class="connection-bar">
       <el-alert :title="`连不上后端：${connectionError}`" type="warning" :closable="false" show-icon />

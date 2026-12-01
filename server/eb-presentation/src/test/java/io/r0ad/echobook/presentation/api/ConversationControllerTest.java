@@ -64,7 +64,6 @@ class ConversationControllerTest {
     mockMvc
         .perform(
             post("/api/v1/books/b1/conversations")
-                .header(CurrentUserResolver.HEADER, "demo@echobook.local")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))
         .andExpect(status().isCreated())
@@ -82,8 +81,7 @@ class ConversationControllerTest {
 
     mockMvc
         .perform(
-            get("/api/v1/conversations/c1")
-                .header(CurrentUserResolver.HEADER, "demo@echobook.local"))
+            get("/api/v1/conversations/c1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.conversation.id").value("c1"))
         .andExpect(jsonPath("$.data.messages[0].role").value("assistant"));
@@ -99,7 +97,6 @@ class ConversationControllerTest {
     mockMvc
         .perform(
             post("/api/v1/conversations/c1/messages")
-                .header(CurrentUserResolver.HEADER, "demo@echobook.local")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"content\":\"那年夏天\"}"))
         .andExpect(status().isCreated())
@@ -112,7 +109,6 @@ class ConversationControllerTest {
     mockMvc
         .perform(
             post("/api/v1/conversations/c1/messages")
-                .header(CurrentUserResolver.HEADER, "demo@echobook.local")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"content\":\"  \"}"))
         .andExpect(status().isBadRequest())
@@ -126,8 +122,7 @@ class ConversationControllerTest {
 
     mockMvc
         .perform(
-            post("/api/v1/conversations/c1:pause")
-                .header(CurrentUserResolver.HEADER, "demo@echobook.local"))
+            post("/api/v1/conversations/c1:pause"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.state").value("paused"));
   }
@@ -144,7 +139,6 @@ class ConversationControllerTest {
         mockMvc
             .perform(
                 get("/api/v1/conversations/c1/stream")
-                    .header(CurrentUserResolver.HEADER, "demo@echobook.local")
                     .accept(MediaType.TEXT_EVENT_STREAM))
             .andExpect(request().asyncStarted())
             .andReturn();
@@ -173,7 +167,6 @@ class ConversationControllerTest {
         mockMvc
             .perform(
                 get("/api/v1/conversations/c1/stream")
-                    .header(CurrentUserResolver.HEADER, "demo@echobook.local")
                     .accept(MediaType.TEXT_EVENT_STREAM))
             .andExpect(request().asyncStarted())
             .andReturn();

@@ -17,16 +17,24 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', testDir: './e2e/desktop', use: { ...devices['Desktop Edge'] } },
+    { name: 'setup', testDir: './e2e/setup', testMatch: /.*\.setup\.ts/ },
+    {
+      name: 'desktop',
+      testDir: './e2e/desktop',
+      dependencies: ['setup'],
+      use: { ...devices['Desktop Edge'], storageState: 'e2e/.auth/state.json' },
+    },
     {
       name: 'mobile',
       testDir: './e2e/mobile',
+      dependencies: ['setup'],
       use: {
         ...devices['Pixel 5'],
         viewport: { width: 390, height: 844 },
         channel: 'msedge',
         isMobile: true,
         hasTouch: true,
+        storageState: 'e2e/.auth/state.json',
       },
     },
   ],

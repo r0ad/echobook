@@ -39,7 +39,8 @@
 
 ## M2 · Beta（第 4–5 月）
 
-- [x] 桌面 + Web 界面：登录占位、书架、文字讲述/照片、会话、记忆、成稿、目录、PDF 预览（Vue 3 + Element Plus，Playwright 全链）
+- [x] 桌面 + Web 界面：书架、文字讲述/照片、会话、记忆、成稿、目录、PDF 预览（Vue 3 + Element Plus，Playwright 全链）
+- [x] 邮箱密码注册/登录：JWT、BCrypt、用户隔离、登录页与路由守卫（Playwright 登录/注册用例）
 - [x] Android debug APK（`pnpm tauri android build --debug --apk`，aapt2 断言包名/版本/minSdk；x86_64 模拟器实测书架加载，debug 允许明文 HTTP）
 - [x] Android release AAB（签名变量驱动，缺变量则未签名；`check_android_release.sh --require-signed`）
 - [x] Windows 桌面安装包（NSIS + MSI，未签名，本地验证）

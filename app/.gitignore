@@ -13,3 +13,4 @@ src-tauri/gen/android/local.properties
 src-tauri/gen/android/.idea/
 src-tauri/gen/android/.tauri/
 data/
+e2e/.auth/
