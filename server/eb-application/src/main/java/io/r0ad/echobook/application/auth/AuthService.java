@@ -61,9 +61,9 @@ public class AuthService {
   public AuthenticatedUser login(String email, String password) {
     String normalizedEmail = normalizeEmail(email);
     User user = users.findByEmail(normalizedEmail)
-        .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
+        .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED, "邮箱或密码不对"));
     if (!user.hasPassword() || password == null || !hasher.matches(password, user.passwordHash())) {
-      throw new BusinessException(ErrorCode.UNAUTHENTICATED);
+      throw new BusinessException(ErrorCode.UNAUTHENTICATED, "邮箱或密码不对");
     }
     return new AuthenticatedUser(user, tokens.issue(user));
   }
