@@ -29,7 +29,11 @@ import io.r0ad.echobook.domain.outline.OutlineRepository;
 import io.r0ad.echobook.domain.story.StoryRepository;
 import io.r0ad.echobook.domain.user.UserRepository;
 import io.r0ad.echobook.infrastructure.ai.AiProperties;
-import io.r0ad.echobook.infrastructure.ai.OpenAiReplyGenerator;
+import io.r0ad.echobook.infrastructure.ai.ChatCompletionClient;
+import io.r0ad.echobook.infrastructure.ai.LlmDraftGenerator;
+import io.r0ad.echobook.infrastructure.ai.LlmMemoryExtractor;
+import io.r0ad.echobook.infrastructure.ai.LlmReplyGenerator;
+import io.r0ad.echobook.infrastructure.ai.OpenAiChatCompletionClient;
 import io.r0ad.echobook.infrastructure.ai.StubReplyGenerator;
 import io.r0ad.echobook.infrastructure.auth.BCryptPasswordHasher;
 import io.r0ad.echobook.infrastructure.auth.JjwtTokenService;
@@ -71,15 +75,19 @@ public class ApplicationConfig {
   }
 
   @Bean
-  public ReplyGenerator replyGenerator(AiProperties properties, RestClient.Builder builder) {
-    return properties.usable()
-        ? new OpenAiReplyGenerator(properties, builder)
-        : new StubReplyGenerator();
+  public ChatCompletionClient chatCompletionClient(
+      AiProperties properties, RestClient.Builder builder) {
+    return new OpenAiChatCompletionClient(properties, builder);
   }
 
   @Bean
-  public MemoryExtractor memoryExtractor() {
-    return new RuleBasedMemoryExtractor();
+  public ReplyGenerator replyGenerator(AiProperties properties, ChatCompletionClient client) {
+    return properties.usable() ? new LlmReplyGenerator(properties, client) : new StubReplyGenerator();
+  }
+
+  @Bean
+  public MemoryExtractor memoryExtractor(AiProperties properties, ChatCompletionClient client) {
+    return properties.usable() ? new LlmMemoryExtractor(properties, client) : new RuleBasedMemoryExtractor();
   }
 
   @Bean
@@ -118,8 +126,12 @@ public class ApplicationConfig {
   }
 
   @Bean
-  public DraftGenerator draftGenerator() {
-    return new StubDraftGenerator();
+  public DraftGenerator draftGenerator(AiProperties properties, RestClient.Builder builder) {
+    return properties.usable()
+        ? new LlmDraftGenerator(
+            properties,
+            new OpenAiChatCompletionClient(properties, builder, properties.getDraftTimeout()))
+        : new StubDraftGenerator();
   }
 
   @Bean

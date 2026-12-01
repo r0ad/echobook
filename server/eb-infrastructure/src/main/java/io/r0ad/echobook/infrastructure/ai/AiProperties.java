@@ -16,6 +16,9 @@ public class AiProperties {
 
   private Duration timeout = Duration.ofSeconds(8);
 
+  /** 成稿可能更长，单独给更宽的读超时。 */
+  private Duration draftTimeout = Duration.ofSeconds(20);
+
   private boolean enabled = true;
 
   public String getBaseUrl() {
@@ -48,6 +51,14 @@ public class AiProperties {
 
   public void setTimeout(Duration timeout) {
     this.timeout = timeout;
+  }
+
+  public Duration getDraftTimeout() {
+    return draftTimeout;
+  }
+
+  public void setDraftTimeout(Duration draftTimeout) {
+    this.draftTimeout = draftTimeout;
   }
 
   public boolean isEnabled() {
