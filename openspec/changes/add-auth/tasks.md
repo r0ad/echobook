@@ -33,4 +33,4 @@
 - [x] 5.1 文档：README/AGENTS/ROADMAP + app/README 登录说明与演示账号；`docs/04` 增认证接口与表变更。
   验证：`python scripts/check_links.py`
 - [x] 5.2 全量验证：`./mvnw -B verify`、`pnpm test/build/e2e`、links、compose、`openspec validate add-auth --strict`。
-- [ ] 5.3 `--no-ff` 合并 main、删 worktree、勾选本文件、签出 main、汇报。
+- [x] 5.3 `--no-ff` 合并 main、删 worktree、勾选本文件、签出 main、汇报。
