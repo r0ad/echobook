@@ -1,6 +1,8 @@
 package io.r0ad.echobook.infrastructure.ai;
 
 import io.r0ad.echobook.domain.conversation.ReplyGenerator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 真实模型追问：提示词要求只问一个问题；任何失败都退回确定性追问并加 [降级] 前缀。
@@ -9,9 +11,12 @@ import io.r0ad.echobook.domain.conversation.ReplyGenerator;
  */
 public class LlmReplyGenerator implements ReplyGenerator {
 
+  private static final Logger log = LoggerFactory.getLogger(LlmReplyGenerator.class);
+
   static final String FALLBACK_PREFIX = "[降级] ";
   static final int MAX_REPLY_CHARS = 2000;
-  static final int MAX_TOKENS = 200;
+  static final int MAX_TOKENS = 1000;
+  static final int RETRY_TOKENS = 2000;
 
   static final String SYSTEM_PROMPT =
       """
@@ -36,10 +41,20 @@ public class LlmReplyGenerator implements ReplyGenerator {
     try {
       String text = client.complete(SYSTEM_PROMPT, userContent(prompt), MAX_TOKENS);
       if (text == null || text.isBlank()) {
-        throw new AiUnavailableException("empty answer");
+        // 推理型模型（deepseek-v4-flash）会先用 reasoning_content 吃掉预算，
+        // 首次为空通常是 finish_reason=length，而不是模型不会回答；提高预算再试一次。
+        text = client.complete(SYSTEM_PROMPT, userContent(prompt), RETRY_TOKENS);
+      }
+      if (text == null || text.isBlank()) {
+        throw new AiUnavailableException("empty completion");
       }
       return new Reply(truncate(text.strip()), false, properties.getModel());
     } catch (RuntimeException e) {
+      log.warn(
+          "reply generator fallback model={} reason={}: {}",
+          properties.getModel(),
+          e.getClass().getSimpleName(),
+          e.getMessage());
       Reply fallback = stub.generate(prompt);
       return Reply.fallback(FALLBACK_PREFIX + fallback.text());
     }

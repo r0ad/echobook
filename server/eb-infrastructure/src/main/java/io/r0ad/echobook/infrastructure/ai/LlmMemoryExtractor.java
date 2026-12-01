@@ -6,6 +6,8 @@ import io.r0ad.echobook.domain.memory.CandidateMemory;
 import io.r0ad.echobook.domain.memory.ExtractionInput;
 import io.r0ad.echobook.domain.memory.MemoryExtractor;
 import io.r0ad.echobook.domain.memory.MemoryType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,8 +20,10 @@ import java.util.Map;
  */
 public class LlmMemoryExtractor implements MemoryExtractor {
 
+  private static final Logger log = LoggerFactory.getLogger(LlmMemoryExtractor.class);
+
   static final int MAX_CANDIDATES = 20;
-  static final int MAX_TOKENS = 600;
+  static final int MAX_TOKENS = 1000;
   static final int MAX_VALUE_CHARS = 200;
   static final int MAX_QUOTE_CHARS = 1000;
 
@@ -63,6 +67,11 @@ public class LlmMemoryExtractor implements MemoryExtractor {
       }
       return new ArrayList<>(byKey.values());
     } catch (RuntimeException e) {
+      log.warn(
+          "memory extractor fallback model={} reason={}: {}",
+          properties.getModel(),
+          e.getClass().getSimpleName(),
+          e.getMessage());
       return fallback.extract(input);
     }
   }

@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.r0ad.echobook.domain.conversation.ReplyGenerator.Prompt;
 import io.r0ad.echobook.domain.conversation.ReplyGenerator.Reply;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class LlmReplyGeneratorTest {
@@ -24,6 +26,26 @@ class LlmReplyGeneratorTest {
     assertThat(reply.model()).isEqualTo("deepseek-v4-flash");
     assertThat(reply.text()).contains("城南电影院");
     assertThat(reply.text()).endsWith("？");
+  }
+
+  @Test
+  void retriesWithBiggerBudgetWhenFirstAnswerIsBlank() {
+    AtomicInteger calls = new AtomicInteger();
+    List<Integer> budgets = new ArrayList<>();
+    LlmReplyGenerator generator =
+        new LlmReplyGenerator(
+            properties,
+            (system, user, maxTokens) -> {
+              budgets.add(maxTokens);
+              return calls.getAndIncrement() == 0 ? "" : "那你母亲那天在家做什么？";
+            });
+
+    Reply reply =
+        generator.generate(new Prompt("我的一生", List.of("小时候跟父亲去城南电影院看电影。"), "后来呢", 0));
+
+    assertThat(reply.fallback()).isFalse();
+    assertThat(reply.text()).contains("母亲");
+    assertThat(budgets).containsExactly(1000, 2000);
   }
 
   @Test
