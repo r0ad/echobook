@@ -1,13 +1,15 @@
 /**
  * 后端地址解析。
  *
- * 优先级：运行期保存的地址（localStorage）→ 构建期 VITE_API_BASE_URL → 空串（相对路径，交给 Vite 代理）。
+ * 优先级：运行期保存的地址（localStorage）→ 构建期 VITE_API_BASE_URL → 桌面默认地址 → 空串。
  * 空串表示同源请求；地址必须是 http(s)，否则视为未配置。
  */
 export const API_BASE_STORAGE_KEY = 'echobook.apiBaseUrl'
 
-export function resolveApiBase(stored?: string, env?: string): string {
-  return normalize(stored) || normalize(env) || ''
+export const DESKTOP_DEFAULT_API_BASE = 'http://127.0.0.1:18080'
+
+export function resolveApiBase(stored?: string, env?: string, desktopDefault?: string): string {
+  return normalize(stored) || normalize(env) || normalize(desktopDefault) || ''
 }
 
 function normalize(value?: string): string {

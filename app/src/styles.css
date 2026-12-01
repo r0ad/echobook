@@ -228,3 +228,16 @@ pre {
 .server-result.fail {
   color: #c92a2a;
 }
+
+.connection-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 0;
+}
+.connection-bar .el-alert {
+  flex: 1;
+}
+.connection-action {
+  flex: none;
+}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
 
@@ -33,6 +33,15 @@ const serverInput = ref('')
 const currentBase = ref('')
 const probing = ref(false)
 const probeResult = ref<ProbeResult | null>(null)
+const connectionError = ref('')
+
+async function checkConnection() {
+  const base = apiBaseUrl() || window.location.origin
+  const result = await probeServer(base)
+  connectionError.value = result.ok ? '' : result.message
+}
+
+onMounted(checkConnection)
 
 function openServerDialog() {
   serverInput.value = localStorage.getItem(API_BASE_STORAGE_KEY) || ''
@@ -56,6 +65,7 @@ function saveServerBase() {
   currentBase.value = normalized
   serverDialog.value = false
   ElMessage.success(`后端地址已保存：${normalized}`)
+  void checkConnection()
 }
 
 async function testServer() {
@@ -73,6 +83,7 @@ function clearServerBase() {
   serverInput.value = ''
   currentBase.value = apiBaseUrl() || '同源（开发代理）'
   ElMessage.success('已清除，恢复开发代理/同源')
+  void checkConnection()
 }
 </script>
 
@@ -95,6 +106,10 @@ function clearServerBase() {
       </nav>
       <el-button class="server-btn" text size="small" @click="openServerDialog">服务器</el-button>
     </header>
+    <div v-if="connectionError" class="connection-bar">
+      <el-alert :title="`连不上后端：${connectionError}`" type="warning" :closable="false" show-icon />
+      <el-button class="connection-action" link type="primary" @click="openServerDialog">设置服务器</el-button>
+    </div>
     <router-view />
     <van-tabbar class="mobile-tabbar" :model-value="activeTab" route safe-area-inset-bottom>
       <van-tabbar-item replace to="/">书架</van-tabbar-item>
