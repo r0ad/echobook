@@ -32,6 +32,10 @@ management:
 
 echobook:
   version: 0.1.0-SNAPSHOT
+  auth:
+    # 生产必须通过 ECHOBOOK_JWT_SECRET 注入（至少 32 字节）；这是 dev-lite 默认值。
+    jwt-secret: ${ECHOBOOK_JWT_SECRET:dev-only-echobook-jwt-secret-change-me-32}
+    token-ttl: PT168H
   cors:
     # 桌面/移动 WebView 与本地开发服务器；生产自托管时按实际来源覆盖。
     allowed-origins: http://tauri.localhost,https://tauri.localhost,tauri://localhost,http://127.0.0.1:5173,http://localhost:5173

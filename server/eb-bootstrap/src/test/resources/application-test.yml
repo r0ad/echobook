@@ -9,6 +9,9 @@ spring:
     locations: classpath:db/migration
 
 echobook:
+  auth:
+    # 仅测试夹具：允许既有 E2E 用 X-Demo-User 复用演示数据；生产默认关闭。
+    demo-header-enabled: true
   seed:
     enabled: true
   storage:
