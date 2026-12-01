@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/client'
+import EmptyState from '../components/EmptyState.vue'
+import PageHeader from '../components/PageHeader.vue'
 
 const route = useRoute()
 const bookId = computed(() => route.params.bookId as string)
@@ -33,27 +35,30 @@ onBeforeUnmount(() => {
 
 <template>
   <section>
-    <h1>预览</h1>
-    <p class="muted">封面、目录、章节，先看看它作为一本书的样子。</p>
+    <PageHeader
+      eyebrow="预览"
+      title="先看看，它作为一本书的样子。"
+      description="封面、目录、章节，都是按印刷版式排的。现在还没有照片和页眉。"
+    >
+      <template #actions>
+        <el-button type="primary" data-testid="render-preview" :loading="loading" @click="render">生成预览</el-button>
+        <a v-if="blobUrl" :href="blobUrl" download="preview.pdf" data-testid="download-pdf">
+          <el-button>下载 PDF</el-button>
+        </a>
+      </template>
+    </PageHeader>
 
     <el-alert v-if="error" class="error" type="error" :title="error" show-icon />
 
-    <div class="card">
-      <div class="row">
-        <el-button type="primary" data-testid="render-preview" :loading="loading" @click="render">
-          生成预览
-        </el-button>
-        <span v-if="pages" class="muted" data-testid="preview-pages">共 {{ pages }} 页</span>
-        <span class="spacer"></span>
-        <a v-if="blobUrl" :href="blobUrl" download="preview.pdf" data-testid="download-pdf">
-          <el-button size="small">下载 PDF</el-button>
-        </a>
-      </div>
+    <div v-if="pages" class="row" style="margin-bottom: 14px">
+      <span class="muted" data-testid="preview-pages">共 {{ pages }} 页</span>
+      <span class="spacer"></span>
+      <span class="muted">170 × 240mm · 精装预览</span>
     </div>
 
-    <div v-if="blobUrl" class="card" style="padding: 0; overflow: hidden">
-      <iframe :src="blobUrl" title="PDF 预览" style="width: 100%; height: 70vh; border: 0"></iframe>
+    <div v-if="blobUrl" class="preview-frame">
+      <iframe :src="blobUrl" title="PDF 预览"></iframe>
     </div>
-    <el-empty v-else description="还没有预览。先生成目录，再点「生成预览」。" />
+    <EmptyState v-else title="还没有预览。" hint="先生成目录，再点「生成预览」。每次生成都会按当前版本重排。" />
   </section>
 </template>

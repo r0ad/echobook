@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '../api/client'
 import type { Asset, Book, Story } from '../api/types'
+import PageHeader from '../components/PageHeader.vue'
+import EmptyState from '../components/EmptyState.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -79,6 +81,10 @@ async function extract(story: Story) {
   }
 }
 
+function when(iso: string) {
+  return new Date(iso).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
 onMounted(load)
 </script>
 
@@ -87,78 +93,93 @@ onMounted(load)
     <el-alert v-if="error" class="error" type="error" :title="error" show-icon />
     <div v-if="loading" class="muted">正在打开…</div>
     <template v-else-if="book">
-      <h1>{{ book.title }}</h1>
-      <p class="muted">{{ book.subtitle || '口述回忆录' }}</p>
+      <PageHeader :eyebrow="`${stories.length} 段讲述`" :title="book.title" :description="book.subtitle || '口述回忆录'">
+        <template #actions>
+          <el-button @click="router.push(`/books/${bookId}/conversation`)">去追问</el-button>
+          <el-button type="primary" @click="router.push(`/books/${bookId}/outline`)">整理成书</el-button>
+        </template>
+      </PageHeader>
 
-      <div class="card">
-        <h2 style="margin-top: 0">写一段</h2>
-        <el-input
-          v-model="content"
-          data-testid="story-input"
-          type="textarea"
-          :rows="6"
-          maxlength="5000"
-          show-word-limit
-          placeholder="想到哪儿就写到哪儿。比如：小时候最难忘的事，是跟着父亲去城南电影院。"
-        />
-        <div class="row" style="margin-top: 10px">
-          <span class="muted" data-testid="story-count">{{ count }} 字（至少 20 字）</span>
-          <span class="spacer"></span>
-          <el-button type="primary" data-testid="save-story" :disabled="!canSave" :loading="saving" @click="save">
-            写好了
-          </el-button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="row">
-          <h2 style="margin: 0">照片</h2>
-          <span class="spacer"></span>
-          <label class="el-button el-button--small" :class="{ 'is-loading': uploading }">
-            <input
-              data-testid="photo-input"
-              type="file"
-              accept="image/jpeg,image/png"
-              style="display: none"
-              @change="onFile"
+      <div class="capture-layout">
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>写一段</h2>
+                <p class="card-hint">想到哪儿就写到哪儿。一句话也行，先写下来。</p>
+              </div>
+            </div>
+            <el-input
+              v-model="content"
+              data-testid="story-input"
+              type="textarea"
+              :rows="7"
+              maxlength="5000"
+              show-word-limit
+              resize="vertical"
+              placeholder="比如：小时候最难忘的事，是跟着父亲去城南电影院。那天下着小雨，他把外套披在我身上。"
             />
-            加一张照片
-          </label>
-        </div>
-        <div v-if="assets.length" class="row" style="margin-top: 12px">
-          <figure v-for="asset in assets" :key="asset.id" style="margin: 0">
-            <img
-              :src="api.assetUrl(asset.url)"
-              :alt="asset.filename"
-              data-testid="asset-thumb"
-              style="width: 120px; height: 90px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line)"
-            />
-            <figcaption class="muted">{{ asset.filename }}</figcaption>
-          </figure>
-        </div>
-        <p v-else class="muted">可以加老照片。P1 先支持 JPEG/PNG，单张不超过 10MB。</p>
-      </div>
+            <div class="row" style="margin-top: 12px">
+              <span class="muted" data-testid="story-count">{{ count }} 字（至少 20 字）</span>
+              <span class="spacer"></span>
+              <el-button type="primary" data-testid="save-story" :disabled="!canSave" :loading="saving" @click="save">
+                写好了
+              </el-button>
+            </div>
+          </div>
 
-      <h2>篇目 <span class="muted" data-testid="story-total">{{ stories.length }} 段</span></h2>
-      <div v-if="stories.length === 0" class="muted">还没有篇目。写下第一段，它就会出现在这里。</div>
-      <article v-for="story in stories" :key="story.id" class="card" data-testid="story-item">
-        <p style="margin-top: 0">{{ story.content }}</p>
-        <div class="row">
-          <span class="muted">{{ story.wordCount }} 字 · {{ new Date(story.createdAt).toLocaleString('zh-CN') }}</span>
-          <span class="spacer"></span>
-          <el-button size="small" @click="router.push(`/books/${bookId}/conversation?storyId=${story.id}`)">
-            去追问
-          </el-button>
-          <el-button size="small" data-testid="extract-memory" @click="extract(story)">抽记忆</el-button>
-          <el-button
-            size="small"
-            type="primary"
-            @click="router.push(`/books/${bookId}/draft?storyId=${story.id}`)"
-          >
-            生成成稿
-          </el-button>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>照片</h2>
+                <p class="card-hint">一张老照片，常常比一段话更能把人带回那个下午。</p>
+              </div>
+              <label class="el-button el-button--small" :class="{ 'is-loading': uploading }">
+                <input data-testid="photo-input" type="file" accept="image/jpeg,image/png" style="display: none" @change="onFile" />
+                加一张照片
+              </label>
+            </div>
+            <div v-if="assets.length" class="photo-strip">
+              <figure v-for="asset in assets" :key="asset.id">
+                <img :src="api.assetUrl(asset.url)" :alt="asset.filename" data-testid="asset-thumb" />
+                <figcaption>{{ asset.filename }}</figcaption>
+              </figure>
+            </div>
+            <p v-else class="muted">P1 先支持 JPEG/PNG，单张不超过 10MB。</p>
+          </div>
         </div>
-      </article>
+
+        <aside>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>篇目</h2>
+                <p class="card-hint">已经收进书里的讲述。</p>
+              </div>
+              <span class="muted" data-testid="story-total">{{ stories.length }} 段</span>
+            </div>
+
+            <EmptyState v-if="stories.length === 0" title="还没有篇目。" hint="写下第一段，它就会出现在这里。" />
+
+            <div v-else>
+              <article v-for="story in stories" :key="story.id" class="story-item" data-testid="story-item">
+                <p class="story-text">{{ story.content }}</p>
+                <div class="story-foot">
+                  <span>{{ story.wordCount }} 字 · {{ when(story.createdAt) }}</span>
+                  <span class="spacer"></span>
+                </div>
+                <div class="row" style="margin-top: 8px">
+                  <el-button size="small" @click="router.push(`/books/${bookId}/conversation?storyId=${story.id}`)">去追问</el-button>
+                  <el-button size="small" data-testid="extract-memory" @click="extract(story)">抽记忆</el-button>
+                  <el-button size="small" type="primary" @click="router.push(`/books/${bookId}/draft?storyId=${story.id}`)">
+                    生成成稿
+                  </el-button>
+                </div>
+              </article>
+            </div>
+          </div>
+        </aside>
+      </div>
     </template>
   </section>
 </template>
