@@ -195,6 +195,28 @@ pnpm tauri build
 安装包未签名，Windows SmartScreen 会提示「未知发布者」；本轮不发布，仅本地验证。
 macOS 需在 macOS 上执行 `pnpm tauri build`，当前未验证。
 
+## 启动日志与无法打开排查（Windows）
+
+打包后的桌面端启动时会把过程写到启动日志：
+
+- `%LOCALAPPDATA%\EchoBook\logs\startup.log`（若 `LOCALAPPDATA` 不可写，回退到 `%TEMP%\EchoBook\logs\startup.log`）
+- 正常启动会写入 `setup ok`；崩溃会写入 `panic: ...` 与 `run failed: ...`
+- 可用 `ECHOBOOK_WEBVIEW_DATA_DIR` 指定 WebView2 用户数据目录；默认 `%LOCALAPPDATA%\EchoBook\WebView2`，不可写时回退 `%TEMP%`
+- 打包桌面默认连 `http://127.0.0.1:18080`；连不上时界面顶部会出现提示，可点「设置服务器」改成实际地址
+
+双击没反应时，按顺序：
+
+1. 打开 `startup.log`，看最后一行是 `setup ok` 还是 `panic:`；把最后 10 行发给维护者。
+2. 确认没有安全软件拦截 WebView2 创建 `%LOCALAPPDATA%\EchoBook\WebView2`。
+3. 用 `ECHOBOOK_WEBVIEW_DATA_DIR=D:\EchoBookData` 启动再试。
+4. 确认后端已在 `18080` 监听：`curl http://127.0.0.1:18080/api/v1/meta`。
+
+```bash
+node scripts/smoke_desktop_exe.mjs --exe app/src-tauri/target/release/echobook.exe --wait-ms 6000 --require-log
+```
+
+`--require-log` 要求进程存活且日志含 `setup ok`；缺日志或启动即崩会非 0 退出。
+
 ## 启动冒烟（Windows）
 
 ```bash
