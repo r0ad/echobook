@@ -2,7 +2,7 @@
 
 > **读者**：在本仓库工作的 AI 代理（DSH / Claude Code / Codex / Cursor 等）与人类贡献者。
 > **优先级**：用户当轮明确指令 > 本文件 > Superpowers 技能 > 模型默认习惯。
-> **当前阶段**：P0 骨架 + 六个 P1 切片 + 全链 E2E + 桌面/Web 界面已落地（2026-11-25）。`server/` 可构建、可启动，157 个测试通过（另有 1 条真实 LLM 全链冒烟默认排除）；`app/` 是 Vue 3 + Element Plus 界面，已接后端并跑通 建书 → 讲述/照片 → 会话（SSE）→ 记忆 → 成稿 → 目录 → PDF，Playwright 从界面走同一条链，窄屏另有 Vant 底部导航与 390px 移动用例；Tauri 桌面壳已 `cargo check`，Windows NSIS/MSI 安装包已构建；桌面启动写 `%LOCALAPPDATA%\EchoBook\logs\startup.log`（失败回退 TEMP）并在 `setup ok` 时确认启动成功，打包默认连 `127.0.0.1:18080`；Android debug APK 已构建并用 aapt2 校验（`cn.echobook.app`/0.1.0/minSdk 24），并在 x86_64 模拟器实测书架加载（debug 允许明文 HTTP，release 不放开）；Android release AAB 已用临时证书签名并通过 `jarsigner` 校验（签名材料只读环境变量，正式签名走 CI secret）；iOS 配置有 `scripts/check_ios_config.sh` 校验，构建需 macOS，未验证。
+> **当前阶段**：P0 骨架 + 六个 P1 切片 + 全链 E2E + 桌面/Web 界面 + 邮箱密码登录已落地（2026-11-25）。`server/` 可构建、可启动，184 个测试通过（另有 1 条真实 LLM 全链冒烟默认排除）；`app/` 是 Vue 3 + Element Plus 界面，已接后端并跑通 建书 → 讲述/照片 → 会话（SSE）→ 记忆 → 成稿 → 目录 → PDF，Playwright 从界面走同一条链，窄屏另有 Vant 底部导航与 390px 移动用例；Tauri 桌面壳已 `cargo check`，Windows NSIS/MSI 安装包已构建；桌面启动写 `%LOCALAPPDATA%\EchoBook\logs\startup.log`（失败回退 TEMP）并在 `setup ok` 时确认启动成功，打包默认连 `127.0.0.1:18080`；Android debug APK 已构建并用 aapt2 校验（`cn.echobook.app`/0.1.0/minSdk 24），并在 x86_64 模拟器实测书架加载（debug 允许明文 HTTP，release 不放开）；Android release AAB 已用临时证书签名并通过 `jarsigner` 校验（签名材料只读环境变量，正式签名走 CI secret）；iOS 配置有 `scripts/check_ios_config.sh` 校验，构建需 macOS，未验证。
 > **一句话**：**OpenSpec 决定「做什么、算做完」；Superpowers 决定「怎么想、怎么建、怎么验」。**
 
 ---
@@ -394,7 +394,7 @@ reuse lint            # SPDX 头与许可证
 # 新克隆后的自检：
 openspec list --json          # root 不为 null
 python scripts/check_links.py # 0 坏链
-cd server && ./mvnw -B verify # 157 个测试
+cd server && ./mvnw -B verify # 184 个测试
 cd app && pnpm test && pnpm build && pnpm e2e && pnpm tauri build
 ```
 
