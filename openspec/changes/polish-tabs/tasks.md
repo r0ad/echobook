@@ -9,4 +9,4 @@
 
 - [x] 2.1 `pnpm exec playwright test --project=visual --update-snapshots` 更新基线，再跑 `pnpm e2e`
 - [x] 2.2 `pnpm test`、`pnpm build`、`./mvnw -B verify`、`check_links.py`、`compose config`、`openspec validate polish-tabs --strict`
-- [ ] 2.3 `git merge --no-ff change/polish-tabs`、删 worktree、勾选并提交
+- [x] 2.3 `git merge --no-ff change/polish-tabs`、删 worktree、勾选并提交
