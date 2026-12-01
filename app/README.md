@@ -59,6 +59,12 @@ dev-lite 启动时会自动建演示账号 `demo@echobook.local / demo1234` 与�
 
 会话页顶部显示当前 AI 模式：后端配置了 `ECHOBOOK_AI_API_KEY` 时是「AI 已接入 · deepseek-v4-flash」，未配置时是「AI 未配置 · 本地回复」。状态来自 `/api/v1/meta` 的 `ai` 字段，不暴露 key；取不到就隐藏，不影响会话。
 
+## 导航与 tab
+
+- 顶部导航：活动项用主色 2px 短线 + 加粗，非活动项为墨色正文，不用深色整块底。
+- 移动端底部 tabbar：背景/文字/活动色来自设计令牌；活动项主色 + 加粗 + 2px 短线；无书时只有「书架」选中。
+- 两者都保留 `:focus-visible` 焦点轮廓。
+
 ## 设计与视觉基线
 
 - 令牌：`src/styles/tokens.css`（纸/墨/线条/强调色、间距、圆角、阴影、中英字体栈，并把 Element Plus 变量映射到 `--eb-*`）；单测 `src/styles/tokens.test.ts` 守住键名。

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 
 const props = defineProps<{
   bookId?: string
@@ -11,9 +12,16 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'logout'): void; (e: 'server'): void }>()
 
 const hasBook = computed(() => Boolean(props.bookId))
+const router = useRouter()
 
 function bookPath(suffix: string) {
   return props.bookId ? `/books/${props.bookId}${suffix}` : '/'
+}
+
+function goTab(index: number) {
+  const paths = ['/', bookPath(''), bookPath('/conversation'), bookPath('/memory'), bookPath('/outline')]
+  const target = paths[index] ?? '/'
+  if (router.currentRoute.value.path !== target) void router.push(target)
 }
 </script>
 
@@ -58,12 +66,12 @@ function bookPath(suffix: string) {
       <slot />
     </main>
 
-    <van-tabbar class="mobile-tabbar" :model-value="activeTab ?? 0" route safe-area-inset-bottom>
-      <van-tabbar-item replace to="/">书架</van-tabbar-item>
-      <van-tabbar-item replace :to="bookPath('')">讲述</van-tabbar-item>
-      <van-tabbar-item replace :to="bookPath('/conversation')">会话</van-tabbar-item>
-      <van-tabbar-item replace :to="bookPath('/memory')">记忆</van-tabbar-item>
-      <van-tabbar-item replace :to="bookPath('/outline')">目录</van-tabbar-item>
+    <van-tabbar class="mobile-tabbar" :model-value="activeTab ?? 0" safe-area-inset-bottom @change="goTab">
+      <van-tabbar-item>书架</van-tabbar-item>
+      <van-tabbar-item>讲述</van-tabbar-item>
+      <van-tabbar-item>会话</van-tabbar-item>
+      <van-tabbar-item>记忆</van-tabbar-item>
+      <van-tabbar-item>目录</van-tabbar-item>
     </van-tabbar>
   </div>
 </template>
