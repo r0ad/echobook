@@ -21,6 +21,6 @@
 
 ## 4. 视觉回归与收尾
 
-- [x] 4.1 新增 `app/e2e/desktop/visual.spec.ts` 与 `app/e2e/mobile/visual.spec.ts`，生成桌面 8 页 + 移动 4 页基线；`pnpm e2e --update-snapshots` 后 `pnpm e2e`
+- [x] 4.1 新增 `app/e2e/visual/visual.spec.ts`（含桌面 8 页与移动 4 页），生成桌面 8 页 + 移动 4 页基线；`pnpm e2e --update-snapshots` 后 `pnpm e2e`
 - [x] 4.2 更新 `app/README.md`、根 `README.md`、`ROADMAP.md`；跑 `mvnw -B verify`、`pnpm test`、`pnpm build`、`pnpm e2e`、`check_links.py`、`compose config`、`openspec validate redesign-app --strict`
 - [x] 4.3 `git merge --no-ff change/redesign-app`、删 worktree、勾选任务并提交、签出 main
