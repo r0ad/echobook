@@ -5,4 +5,4 @@
 - [x] 1.3 扩展 `scripts/smoke_desktop_exe.mjs`（`--log`/`--require-log`，秒退输出日志尾部），更新对应测试脚本；在沙箱外或本机验证 exe 启动日志出现 `setup ok`
 - [x] 2.1 文档：`app/README.md` 增「打不开时怎么取证」；根 README 状态与 AGENTS 同步
 - [x] 2.2 全量验证：`cargo check`、`pnpm test`、`pnpm build`、`pnpm e2e`、`./mvnw -B verify`、`check_links.py`、compose config、`openspec validate --strict`
-- [ ] 2.3 `--no-ff` 合并 main、删 worktree、勾选提交、签出 main，按交接模板汇报
+- [x] 2.3 `--no-ff` 合并 main、删 worktree、勾选提交、签出 main，按交接模板汇报
