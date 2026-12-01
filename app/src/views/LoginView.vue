@@ -40,133 +40,62 @@ function useDemo() {
 
 <template>
   <div class="auth-page">
-    <section class="auth-card">
-      <header class="auth-brand">
-        <span class="auth-mark">回</span>
-        <div>
-          <h1>回声册</h1>
-          <p>他讲的每一句，都留在书里</p>
+    <h1 class="visually-hidden">回声册</h1>
+    <aside class="auth-art">
+      <div class="art-brand">
+        <span class="brand-mark">回</span>
+        <div class="brand-text">
+          <strong>回声册</strong>
+          <small>EchoBook</small>
         </div>
-      </header>
-
-      <div class="auth-tabs">
-        <button :class="{ active: mode === 'login' }" @click="mode = 'login'">登录</button>
-        <button :class="{ active: mode === 'register' }" @click="mode = 'register'">注册</button>
       </div>
 
-      <el-form label-position="top" @submit.prevent="submit">
-        <el-form-item v-if="mode === 'register'" label="怎么称呼你">
-          <el-input v-model="form.displayName" placeholder="例如：小林" size="large" />
-        </el-form-item>
-        <el-form-item label="邮箱">
-          <el-input v-model="form.email" type="email" placeholder="you@example.com" size="large" />
-        </el-form-item>
-        <el-form-item label="密码">
-          <el-input
-            v-model="form.password"
-            type="password"
-            show-password
-            placeholder="至少 8 位"
-            size="large"
-            @keyup.enter="submit"
-          />
-        </el-form-item>
-        <el-button class="auth-submit" type="primary" size="large" :loading="submitting" @click="submit">
-          {{ mode === 'login' ? '登录' : '注册并开始' }}
-        </el-button>
-      </el-form>
+      <div>
+        <p class="art-title">他讲的每一句，<br />都留在书里。</p>
+        <p class="art-sub">每周一个提问，讲一段就好。照片、原话和成稿都留在同一个地方，最后印成一本可以翻开的书。</p>
+      </div>
 
-      <p v-if="isDev" class="auth-demo">
-        演示账号：demo@echobook.local / demo1234
-        <el-button link type="primary" @click="useDemo">填入</el-button>
-      </p>
-      <p class="auth-note">你写下和说下的内容，只对这本书的家人可见。</p>
-    </section>
+      <p class="art-quote">「写下来的，是记忆；<br />说出来的，才是那个人。」</p>
+    </aside>
+
+    <main class="auth-panel">
+      <section class="auth-card">
+        <h1>{{ mode === 'login' ? '回来继续写' : '从一个名字开始' }}</h1>
+        <p class="auth-sub">{{ mode === 'login' ? '登录后，回到自己的书架。' : '注册后，先替家人建一本书。' }}</p>
+
+        <div class="auth-tabs">
+          <button :class="{ active: mode === 'login' }" @click="mode = 'login'">登录</button>
+          <button :class="{ active: mode === 'register' }" @click="mode = 'register'">注册</button>
+        </div>
+
+        <el-form label-position="top" @submit.prevent="submit">
+          <el-form-item v-if="mode === 'register'" label="怎么称呼你">
+            <el-input v-model="form.displayName" placeholder="例如：小林" size="large" />
+          </el-form-item>
+          <el-form-item label="邮箱">
+            <el-input v-model="form.email" type="email" placeholder="you@example.com" size="large" />
+          </el-form-item>
+          <el-form-item label="密码">
+            <el-input
+              v-model="form.password"
+              type="password"
+              show-password
+              placeholder="至少 8 位"
+              size="large"
+              @keyup.enter="submit"
+            />
+          </el-form-item>
+          <el-button class="auth-submit" type="primary" size="large" :loading="submitting" @click="submit">
+            {{ mode === 'login' ? '登录' : '注册并开始' }}
+          </el-button>
+        </el-form>
+
+        <p v-if="isDev" class="auth-demo">
+          演示账号：demo@echobook.local / demo1234
+          <el-button link type="primary" @click="useDemo">填入</el-button>
+        </p>
+        <p class="auth-note">你写下和说下的内容，只对这本书的家人可见。</p>
+      </section>
+    </main>
   </div>
 </template>
-
-<style scoped>
-.auth-page {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background:
-    radial-gradient(1200px 600px at 20% 0%, rgba(219, 180, 120, 0.18), transparent 60%),
-    radial-gradient(900px 500px at 100% 100%, rgba(90, 120, 110, 0.14), transparent 60%),
-    var(--eb-bg, #f7f4ef);
-}
-.auth-card {
-  width: min(440px, 100%);
-  background: #fffdf9;
-  border: 1px solid #e8e0d4;
-  border-radius: 20px;
-  padding: 32px;
-  box-shadow: 0 24px 60px rgba(60, 48, 32, 0.12);
-}
-.auth-brand {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  margin-bottom: 22px;
-}
-.auth-mark {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  background: #2f3a36;
-  color: #f6f1e7;
-  font-size: 20px;
-  font-weight: 600;
-}
-.auth-brand h1 {
-  margin: 0;
-  font-size: 22px;
-  letter-spacing: 0.04em;
-}
-.auth-brand p {
-  margin: 4px 0 0;
-  color: #7a7268;
-  font-size: 13px;
-}
-.auth-tabs {
-  display: flex;
-  gap: 8px;
-  background: #f1ece3;
-  padding: 4px;
-  border-radius: 12px;
-  margin-bottom: 20px;
-}
-.auth-tabs button {
-  flex: 1;
-  border: 0;
-  background: transparent;
-  padding: 9px 0;
-  border-radius: 9px;
-  color: #7a7268;
-  cursor: pointer;
-  font-size: 14px;
-}
-.auth-tabs button.active {
-  background: #fffdf9;
-  color: #2f3a36;
-  font-weight: 600;
-  box-shadow: 0 2px 6px rgba(60, 48, 32, 0.08);
-}
-.auth-submit {
-  width: 100%;
-  margin-top: 6px;
-}
-.auth-demo {
-  margin: 18px 0 0;
-  font-size: 13px;
-  color: #7a7268;
-}
-.auth-note {
-  margin: 10px 0 0;
-  font-size: 12px;
-  color: #9a9187;
-}
-</style>

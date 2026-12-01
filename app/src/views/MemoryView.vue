@@ -4,6 +4,8 @@ import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '../api/client'
 import type { Memory, Story } from '../api/types'
+import EmptyState from '../components/EmptyState.vue'
+import PageHeader from '../components/PageHeader.vue'
 
 const route = useRoute()
 const bookId = computed(() => route.params.bookId as string)
@@ -13,6 +15,13 @@ const memories = ref<Memory[]>([])
 const status = ref<'pending' | 'confirmed' | 'dismissed'>('pending')
 const loading = ref(false)
 const error = ref('')
+
+const typeLabel: Record<string, string> = {
+  person: '人物',
+  place: '地点',
+  event: '事件',
+  question: '未解',
+}
 
 async function load() {
   loading.value = true
@@ -73,15 +82,26 @@ onMounted(async () => {
 
 <template>
   <section>
-    <h1>记性</h1>
-    <p class="muted">AI 记得的每一条，都能点回原话。待确认的不算事实。</p>
+    <PageHeader
+      eyebrow="记性"
+      title="它记得的，都得能点回原话。"
+      description="从讲述里抽出的人物、地点和还没答完的问题。待确认的，不算事实。"
+    >
+      <template #actions>
+        <el-button @click="$router.push(`/books/${bookId}/conversation`)">去追问</el-button>
+      </template>
+    </PageHeader>
 
     <el-alert v-if="error" class="error" type="error" :title="error" show-icon />
 
     <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>从讲述里抽</h2>
+          <p class="card-hint">选最近的一段，让回声册读一遍。</p>
+        </div>
+      </div>
       <div class="row">
-        <strong>从讲述里抽</strong>
-        <span class="muted">选一段：</span>
         <el-button
           v-for="story in stories.slice(0, 3)"
           :key="story.id"
@@ -95,39 +115,35 @@ onMounted(async () => {
       </div>
     </div>
 
-    <el-tabs :model-value="status" @tab-change="switchStatus">
-      <el-tab-pane label="待确认" name="pending" />
-      <el-tab-pane label="已确认" name="confirmed" />
-      <el-tab-pane label="已忽略" name="dismissed" />
-    </el-tabs>
+    <div class="memory-toolbar" style="margin: 18px 0 4px">
+      <el-tabs :model-value="status" @tab-change="switchStatus($event as 'pending' | 'confirmed' | 'dismissed')">
+        <el-tab-pane label="待确认" name="pending" />
+        <el-tab-pane label="已确认" name="confirmed" />
+        <el-tab-pane label="已忽略" name="dismissed" />
+      </el-tabs>
+      <span class="spacer"></span>
+      <span class="muted">{{ memories.length }} 条</span>
+    </div>
 
     <div v-if="loading" class="muted">正在翻记忆…</div>
-    <el-empty v-else-if="memories.length === 0" description="这里暂时是空的。抽一段讲述试试。" />
+    <EmptyState v-else-if="memories.length === 0" title="这里暂时是空的。" hint="抽一段讲述试试，或者先去多写几句。" />
 
-    <article v-for="memory in memories" :key="memory.id" class="card" data-testid="memory-item">
-      <div class="row">
-        <el-tag size="small">{{ memory.type }}</el-tag>
-        <strong>{{ memory.value }}</strong>
-        <span class="spacer"></span>
-        <el-button
-          v-if="memory.status === 'pending'"
-          type="primary"
-          size="small"
-          data-testid="confirm-memory"
-          @click="confirm(memory)"
-        >
-          确认
-        </el-button>
-        <el-button
-          v-if="memory.status === 'pending'"
-          size="small"
-          data-testid="dismiss-memory"
-          @click="dismiss(memory)"
-        >
-          忽略
-        </el-button>
-      </div>
-      <div class="quote">原话：{{ memory.quote }}</div>
-    </article>
+    <div v-else class="memory-list">
+      <article v-for="memory in memories" :key="memory.id" class="memory-card" data-testid="memory-item">
+        <div class="memory-top">
+          <span class="memory-type">{{ typeLabel[memory.type] || memory.type }}</span>
+          <el-tag v-if="memory.status === 'confirmed'" size="small" type="success" effect="plain">已确认</el-tag>
+        </div>
+        <div class="memory-value">{{ memory.value }}</div>
+        <div class="quote">
+          <span class="quote-label">原话</span>
+          {{ memory.quote }}
+        </div>
+        <div v-if="memory.status === 'pending'" class="memory-actions">
+          <el-button type="primary" size="small" data-testid="confirm-memory" @click="confirm(memory)">确认</el-button>
+          <el-button size="small" data-testid="dismiss-memory" @click="dismiss(memory)">忽略</el-button>
+        </div>
+      </article>
+    </div>
   </section>
 </template>

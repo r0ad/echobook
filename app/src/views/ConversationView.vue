@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, streamConversation } from '../api/client'
 import type { Conversation, Message } from '../api/types'
+import PageHeader from '../components/PageHeader.vue'
 
 const route = useRoute()
 const bookId = computed(() => route.params.bookId as string)
@@ -110,6 +111,17 @@ async function pause() {
   }
 }
 
+const stateLabel = computed(() => {
+  switch (conversation.value?.state) {
+    case 'finished':
+      return '这段聊完了'
+    case 'paused':
+      return '先歇会儿，随时能接着讲'
+    default:
+      return '一次只问一个问题'
+  }
+})
+
 onMounted(async () => {
   try {
     await open()
@@ -124,53 +136,58 @@ onBeforeUnmount(() => controller?.abort())
 
 <template>
   <section>
-    <h1>再说说</h1>
-    <p class="muted">
-      状态 {{ conversation?.state || '…' }} · 一次只问一个问题
-      <el-button v-if="conversation" size="small" text data-testid="pause-conversation" @click="pause">
-        先歇会儿
-      </el-button>
-    </p>
+    <PageHeader eyebrow="再说说" title="把刚才那段，聊得再细一点。" :description="stateLabel">
+      <template #actions>
+        <el-button v-if="conversation" data-testid="pause-conversation" @click="pause">先歇会儿</el-button>
+        <el-button @click="$router.push(`/books/${bookId}/draft`)">去成稿</el-button>
+      </template>
+    </PageHeader>
 
     <el-alert v-if="error" class="error" type="error" :title="error" show-icon />
 
-    <div ref="scroller" class="card" style="max-height: 52vh; overflow: auto" data-testid="message-list">
-      <p v-if="messages.length === 0" class="muted">还没有聊过。写一句想说的，AI 会接着问。</p>
-      <div
-        v-for="message in messages"
-        :key="message.id"
-        :data-testid="message.role === 'user' ? 'message-user' : 'message-assistant'"
-        style="margin: 10px 0"
-      >
-        <div class="muted">{{ message.role === 'user' ? '你' : '回声册' }}</div>
-        <p style="margin: 2px 0">{{ message.content || '…' }}</p>
-      </div>
-    </div>
+    <div class="chat-shell">
+      <div ref="scroller" class="chat-window" data-testid="message-list">
+        <div v-if="messages.length === 0" class="empty" style="border: 0; background: transparent">
+          <p class="empty-title">还没有聊过。</p>
+          <p class="empty-hint">写一句想说的，回声册会接着问。答不上来也没关系，可以跳过。</p>
+        </div>
 
-    <div class="card">
-      <el-input
-        v-model="draft"
-        data-testid="chat-input"
-        type="textarea"
-        :rows="2"
-        maxlength="2000"
-        placeholder="接着讲，或回答刚才的问题"
-        :disabled="finished"
-        @keyup.ctrl.enter="send"
-      />
-      <div class="row" style="margin-top: 8px">
-        <span class="muted">Ctrl+Enter 发送 · {{ sending || streaming ? '正在回…' : '可以写' }}</span>
-        <span class="spacer"></span>
-        <el-button
-          type="primary"
-          data-testid="send-message"
-          :disabled="!draft.trim() || sending || streaming || finished"
-          @click="send"
+        <div
+          v-for="message in messages"
+          :key="message.id"
+          :class="['bubble', message.role === 'user' ? 'user' : 'assistant']"
+          :data-testid="message.role === 'user' ? 'message-user' : 'message-assistant'"
         >
-          发出去
-        </el-button>
+          <span class="bubble-who">{{ message.role === 'user' ? '你' : '回声册' }}</span>
+          <div class="bubble-body">{{ message.content || '…' }}</div>
+        </div>
       </div>
-      <p v-if="finished" class="muted">这一段先聊到这儿。换一段讲述，可以接着问。</p>
+
+      <div class="composer">
+        <el-input
+          v-model="draft"
+          data-testid="chat-input"
+          type="textarea"
+          :rows="3"
+          maxlength="2000"
+          resize="vertical"
+          placeholder="接着讲，或回答刚才的问题"
+          :disabled="finished"
+          @keyup.ctrl.enter="send"
+        />
+        <div class="row">
+          <span class="muted">Ctrl+Enter 发送 · {{ sending || streaming ? '正在回…' : '可以写' }}</span>
+          <span class="spacer"></span>
+          <el-button
+            type="primary"
+            data-testid="send-message"
+            :disabled="!draft.trim() || sending || streaming || finished"
+            @click="send"
+          >
+            发出去
+          </el-button>
+        </div>
+      </div>
     </div>
   </section>
 </template>

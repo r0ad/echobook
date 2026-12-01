@@ -37,6 +37,15 @@ export default defineConfig({
         storageState: 'e2e/.auth/state.json',
       },
     },
+    {
+      name: 'visual',
+      testDir: './e2e/visual',
+      use: {
+        ...devices['Desktop Edge'],
+        viewport: { width: 1280, height: 900 },
+        storageState: undefined,
+      },
+    },
   ],
   webServer: [
     {

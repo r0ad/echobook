@@ -1,0 +1,88 @@
+/**
+ * 回声册设计令牌 —— 纸与墨。
+ * 所有页面只引用这里的变量；不要再写零散色值。
+ */
+:root {
+  /* 纸面 */
+  --eb-paper: #f4eee2;
+  --eb-paper-deep: #ece2d0;
+  --eb-surface: #fffdf7;
+  --eb-surface-muted: #faf4e8;
+  --eb-surface-raised: #ffffff;
+
+  /* 墨色 */
+  --eb-ink: #2b2622;
+  --eb-ink-soft: #554c42;
+  --eb-muted: #8a7e6d;
+  --eb-faint: #b3a894;
+
+  /* 线条与强调 */
+  --eb-line: #e2d5c0;
+  --eb-line-strong: #cbb99c;
+  --eb-primary: #a2502e;
+  --eb-primary-deep: #7f3c21;
+  --eb-primary-soft: #f4dfd2;
+  --eb-sage: #5f7159;
+  --eb-sage-soft: #e4e9df;
+  --eb-gold: #b07f35;
+  --eb-gold-soft: #f4e7cd;
+  --eb-danger: #9d3b2d;
+  --eb-danger-soft: #f6ded9;
+  --eb-success: #4d7052;
+
+  /* 字体：系统衬线做标题，系统无衬线做正文 */
+  --eb-font-display: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", SimSun, serif;
+  --eb-font-body: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --eb-font-mono: "Cascadia Code", Consolas, "SFMono-Regular", monospace;
+
+  /* 间距 */
+  --eb-space-1: 4px;
+  --eb-space-2: 8px;
+  --eb-space-3: 12px;
+  --eb-space-4: 16px;
+  --eb-space-5: 24px;
+  --eb-space-6: 32px;
+  --eb-space-7: 48px;
+  --eb-space-8: 64px;
+
+  /* 圆角与阴影 */
+  --eb-radius-sm: 8px;
+  --eb-radius: 14px;
+  --eb-radius-lg: 22px;
+  --eb-radius-pill: 999px;
+  --eb-shadow-sm: 0 1px 2px rgba(43, 38, 34, 0.06);
+  --eb-shadow: 0 18px 40px -28px rgba(43, 38, 34, 0.45);
+  --eb-shadow-lift: 0 26px 60px -30px rgba(43, 38, 34, 0.5);
+
+  /* 动效 */
+  --eb-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --eb-duration: 180ms;
+
+  /* Element Plus 映射 */
+  --el-color-primary: var(--eb-primary);
+  --el-color-primary-light-3: #bd7352;
+  --el-color-primary-light-5: #cf9277;
+  --el-color-primary-light-7: #e2b6a2;
+  --el-color-primary-light-8: #ecd0c2;
+  --el-color-primary-light-9: var(--eb-primary-soft);
+  --el-color-primary-dark-2: var(--eb-primary-deep);
+  --el-color-success: var(--eb-success);
+  --el-color-warning: var(--eb-gold);
+  --el-color-danger: var(--eb-danger);
+  --el-color-info: var(--eb-muted);
+  --el-bg-color: var(--eb-surface);
+  --el-bg-color-page: var(--eb-paper);
+  --el-bg-color-overlay: var(--eb-surface-raised);
+  --el-text-color-primary: var(--eb-ink);
+  --el-text-color-regular: var(--eb-ink-soft);
+  --el-text-color-secondary: var(--eb-muted);
+  --el-border-color: var(--eb-line);
+  --el-border-color-light: var(--eb-line);
+  --el-border-color-lighter: var(--eb-line);
+  --el-border-radius-base: var(--eb-radius-sm);
+  --el-border-radius-small: 6px;
+  --el-font-family: var(--eb-font-body);
+  --el-font-size-base: 15px;
+  --el-box-shadow-light: var(--eb-shadow-sm);
+  --el-fill-color-blank: var(--eb-surface);
+}

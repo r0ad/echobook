@@ -55,6 +55,16 @@ dev-lite 启动时会自动建演示账号 `demo@echobook.local / demo1234` 与�
 | `pnpm tauri dev` | Tauri 桌面窗口（需 Rust 工具链） |
 | `pnpm tauri build` | 桌面安装包（需签名/图标） |
 
+## 设计与视觉基线
+
+- 令牌：`src/styles/tokens.css`（纸/墨/线条/强调色、间距、圆角、阴影、中英字体栈，并把 Element Plus 变量映射到 `--eb-*`）；单测 `src/styles/tokens.test.ts` 守住键名。
+- 外壳：`src/components/AppShell.vue`、`PageHeader.vue`、`EmptyState.vue`、`SectionCard.vue`；页面只写内容，导航/页头/空态共用。
+- 视觉语言：暖纸底 + 墨色字、衬线标题、细边框卡片、书架书脊；桌面顶栏导航，≤768px 改 Vant 底部五入口。
+- 视觉回归：`e2e/visual/visual.spec.ts`（桌面 8 页 + 移动 4 页，API 全 mock、禁用动画、`maxDiffPixelRatio: 0.02`）。
+  - 生成基线：`pnpm exec playwright test --project=visual --update-snapshots`
+  - 校验：`pnpm exec playwright test --project=visual`
+  - 基线在 `e2e/visual/visual.spec.ts-snapshots/`，跨 OS 字体不同会导致漂移；当前基线为 Windows/Edge。
+
 ## 页面
 
 `/` 书架 → `/books/:id` 讲述（文字 + 照片）→ `conversation` 追问 → `memory` 记忆 → `draft` 成稿 → `outline` 目录 → `preview` PDF。
