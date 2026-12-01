@@ -363,3 +363,139 @@ Tauri 2 桌面壳 SHALL 加载与 Web 相同的构建产物，并可通过项目
 - **WHEN** 进程以 101 退出且环境变量 `DSH_SESSION_ID` 存在
 - **THEN** 脚本输出 `SKIP: running inside DSH sandbox`，提示到普通终端或双击验证，并以 2 退出
 - **AND** 其他退出码仍按崩溃处理，不降级为 SKIP
+
+### Requirement: debug 构建允许访问明文 HTTP 后端
+
+Android debug 变体 SHALL 允许 cleartext HTTP，以便模拟器/真机连接本地开发后端。
+
+#### Scenario: 模拟器连接 10.0.2.2
+
+- **WHEN** debug APK 在模拟器中启动，后端地址为 `http://10.0.2.2:18080`
+- **THEN** 书架加载 `GET /api/v1/books` 成功，不出现 `Failed to fetch`
+- **AND** 页面能显示 dev-lite 种子书《我的一生》
+
+#### Scenario: release 不放开明文
+
+- **WHEN** 构建 release 变体
+- **THEN** 不包含 debug 源集的 cleartext 声明，仍按 Android 默认（禁止明文）
+
+### Requirement: 桌面启动过程必须留下可读日志
+
+应用 SHALL 在 Windows 上无论是否有控制台，都把启动信息写入 `%LOCALAPPDATA%\EchoBook\logs\startup.log`。
+
+#### Scenario: 正常启动
+
+- **WHEN** 用户双击启动应用
+- **THEN** 日志追加一行包含时间、版本、WebView2 数据目录与 `setup ok`
+- **AND** 应用窗口正常出现
+
+#### Scenario: 启动即失败
+
+- **WHEN** Tauri 初始化失败（权限、WebView2、资源缺失等）
+- **THEN** 同一个日志文件记录 panic 信息与错误文本
+- **AND** 用户可在文档指引下找到该文件并提供给维护者
+
+### Requirement: WebView2 数据目录必须可写且有兜底
+
+应用 SHALL 在创建窗口前确定 WebView2 用户数据目录，并保证目录可创建。
+
+#### Scenario: 默认目录
+
+- **WHEN** 应用在普通 Windows 用户会话启动
+- **THEN** 使用 `%LOCALAPPDATA%\EchoBook\WebView2` 作为数据目录
+- **AND** 日志记录实际使用的目录
+
+#### Scenario: 默认目录不可写
+
+- **WHEN** 默认目录无法创建或不可写
+- **THEN** 应用改用 `%TEMP%\EchoBook\WebView2` 重试
+- **AND** 日志记录回退原因与新目录
+
+### Requirement: 打包后的桌面端默认可连本机后端
+
+桌面端在没有保存过地址、也没有注入 `VITE_API_BASE_URL` 时 SHALL 默认请求 `http://127.0.0.1:18080`。
+
+#### Scenario: 首次打开且后端在运行
+
+- **WHEN** 用户首次打开桌面应用，本机 dev-lite 后端监听 18080
+- **THEN** 书架请求成功，不出现 `Failed to fetch`
+
+#### Scenario: 后端未运行
+
+- **WHEN** 桌面端探测 `/api/v1/meta` 失败
+- **THEN** 顶部显示可读的连接错误与「服务器」设置入口
+- **AND** 不出现整页空白
+
+### Requirement: 启动冒烟脚本必须验证日志而非只看进程
+
+`scripts/smoke_desktop_exe.mjs` SHALL 在判定存活时同时确认启动日志包含 `setup ok`。
+
+#### Scenario: 进程存活且日志正常
+
+- **WHEN** exe 启动后等待 N 秒仍存活，日志出现 `setup ok`
+- **THEN** 脚本 exit 0 并打印日志路径
+
+#### Scenario: 进程秒退
+
+- **WHEN** exe 启动后快速退出
+- **THEN** 脚本 exit 1 并输出启动日志尾部
+
+### Requirement: 统一的设计令牌
+
+系统 SHALL 在全局层定义一套设计令牌，覆盖颜色、字号层级、间距、圆角与阴影；所有页面必须引用令牌，不得在页面组件中直接写与令牌冲突的硬编码色值。
+
+#### Scenario: 页面引用同一套令牌
+
+- **WHEN** 打开任意一个业务页面
+- **THEN** 主色、正文色、背景色、边框色、圆角与阴影来自同一组全局令牌
+- **AND** 页面之间不出现两套不同的主色或圆角
+
+### Requirement: 一致的应用外壳
+
+系统 SHALL 为所有登录后页面提供一致的外壳：品牌区、页面标题区（标题 + 一句说明 + 可选操作）、内容容器与空态样式；内容在桌面居中对齐且最大宽度一致。
+
+#### Scenario: 页面标题与内容对齐
+
+- **WHEN** 用户在书架、讲述、会话、记忆、成稿、目录、预览之间切换
+- **THEN** 标题的字体层级、左边界与最大宽度保持一致
+- **AND** 每个页面都有可读的空态提示
+
+### Requirement: 八个页面完成重做
+
+登录、书架、讲述、会话、记忆、成稿、目录、预览八个页面 SHALL 使用新的设计语言重做；业务流程与现有路由保持不变。
+
+#### Scenario: 新视觉下主流程仍可走通
+
+- **WHEN** 用户登录后依次完成建书、文字讲述、照片上传、会话追问、记忆确认、生成成稿、生成目录、生成 PDF 预览
+- **THEN** 每一步都有清晰的当前状态与下一步操作
+- **AND** 原有 Playwright 功能用例全部继续通过
+
+### Requirement: 桌面与移动双端布局
+
+系统 SHALL 在 ≥1024px 桌面宽度与 390px 移动宽度下都可正常使用：移动端使用底部导航、单列卡片、可触达的主操作；桌面端使用顶部导航与双栏/多列布局。
+
+#### Scenario: 390px 下完成建书与讲述
+
+- **WHEN** 视口宽 390px，用户进入书架并新建一本书、提交一段讲述
+- **THEN** 底部导航可见、桌面导航隐藏
+- **AND** 新建与提交按钮完整可见且可点击
+
+### Requirement: 视觉回归基线
+
+系统 SHALL 提供 Playwright 视觉回归用例，覆盖 8 个桌面页面与不少于 4 个移动页面；截图禁用动画与光标，第二次运行与基线一致。
+
+#### Scenario: 视觉回归稳定通过
+
+- **WHEN** 执行视觉回归用例两次
+- **THEN** 两次结果一致，差异在设定的像素比例阈值内
+- **AND** 基线文件随仓库提交，供后续改动对比
+
+### Requirement: 不新增运行时依赖
+
+本次重做 SHALL 不引入新的运行时 npm 依赖；字体使用系统字体栈，不使用外部字体或图标 CDN。
+
+#### Scenario: 离线可用
+
+- **WHEN** 在无外网环境下打开应用
+- **THEN** 页面不发起字体、图标或样式的外部请求
+- **AND** 视觉不因缺失外部资源而崩坏
