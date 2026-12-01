@@ -138,21 +138,44 @@ img {
 }
 
 .nav a {
-  padding: 7px 12px;
-  border-radius: var(--eb-radius-pill);
-  color: var(--eb-ink-soft);
+  position: relative;
+  padding: 8px 10px 10px;
+  border-radius: 0;
+  color: var(--eb-muted);
   font-size: 14px;
-  transition: background var(--eb-duration) var(--eb-ease), color var(--eb-duration) var(--eb-ease);
+  letter-spacing: 0.02em;
+  transition: color var(--eb-duration) var(--eb-ease);
+}
+
+.nav a::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: transparent;
+  transform: translateX(-50%);
+  transition: background var(--eb-duration) var(--eb-ease);
 }
 
 .nav a:hover {
-  background: var(--eb-surface-muted);
   color: var(--eb-ink);
 }
 
 .nav a.router-link-active {
-  background: var(--eb-ink);
-  color: var(--eb-surface);
+  color: var(--eb-ink);
+  font-weight: 600;
+}
+
+.nav a.router-link-active::after {
+  background: var(--eb-primary);
+}
+
+.nav a:focus-visible {
+  outline: 2px solid var(--eb-primary);
+  outline-offset: 2px;
 }
 
 .topbar-actions {
@@ -1023,6 +1046,37 @@ img {
     display: flex;
     border-top: 1px solid var(--eb-line);
     background: var(--eb-surface);
+    --van-tabbar-background: var(--eb-surface);
+    --van-tabbar-height: 56px;
+    --van-tabbar-item-text-color: var(--eb-muted);
+    --van-tabbar-item-active-color: var(--eb-primary);
+    --van-tabbar-item-font-size: 12px;
+    box-shadow: 0 -8px 24px rgba(43, 38, 34, 0.05);
+  }
+
+  .mobile-tabbar .van-tabbar-item__text {
+    letter-spacing: 0.08em;
+  }
+
+  .mobile-tabbar .van-tabbar-item--active .van-tabbar-item__text {
+    font-weight: 600;
+  }
+
+  .mobile-tabbar .van-tabbar-item--active::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 6px;
+    width: 14px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--eb-primary);
+    transform: translateX(-50%);
+  }
+
+  .mobile-tabbar .van-tabbar-item:focus-visible {
+    outline: 2px solid var(--eb-primary);
+    outline-offset: -2px;
   }
 
   .topbar {

@@ -4,6 +4,8 @@ test('mobile: bottom navigation and minimal flow', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.mobile-tabbar')).toBeVisible()
   await expect(page.locator('.nav')).toBeHidden()
+  await expect(page.locator('.mobile-tabbar .van-tabbar-item--active')).toHaveCount(1)
+  await expect(page.locator('.mobile-tabbar .van-tabbar-item--active')).toContainText('书架')
 
   await page.getByTestId('new-book-title').fill('手机上的书')
   await page.getByTestId('create-book').click()
