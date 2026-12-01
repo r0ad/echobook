@@ -499,3 +499,67 @@ Android debug 变体 SHALL 允许 cleartext HTTP，以便模拟器/真机连接�
 - **WHEN** 在无外网环境下打开应用
 - **THEN** 页面不发起字体、图标或样式的外部请求
 - **AND** 视觉不因缺失外部资源而崩坏
+
+### Requirement: 会话页显示 AI 状态
+
+系统 SHALL 在会话页显示当前 AI 模式：配置了可用端点时显示「AI 已接入 · <model>」，未配置时显示「AI 未配置 · 本地回复」。
+
+#### Scenario: 未配置 key
+
+- **WHEN** 后端未配置 `echobook.ai.api-key`
+- **THEN** `/api/v1/meta` 返回 `ai.mode=stub`
+- **AND** 会话页显示「AI 未配置 · 本地回复」
+
+#### Scenario: 已配置 key
+
+- **WHEN** 后端配置了 key 与 base-url
+- **THEN** `/api/v1/meta` 返回 `ai.mode=llm` 与 `ai.model`
+- **AND** 会话页显示「AI 已接入 · <model>」
+
+#### Scenario: 状态请求失败
+
+- **WHEN** `/api/v1/meta` 请求失败或字段缺失
+- **THEN** 会话页不显示状态，不阻塞会话输入与 SSE
+
+### Requirement: meta 不泄露密钥
+
+系统 MUST NOT 在 `/api/v1/meta` 返回 API key、base-url 或任何凭据。
+
+#### Scenario: 未登录访问 meta
+
+- **WHEN** 任意客户端请求 `/api/v1/meta`
+- **THEN** 响应只含 app/version/profile/java/capabilities/ai，不含 key
+
+### Requirement: 顶部导航活动态使用主色下划线
+
+系统 SHALL 用主色短下划线与加粗表示当前导航项，不使用深色整块背景。
+
+#### Scenario: 活动项与非活动项可区分
+
+- **WHEN** 用户在书架或任一子页面
+- **THEN** 对应导航项文字变深、加粗并出现主色下划线
+- **AND** 其余导航项保持墨色正文与透明背景
+
+#### Scenario: 键盘焦点可见
+
+- **WHEN** 用户用 Tab 键聚焦导航链接
+- **THEN** 链接显示 2px 主色焦点轮廓
+
+### Requirement: 移动端 tabbar 使用设计令牌
+
+系统 SHALL 让移动端底部 tabbar 的背景、文字与活动色来自设计令牌，不使用 Vant 默认蓝色。
+
+#### Scenario: 窄屏活动项
+
+- **WHEN** 视口宽度 ≤768px 且用户在某页
+- **THEN** tabbar 背景为纸色、文字为墨色、活动项为主色且加粗并有 2px 短线
+
+### Requirement: 底部 tab 选中项与当前页面一致
+
+系统 SHALL 让底部 tabbar 的选中项反映当前页面；无书上下文时只有「书架」选中。
+
+#### Scenario: 书架页
+
+- **WHEN** 用户在书架页且尚未进入任何书
+- **THEN** 底部只有「书架」为活动态
+- **AND** 点击其他 tab 不会把选中态错配到别的项
