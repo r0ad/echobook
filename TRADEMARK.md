@@ -1,6 +1,6 @@
 # 商标与品牌使用（Trademark）
 
-"回声册"、"EchoBook"、项目 Logo 与 `echobook.dev` 域名属于项目商标，**不在代码许可证（AGPL-3.0 / Apache-2.0 / CC BY 4.0）授权范围内**。
+"回声册"、"EchoBook"、项目 Logo 与 `echobook` 名称与相关域名属于项目商标，**不在代码许可证（AGPL-3.0 / Apache-2.0 / CC BY 4.0）授权范围内**。
 
 ## 你可以
 
@@ -35,6 +35,6 @@
 
 ## 举报侵权
 
-请邮件至 **trademark@echobook.dev**（M1 前由 maintainer 代收）。
+请通过 GitHub 私信维护者 [@r0ad](https://github.com/r0ad) 说明用途。
 
 > 说明：商标政策意在防止用户被混淆，而不是限制开源自由。如果你不确定某种用法是否合适，先问一声。

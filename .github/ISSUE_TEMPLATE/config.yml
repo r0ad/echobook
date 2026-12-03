@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: 安全漏洞
-    url: mailto:security@echobook.dev
+    url: https://github.com/r0ad/echobook/security/advisories/new
     about: 请勿公开提 issue，按 SECURITY.md 私下报告。
   - name: 使用问题 / 自托管求助
-    url: https://github.com/echobook/echobook/discussions
+    url: https://github.com/r0ad/echobook/discussions
     about: 优先在 Discussions 搜索与提问，便于后来人检索。
   - name: 行为准则
-    url: mailto:conduct@echobook.dev
+    url: https://github.com/r0ad
     about: 举报骚扰/不当行为，按 CODE_OF_CONDUCT.md 处理。

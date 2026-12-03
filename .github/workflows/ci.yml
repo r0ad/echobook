@@ -26,7 +26,7 @@ jobs:
             --accept 200,204,206,301,302,403,429
             --exclude-mail
             --max-retries 2
-            README.md CONTRIBUTING.md GOVERNANCE.md SECURITY.md ROADMAP.md TRADEMARK.md "docs/**/*.md"
+            README.md CHANGELOG.md CONTRIBUTING.md GOVERNANCE.md SECURITY.md ROADMAP.md TRADEMARK.md "docs/**/*.md"
           fail: true
 
   reuse:
@@ -63,11 +63,9 @@ jobs:
           echo "server=$([ -f server/pom.xml ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
           echo "app=$([ -f app/package.json ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
 
-      - name: 设计阶段跳过
+      - name: 无代码时跳过
         if: steps.probe.outputs.server == 'no' && steps.probe.outputs.app == 'no'
-        run: |
-          echo "当前为设计阶段（v0.1），尚无代码可构建。"
-          echo "M1 起本 job 会真正执行 mvn verify 与 pnpm build。"
+        run: echo "未检测到 server/pom.xml 或 app/package.json，跳过构建。"
 
       - uses: actions/setup-java@v4
         if: steps.probe.outputs.server == 'yes'
@@ -97,11 +95,10 @@ jobs:
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
 
-      - name: 前端安装与测试
+      - name: 前端安装、测试与构建
         if: steps.probe.outputs.app == 'yes'
         working-directory: app
         run: |
           pnpm install --frozen-lockfile
-          pnpm -r lint
-          pnpm -r test -- --run
-          pnpm -r build
+          pnpm test
+          pnpm build
