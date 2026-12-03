@@ -42,3 +42,10 @@ path = "openspec/**"
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 EchoBook contributors"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# Maven wrapper（Windows）：AGPL-3.0-or-later
+[[annotations]]
+path = "server/mvnw.cmd"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 EchoBook contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
