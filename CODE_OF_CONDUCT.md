@@ -34,7 +34,7 @@
 
 ## 举报
 
-请发邮件至 **conduct@echobook.dev**（M1 前由 maintainer 代收），或私下联系任一 maintainer。
+请在 GitHub 私信维护者 [@r0ad](https://github.com/r0ad)，或联系任一 maintainer；不要公开细节。
 
 所有投诉都会被及时、公正地审阅与调查。维护者有义务尊重举报者的隐私与安全。
 

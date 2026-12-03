@@ -14,7 +14,7 @@
 
 **不要开公开 issue。** 请任选一种：
 
-- 邮件：**security@echobook.dev**（PGP 公钥见 `SECURITY.asc`，M1 提供）
+- **GitHub Security → Report a vulnerability**（推荐，私密且留痕）；或 GitHub 私信维护者 [@r0ad](https://github.com/r0ad)
 - GitHub 私密漏洞报告（Security → Report a vulnerability）
 
 请在报告里包含：

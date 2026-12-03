@@ -6,7 +6,7 @@ version = 1
 
 SPDX-PackageName = "EchoBook"
 SPDX-PackageSupplier = "EchoBook contributors"
-SPDX-PackageDownloadLocation = "https://github.com/echobook/echobook"
+SPDX-PackageDownloadLocation = "https://github.com/r0ad/echobook"
 
 # 文档：CC BY 4.0
 [[annotations]]

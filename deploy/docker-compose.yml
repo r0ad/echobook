@@ -1,4 +1,4 @@
-# 回声册 · 自托管 Compose（设计稿 v0.1）
+# 回声册 · 自托管 Compose（后端 + 依赖；前端静态托管待补）
 #
 # 说明：
 #   1. 本文件是部署设计，镜像在 M1 之后才会发布；现在 `docker compose up` 会拉不到 app 镜像。
@@ -161,7 +161,7 @@ services:
     profiles: ["print"]
 
   funasr:
-    # 设计稿：M1 会发布基于 FunASR runtime 的镜像（含 SenseVoiceSmall + VAD + 标点）
+    # 目标：基于 FunASR runtime 的镜像（含 SenseVoiceSmall + VAD + 标点），当前为占位配置
     image: ${FUNASR_IMAGE:-ghcr.io/echobook/funasr:dev}
     restart: unless-stopped
     command: ["funasr-server", "--host", "0.0.0.0", "--port", "8000", "--model", "SenseVoiceSmall"]
