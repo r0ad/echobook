@@ -24,7 +24,7 @@ SPDX-License-Identifier = "Apache-2.0"
 
 # 根目录说明与治理文件：AGPL-3.0-or-later
 [[annotations]]
-path = ["README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "GOVERNANCE.md", "ROADMAP.md", "TRADEMARK.md"]
+path = ["README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "GOVERNANCE.md", "ROADMAP.md", "TRADEMARK.md", "AGENTS.md", "CHANGELOG.md", ".gitattributes"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 EchoBook contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
@@ -56,3 +56,10 @@ path = ".agents/**"
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 EchoBook contributors"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# 仓库脚本：AGPL-3.0-or-later
+[[annotations]]
+path = "scripts/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 EchoBook contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
