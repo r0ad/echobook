@@ -17,7 +17,7 @@
     "pinia": "^3.0.0",
     "vant": "^4",
     "vue": "^3.5.0",
-    "vue-router": "^4.5.0"
+    "vue-router": "^5.5.3"
   },
   "devDependencies": {
     "@playwright/test": "^1.50.0",
