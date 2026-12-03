@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.fontbox.ttf.OpenTypeFont;
 import org.apache.fontbox.ttf.TrueTypeCollection;
 import org.apache.fontbox.ttf.TrueTypeFont;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -42,7 +43,10 @@ public class CjkFontResolver {
       collection.processAllFonts(fonts::add);
       for (TrueTypeFont font : fonts) {
         try {
-          PDType0Font loaded = PDType0Font.load(document, font, true);
+          // OpenType/CFF 字体没有 glyf 表，PDFBox 子集化会在 save 时抛
+          // UnsupportedOperationException；这类字体改为整字体嵌入。
+          boolean subset = !(font instanceof OpenTypeFont openType && openType.isPostScript());
+          PDType0Font loaded = PDType0Font.load(document, font, subset);
           return new FontHolder(loaded, collection);
         } catch (IOException ignored) {
           // 尝试字体集合里的下一个字面
@@ -55,7 +59,8 @@ public class CjkFontResolver {
     }
     InputStream input = Files.newInputStream(path);
     try {
-      return new FontHolder(PDType0Font.load(document, input, true), input);
+      boolean subset = !name.endsWith(".otf");
+      return new FontHolder(PDType0Font.load(document, input, subset), input);
     } catch (IOException e) {
       input.close();
       throw e;
