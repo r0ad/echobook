@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 EchoBook contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package io.r0ad.echobook.common;
 
 /**

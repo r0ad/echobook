@@ -35,3 +35,10 @@ path = [".github/**", "deploy/**", ".editorconfig", ".gitignore", ".env.example"
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 EchoBook contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# OpenSpec 变更规格与归档：文档，CC BY 4.0
+[[annotations]]
+path = "openspec/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 EchoBook contributors"
+SPDX-License-Identifier = "CC-BY-4.0"

@@ -24,7 +24,6 @@ jobs:
           args: >-
             --no-progress
             --accept 200,204,206,301,302,403,429
-            --exclude-mail
             --max-retries 2
             README.md CHANGELOG.md CONTRIBUTING.md GOVERNANCE.md SECURITY.md ROADMAP.md TRADEMARK.md "docs/**/*.md"
           fail: true

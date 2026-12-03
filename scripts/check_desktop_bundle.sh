@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 EchoBook contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 #!/usr/bin/env bash
 # 断言 Windows 桌面包已生成，且版本与 app/package.json 一致。
 set -euo pipefail
