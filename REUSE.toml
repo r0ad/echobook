@@ -49,3 +49,10 @@ path = "server/**"
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 EchoBook contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# OpenSpec 生成的技能说明：文档，CC BY 4.0
+[[annotations]]
+path = ".agents/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 EchoBook contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
