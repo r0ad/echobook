@@ -15,9 +15,13 @@ import org.apache.fontbox.ttf.TrueTypeCollection;
 import org.apache.fontbox.ttf.TrueTypeFont;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** 解析可用的中文 TTF/TTC 字体；找不到时明确失败，绝不输出乱码。 */
 public class CjkFontResolver {
+
+  private static final Logger log = LoggerFactory.getLogger(CjkFontResolver.class);
 
   private static final List<String> CANDIDATES = List.of(
       "C:/Windows/Fonts/simhei.ttf",
@@ -30,12 +34,20 @@ public class CjkFontResolver {
       "/System/Library/Fonts/PingFang.ttc");
 
   public FontHolder load(PDDocument document) throws IOException {
-    Path path = locate();
-    if (path == null) {
-      throw new BusinessException(
-          ErrorCode.SERVICE_UNAVAILABLE_FONT,
-          "预览需要中文字体：请安装 Noto Sans CJK，或设置 ECHOBOOK_RENDER_FONT_PATH 指向 TTF/TTC 文件");
+    List<Path> paths = locateAll();
+    for (Path path : paths) {
+      try {
+        return loadFrom(document, path);
+      } catch (IOException | RuntimeException e) {
+        log.warn("跳过不可嵌入的中文字体 {}：{}", path, e.getMessage());
+      }
     }
+    throw new BusinessException(
+        ErrorCode.SERVICE_UNAVAILABLE_FONT,
+        "预览需要可嵌入的中文字体：请安装 fonts-wqy-microhei（TrueType），或设置 ECHOBOOK_RENDER_FONT_PATH 指向 TTF/TTC 文件");
+  }
+
+  private FontHolder loadFrom(PDDocument document, Path path) throws IOException {
     String name = path.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
     if (name.endsWith(".ttc")) {
       TrueTypeCollection collection = new TrueTypeCollection(path.toFile());
@@ -43,19 +55,16 @@ public class CjkFontResolver {
       collection.processAllFonts(fonts::add);
       for (TrueTypeFont font : fonts) {
         try {
-          // OpenType/CFF 字体没有 glyf 表，PDFBox 子集化会在 save 时抛
-          // UnsupportedOperationException；这类字体改为整字体嵌入。
+          // OpenType/CFF 字体没有 glyf 表，PDFBox 无法嵌入；跳过该字面。
           boolean subset = !(font instanceof OpenTypeFont openType && openType.isPostScript());
           PDType0Font loaded = PDType0Font.load(document, font, subset);
           return new FontHolder(loaded, collection);
-        } catch (IOException ignored) {
+        } catch (IOException | RuntimeException ignored) {
           // 尝试字体集合里的下一个字面
         }
       }
       collection.close();
-      throw new BusinessException(
-          ErrorCode.SERVICE_UNAVAILABLE_FONT,
-          "字体集合中没有可嵌入的中文字体：" + path);
+      throw new IOException("字体集合中没有可嵌入的字面");
     }
     InputStream input = Files.newInputStream(path);
     try {
@@ -67,7 +76,7 @@ public class CjkFontResolver {
     }
   }
 
-  Path locate() {
+  private List<Path> locateAll() {
     List<String> candidates = new ArrayList<>();
     String property = System.getProperty("echobook.render.font-path");
     if (property != null && !property.isBlank()) {
@@ -78,13 +87,14 @@ public class CjkFontResolver {
       candidates.add(env);
     }
     candidates.addAll(CANDIDATES);
+    List<Path> found = new ArrayList<>();
     for (String candidate : candidates) {
       Path path = Path.of(candidate);
       if (Files.isRegularFile(path)) {
-        return path;
+        found.add(path);
       }
     }
-    return null;
+    return found;
   }
 
   /** 字体与需要保持打开的字体集。 */
