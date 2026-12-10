@@ -101,3 +101,4 @@ Docker 固定具体标签，避免浮动标签导致不可复现。MySQL 选 8.4
 - **不新增行为测试** — 升级不改变行为，既有 199 个测试与前端 E2E 是回归门禁 — 代价是若测试覆盖不足，行为变化可能漏网；因此任何测试失败都必须查根因，不得放宽断言。
 - **Spring Boot 跨到 4.2** — 用户 2026-12-10 明确选择含大版本升级，覆盖 `docs/03` 旧约定 — 代价是 Jackson 3 / JUnit 6 / Security 7 迁移成本，需同步文档。
 - **修复基线 JWT 时间炸弹** — `AuthAdaptersTest` 把签发时间固定在 2026-12-01，7 天 TTL 已于 2026-12-08 过期，导致 2026-12-10 基线失败；把 `NOW` 改为当前时间减 1 分钟，断言不变 — 代价是测试不再固定时间，但消除了日期依赖。
+- **TypeScript 7 回退到 6.0.3** — `vue-tsc@3.4.1` 仍通过 `typescript/lib/tsc` 加载编译器，而 TypeScript 7 的 native 包不再导出该子路径，`pnpm build` 直接报 `ERR_PACKAGE_PATH_NOT_EXPORTED`；保留 `vue-tsc@3.4.1`，TypeScript 固定 `~6.0.3` — 代价是暂不享受 TS 7 的原生编译速度，等 `vue-tsc` 适配后再升。

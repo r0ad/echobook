@@ -18,21 +18,21 @@
 
 ## 2. 前端与 Tauri
 
-- [ ] 2.1 升级 `app/package.json` 并重建锁文件：Vue 3.5.47、Vite 8.4.2、Vitest 5.1.2、TypeScript 7.0.2、Pinia 4.1.0、Vue Router 5.6.1、Element Plus 2.14.9、Playwright 1.65.2、Tauri CLI/API 2.13.0、@vitejs/plugin-vue 6.1.1、vue-tsc 3.4.1、@types/node 26.6.11；增加 `packageManager: pnpm@12.28.0`。用 pnpm 12 执行 `pnpm install` 重新生成 `pnpm-lock.yaml`。验证：`cd app && pnpm install --frozen-lockfile && pnpm build` 通过；若 TS 7 与 vue-tsc 在 2 小时内无解，回退 TypeScript 6.0.3 并记录 Ruling。
-- [ ] 2.2 过前端单测：处理 Vitest 5 的配置/API 变化。验证：`cd app && pnpm test` 全部通过。
-- [ ] 2.3 处理 Pinia 4 / Vue Router 5 / Vite 8 的运行时或构建差异：只使用基础 API 的前提下修复弃用与行为变化。验证：`cd app && pnpm build && pnpm test` 通过；人工打开 `pnpm dev` 走登录与书架。
-- [ ] 2.4 跑 Playwright 全链与视觉基线：启动 dev-lite 后端（`cd server && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev-lite -Dspring-boot.run.arguments="--server.port=18080"`），另开终端 `cd app && pnpm e2e`；逐张检查快照 diff，仅对可解释的渲染升级更新基线。验证：`cd app && pnpm e2e` 通过。
-- [ ] 2.5 升级 Tauri/Rust：`cargo update` 使 tauri 到 2.13.0；`app/src-tauri/Cargo.toml` 的 `rust-version` 改为 1.92；edition 保持 2021。验证：`cd app/src-tauri && cargo check` 通过。
+- [x] 2.1 升级 `app/package.json` 并重建锁文件：Vue 3.5.47、Vite 8.4.2、Vitest 5.1.2、TypeScript 7.0.2、Pinia 4.1.0、Vue Router 5.6.1、Element Plus 2.14.9、Playwright 1.65.2、Tauri CLI/API 2.13.0、@vitejs/plugin-vue 6.1.1、vue-tsc 3.4.1、@types/node 26.6.11；增加 `packageManager: pnpm@12.28.0`。用 pnpm 12 执行 `pnpm install` 重新生成 `pnpm-lock.yaml`。验证：`cd app && pnpm install --frozen-lockfile && pnpm build` 通过；若 TS 7 与 vue-tsc 在 2 小时内无解，回退 TypeScript 6.0.3 并记录 Ruling。
+- [x] 2.2 过前端单测：处理 Vitest 5 的配置/API 变化。验证：`cd app && pnpm test` 全部通过。
+- [x] 2.3 处理 Pinia 4 / Vue Router 5 / Vite 8 的运行时或构建差异：只使用基础 API 的前提下修复弃用与行为变化。验证：`cd app && pnpm build && pnpm test` 通过；人工打开 `pnpm dev` 走登录与书架。
+- [x] 2.4 跑 Playwright 全链与视觉基线：启动 dev-lite 后端（`cd server && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev-lite -Dspring-boot.run.arguments="--server.port=18080"`），另开终端 `cd app && pnpm e2e`；逐张检查快照 diff，仅对可解释的渲染升级更新基线。验证：`cd app && pnpm e2e` 通过。
+- [x] 2.5 升级 Tauri/Rust：`cargo update` 使 tauri 到 2.13.0；`app/src-tauri/Cargo.toml` 的 `rust-version` 改为 1.92；edition 保持 2021。验证：`cd app/src-tauri && cargo check` 通过。
 - [ ] 2.6 对齐 Android 构建工具：以 Tauri 2.13 模板为准，评估 AGP 9.5.3 / Kotlin 2.5.0 / Gradle 9.9.3 是否可支持；可支持则升级并构建，不支持则保留模板版本并记录 Ruling。验证：`cd app && pnpm tauri android build --debug` 成功，并用 `aapt2 dump badging` 确认包名 `cn.echobook.app`、版本 0.1.0、minSdk 24。
 
 ## 3. CI、Docker 与部署
 
-- [ ] 3.1 升级 GitHub Actions 与运行时：checkout v7、setup-java v6、setup-node v7（Node 26）、pnpm/action-setup v6（pnpm 12.28.0）、reuse-action v6、gitleaks-action v3、lychee-action v2.9.0；Java 17 不变。验证：`python -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml', encoding='utf-8')); print('yaml ok')"`，并在本地重跑与 CI 等价的 `server` / `app` 命令。
-- [ ] 3.2 升级并固定 Docker 镜像：mysql 8.4.13、valkey 9.2.2-alpine、seaweedfs 4.57、chroma 1.5.9、nginx 1.29.8-alpine；核对 `local-ai` 的 Chroma 环境变量与启动。验证：`docker compose -f deploy/docker-compose.yml config >/dev/null`；条件允许时 `docker compose --profile local-ai up -d chroma` 并检查健康状态；失败则回退 Chroma 0.5.20 并记录 Ruling。
-- [ ] 3.3 更新部署文档中的镜像/版本说明（`deploy/README.md`、`docs/12-自托管部署设计.md` 中受影响处）。验证：`python scripts/check_links.py` 0 坏链。
+- [x] 3.1 升级 GitHub Actions 与运行时：checkout v7、setup-java v6、setup-node v7（Node 26）、pnpm/action-setup v6（pnpm 12.28.0）、reuse-action v6、gitleaks-action v3、lychee-action v2.9.0；Java 17 不变。验证：`python -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml', encoding='utf-8')); print('yaml ok')"`，并在本地重跑与 CI 等价的 `server` / `app` 命令。
+- [x] 3.2 升级并固定 Docker 镜像：mysql 8.4.13、valkey 9.2.2-alpine、seaweedfs 4.57、chroma 1.5.9、nginx 1.29.8-alpine；核对 `local-ai` 的 Chroma 环境变量与启动。验证：`docker compose -f deploy/docker-compose.yml config >/dev/null`；条件允许时 `docker compose --profile local-ai up -d chroma` 并检查健康状态；失败则回退 Chroma 0.5.20 并记录 Ruling。
+- [x] 3.3 更新部署文档中的镜像/版本说明（`deploy/README.md`、`docs/12-自托管部署设计.md` 中受影响处）。验证：`python scripts/check_links.py` 0 坏链。
 
 ## 4. 文档与全量验收
 
-- [ ] 4.1 同步版本事实：`docs/03-技术架构与选型.md`（Boot 4.2、Jackson 3、Vite 8、Pinia 4、Vue Router 5、JUnit 6、Flyway 12）、`docs/09-开源组件选型清单.md`（版本列与新增依赖许可证）、`openspec/config.yaml`（Stack 改 Spring Boot 4.2.x）、README/CHANGELOG/AGENTS 中受影响的版本与测试数。验证：`python scripts/check_links.py` 0 坏链。
+- [x] 4.1 同步版本事实：`docs/03-技术架构与选型.md`（Boot 4.2、Jackson 3、Vite 8、Pinia 4、Vue Router 5、JUnit 6、Flyway 12）、`docs/09-开源组件选型清单.md`（版本列与新增依赖许可证）、`openspec/config.yaml`（Stack 改 Spring Boot 4.2.x）、README/CHANGELOG/AGENTS 中受影响的版本与测试数。验证：`python scripts/check_links.py` 0 坏链。
 - [ ] 4.2 全量门禁：`cd server && ./mvnw -B verify`；`cd app && pnpm install --frozen-lockfile && pnpm test && pnpm build && pnpm e2e`；`cd app/src-tauri && cargo check`；`docker compose -f deploy/docker-compose.yml config >/dev/null`；`reuse lint`（可用时）；`openspec validate upgrade-project-dependencies --strict`。逐条记录结果，不写“应该通过”。
 - [ ] 4.3 勾选本文件全部任务，按 AGENTS.md §12 汇报；等待用户选择合并 / 保留分支 / 归档，不擅自 push 或合并。
