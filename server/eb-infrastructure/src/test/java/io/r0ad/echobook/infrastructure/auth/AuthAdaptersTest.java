@@ -50,6 +50,37 @@ class AuthAdaptersTest {
   }
 
   @Test
+  void verifyWithinValidityUsesInjectedClock() {
+    TokenService issuer =
+        new JjwtTokenService(SECRET, Duration.ofDays(7), Clock.fixed(NOW, ZoneOffset.UTC));
+    String token = issuer.issue(user).token();
+
+    TokenService oneDayLater =
+        new JjwtTokenService(
+            SECRET, Duration.ofDays(7), Clock.fixed(NOW.plus(Duration.ofDays(1)), ZoneOffset.UTC));
+
+    var verified = oneDayLater.verify(token);
+    assertThat(verified.userId()).isEqualTo("u1");
+    assertThat(verified.email()).isEqualTo("a@b.com");
+  }
+
+  @Test
+  void verifyAfterExpiryUsesInjectedClock() {
+    TokenService issuer =
+        new JjwtTokenService(SECRET, Duration.ofDays(7), Clock.fixed(NOW, ZoneOffset.UTC));
+    String token = issuer.issue(user).token();
+
+    TokenService eightDaysLater =
+        new JjwtTokenService(
+            SECRET, Duration.ofDays(7), Clock.fixed(NOW.plus(Duration.ofDays(8)), ZoneOffset.UTC));
+
+    assertThatThrownBy(() -> eightDaysLater.verify(token))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.TOKEN_INVALID);
+  }
+
+  @Test
   void expiredTokenIsRejected() {
     TokenService tokens = new JjwtTokenService(SECRET, Duration.ofSeconds(-1), Clock.fixed(NOW, ZoneOffset.UTC));
     String token = tokens.issue(user).token();

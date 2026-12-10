@@ -55,6 +55,7 @@ public class JjwtTokenService implements TokenService {
     try {
       Claims claims = Jwts.parser()
           .verifyWith(key)
+          .clock(() -> Date.from(Instant.now(clock)))
           .build()
           .parseSignedClaims(token)
           .getPayload();
