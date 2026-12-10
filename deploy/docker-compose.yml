@@ -178,12 +178,9 @@ services:
   chroma:
     image: chromadb/chroma:1.5.9
     restart: unless-stopped
-    environment:
-      IS_PERSISTENT: "TRUE"
-      PERSIST_DIRECTORY: /chroma/chroma
-      ANONYMIZED_TELEMETRY: "FALSE"
+    # Chroma 1.x 默认 persist_path=/data；卷必须挂到 /data，否则容器重建会丢数据。
     volumes:
-      - chroma-data:/chroma/chroma
+      - chroma-data:/data
     profiles: ["local-ai"]
 
   nginx:
