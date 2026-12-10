@@ -7,7 +7,7 @@
 ## 0. 基线与护栏
 
 - [x] 0.1 记录升级前基线：服务端 `cd server && ./mvnw -B verify`（期望 199 个测试通过）；前端 `cd app && pnpm install --frozen-lockfile && pnpm test && pnpm build`；Rust `cd app/src-tauri && cargo check`；Compose `docker compose --env-file .env.example -f deploy/docker-compose.yml config >/dev/null`。把每条命令的关键输出写进本 change 汇报，不提交构建产物。
-- [x] 0.2 修复基线时间炸弹：`AuthAdaptersTest` 的 `NOW` 从固定 `2026-12-01` 改为当前时间减 1 分钟（7 天 TTL 已过，导致 2026-12-10 基线失败）；断言不变。验证：`cd server && ./mvnw -B -pl eb-infrastructure -Dtest=AuthAdaptersTest test` 通过。
+- [x] 0.2 处理基线时间炸弹：先临时把 `NOW` 改为当前时间减 1 分钟；合并时 main 的 `fix-jwt-clock-verification` 已让 `JjwtTokenService` 使用注入时钟，最终恢复固定 `NOW`，临时修法在合并后提交 `906c26a` 收敛。验证：主分支 `./mvnw -B verify` 202 个测试通过。
 
 ## 1. 服务端：Spring Boot 4.2 + Jackson 3
 
