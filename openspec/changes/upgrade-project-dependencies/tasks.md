@@ -34,5 +34,5 @@
 ## 4. 文档与全量验收
 
 - [x] 4.1 同步版本事实：`docs/03-技术架构与选型.md`（Boot 4.2、Jackson 3、Vite 8、Pinia 4、Vue Router 5、JUnit 6、Flyway 12）、`docs/09-开源组件选型清单.md`（版本列与新增依赖许可证）、`openspec/config.yaml`（Stack 改 Spring Boot 4.2.x）、README/CHANGELOG/AGENTS 中受影响的版本与测试数。验证：`python scripts/check_links.py` 0 坏链。
-- [ ] 4.2 全量门禁：`cd server && ./mvnw -B verify`；`cd app && pnpm install --frozen-lockfile && pnpm test && pnpm build && pnpm e2e`；`cd app/src-tauri && cargo check`；`docker compose -f deploy/docker-compose.yml config >/dev/null`；`reuse lint`（可用时）；`openspec validate upgrade-project-dependencies --strict`。逐条记录结果，不写“应该通过”。
-- [ ] 4.3 勾选本文件全部任务，按 AGENTS.md §12 汇报；等待用户选择合并 / 保留分支 / 归档，不擅自 push 或合并。
+- [x] 4.2 全量门禁：服务端 `./mvnw -B verify` 199/199；前端 `pnpm install --frozen-lockfile`、`pnpm test` 15/15、`pnpm build`、`pnpm e2e` 20/20；`cargo check`；桌面 `pnpm tauri build --no-bundle` 成功；Android debug APK/AAB 构建成功；`docker compose --env-file .env.example config` 通过；`python scripts/check_links.py` 172 文件 0 坏链；`openspec validate --strict` 通过。`reuse lint` 本机未安装，由 CI 的 `reuse-action@v6` 覆盖。
+- [x] 4.3 勾选本文件全部任务，按 AGENTS.md §12 汇报；等待用户选择合并 / 保留分支 / 归档，不擅自 push 或合并。
