@@ -36,7 +36,7 @@ x-app-env: &app-env
 
 services:
   mysql:
-    image: mysql:8.4
+    image: mysql:8.4.13
     restart: unless-stopped
     command:
       - --character-set-server=utf8mb4
@@ -60,7 +60,7 @@ services:
       start_period: 40s
 
   valkey:
-    image: valkey/valkey:8-alpine
+    image: valkey/valkey:9.2.2-alpine
     restart: unless-stopped
     command: ["valkey-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
     ports:
@@ -74,7 +74,7 @@ services:
       retries: 10
 
   seaweedfs:
-    image: chrislusf/seaweedfs:3.80
+    image: chrislusf/seaweedfs:4.57
     restart: unless-stopped
     command: >
       server -dir=/data -s3 -s3.port=8333
@@ -176,7 +176,7 @@ services:
           memory: 4g
 
   chroma:
-    image: chromadb/chroma:0.5.20
+    image: chromadb/chroma:1.5.9
     restart: unless-stopped
     environment:
       IS_PERSISTENT: "TRUE"
@@ -187,7 +187,7 @@ services:
     profiles: ["local-ai"]
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.29.8-alpine
     restart: unless-stopped
     depends_on:
       app:
