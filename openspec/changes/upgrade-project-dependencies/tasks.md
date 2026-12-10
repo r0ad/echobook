@@ -23,7 +23,7 @@
 - [x] 2.3 处理 Pinia 4 / Vue Router 5 / Vite 8 的运行时或构建差异：只使用基础 API 的前提下修复弃用与行为变化。验证：`cd app && pnpm build && pnpm test` 通过；人工打开 `pnpm dev` 走登录与书架。
 - [x] 2.4 跑 Playwright 全链与视觉基线：启动 dev-lite 后端（`cd server && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev-lite -Dspring-boot.run.arguments="--server.port=18080"`），另开终端 `cd app && pnpm e2e`；逐张检查快照 diff，仅对可解释的渲染升级更新基线。验证：`cd app && pnpm e2e` 通过。
 - [x] 2.5 升级 Tauri/Rust：`cargo update` 使 tauri 到 2.13.0；`app/src-tauri/Cargo.toml` 的 `rust-version` 改为 1.92；edition 保持 2021。验证：`cd app/src-tauri && cargo check` 通过。
-- [ ] 2.6 对齐 Android 构建工具：以 Tauri 2.13 模板为准，评估 AGP 9.5.3 / Kotlin 2.5.0 / Gradle 9.9.3 是否可支持；可支持则升级并构建，不支持则保留模板版本并记录 Ruling。验证：`cd app && pnpm tauri android build --debug` 成功，并用 `aapt2 dump badging` 确认包名 `cn.echobook.app`、版本 0.1.0、minSdk 24。
+- [x] 2.6 对齐 Android 构建工具：以 Tauri 2.13 模板为准，AGP 9.3.1 → 9.5.2、Gradle 9.6.1 → 9.9.2，Kotlin 2.2.10 保持（模板同版本）。本工作区路径含中文，实际构建使用 ASCII `CARGO_TARGET_DIR`、统一 `ANDROID_HOME`/`ANDROID_SDK_ROOT`，并在 `gradle.properties` 加 `android.overridePathCheck=true`。验证：`pnpm tauri android build --debug` 成功，`aapt2 dump badging` 确认包名 `cn.echobook.app`、版本 0.1.0、minSdk 24、targetSdk 37。
 
 ## 3. CI、Docker 与部署
 
