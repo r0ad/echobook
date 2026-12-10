@@ -23,6 +23,7 @@ class DomainPurityTest {
               "software.amazon..",
               "jakarta.servlet..",
               "com.fasterxml..",
+              "tools.jackson..",
               "org.slf4j..");
 
   @ArchTest

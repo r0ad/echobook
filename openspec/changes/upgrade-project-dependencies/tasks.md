@@ -11,10 +11,10 @@
 
 ## 1. 服务端：Spring Boot 4.2 + Jackson 3
 
-- [ ] 1.1 升级父 POM 与模块依赖：`spring-boot-starter-parent` 4.2.0、`archunit.version` 1.5.1；`eb-presentation` 的 `spring-boot-starter-web` 改 `spring-boot-starter-webmvc`；`eb-bootstrap` 的 `flyway-core` 改 `spring-boot-starter-flyway` 并保留 `flyway-mysql`；`eb-infrastructure` 的 PDFBox 升 3.0.8、jjwt 三件套升 0.13.0。验证：`cd server && ./mvnw -B -DskipTests compile` 通过（允许此步暴露 Jackson import 错误）。
-- [ ] 1.2 完成 Jackson 3 迁移：主代码 5 个文件与测试 11 个文件的 `com.fasterxml.jackson.databind.{ObjectMapper,JsonNode}` 改为 `tools.jackson.databind.*`；按需加入 Boot 4.2 的 `spring-boot-jackson2` 兼容模块供 `jjwt-jackson` 运行时使用；移除应用代码对 Jackson 2 的直接依赖。验证：`cd server && ./mvnw -B -DskipTests test-compile` 通过。
-- [ ] 1.3 迁移测试自动配置：`@AutoConfigureMockMvc` 改为 `org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc`；确认 `@LocalServerPort` 仍在 `org.springframework.boot.test.web.server`；处理 JUnit 6 编译/运行差异。验证：`cd server && ./mvnw -B test` 通过。
-- [ ] 1.4 跑全量服务端验证并修复迁移问题：处理 H2 2.5 / Flyway 12 / Jackson 3 序列化 / Spring Security 7 引起的失败；只修根因，不放宽断言、不改既有迁移脚本（除非确认上游不兼容并记录 Ruling）。验证：`cd server && ./mvnw -B verify`，测试数与基线一致或更多，全部通过。
+- [x] 1.1 升级父 POM 与模块依赖：`spring-boot-starter-parent` 4.2.0、`archunit.version` 1.5.1；`eb-presentation` 的 `spring-boot-starter-web` 改 `spring-boot-starter-webmvc`；`eb-bootstrap` 的 `flyway-core` 改 `spring-boot-starter-flyway` 并保留 `flyway-mysql`；`eb-infrastructure` 的 PDFBox 升 3.0.8、jjwt 三件套升 0.13.0。验证：`cd server && ./mvnw -B -DskipTests compile` 通过（允许此步暴露 Jackson import 错误）。
+- [x] 1.2 完成 Jackson 3 迁移：主代码 5 个文件与测试 11 个文件的 `com.fasterxml.jackson.databind.{ObjectMapper,JsonNode}` 改为 `tools.jackson.databind.*`；按需加入 Boot 4.2 的 `spring-boot-jackson2` 兼容模块供 `jjwt-jackson` 运行时使用；移除应用代码对 Jackson 2 的直接依赖。验证：`cd server && ./mvnw -B -DskipTests test-compile` 通过。
+- [x] 1.3 迁移测试自动配置：`@AutoConfigureMockMvc` 改为 `org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc`；确认 `@LocalServerPort` 仍在 `org.springframework.boot.test.web.server`；处理 JUnit 6 编译/运行差异。验证：`cd server && ./mvnw -B test` 通过。
+- [x] 1.4 跑全量服务端验证并修复迁移问题：处理 H2 2.5 / Flyway 12 / Jackson 3 序列化 / Spring Security 7 引起的失败；只修根因，不放宽断言、不改既有迁移脚本（除非确认上游不兼容并记录 Ruling）。验证：`cd server && ./mvnw -B verify`，测试数与基线一致或更多，全部通过。
 
 ## 2. 前端与 Tauri
 

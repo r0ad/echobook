@@ -1,6 +1,6 @@
 package io.r0ad.echobook.presentation.web;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.r0ad.echobook.common.ApiResponse;
 import io.r0ad.echobook.common.ErrorCode;
 import io.r0ad.echobook.common.RequestContext;
