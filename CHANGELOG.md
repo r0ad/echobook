@@ -2,6 +2,12 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Changed
+
+- 依赖升级：服务端 Spring Boot 4.2 / Jackson 3 / JUnit 6 / Flyway 12；前端 Vite 8 / Vitest 5 / Pinia 4 / Vue Router 5 / TypeScript 6；Tauri 2.13；CI Actions 与 Docker 镜像更新到当前稳定版。对外行为与 API 契约不变。
+
 ## [0.1.0] - 2026-12-03
 
 首个公开预览。可以跑通「建书 → 讲述/照片 → 会话追问 → 记忆 → 引用优先成稿 → 12 主题目录 → PDF 预览」，但不是完成品。

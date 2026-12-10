@@ -1,6 +1,6 @@
 package io.r0ad.echobook.infrastructure.ai;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.r0ad.echobook.application.memory.RuleBasedMemoryExtractor;
 import io.r0ad.echobook.domain.memory.CandidateMemory;
 import io.r0ad.echobook.domain.memory.ExtractionInput;

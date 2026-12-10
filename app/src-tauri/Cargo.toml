@@ -3,7 +3,7 @@ name = "echobook"
 version = "0.1.0"
 description = "EchoBook desktop and mobile shell"
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.92"
 
 [lib]
 name = "echobook_lib"

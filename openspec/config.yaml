@@ -7,7 +7,7 @@ context: |
 
   Project: 回声册 EchoBook — 开源（非商业）家庭回忆录工具，把长辈讲的故事整理成可印刷的书。
   Phase P1: 文字 + 照片跑完整出书流程；语音走系统输入法；原生录音/ASR 属 P2。
-  Stack: Tauri 2 + Vue 3（四端：Android/iOS/macOS/Windows）；Java 17 + Spring Boot 3.5.x 后端。
+  Stack: Tauri 2 + Vue 3（四端：Android/iOS/macOS/Windows）；Java 17 + Spring Boot 4.2.x 后端。
   Java package / Maven groupId: io.r0ad.echobook（固定，不再改）。
   Deploy: Docker 自托管优先，云 API（OpenAI 兼容端点）兜底；local/cloud/hybrid 三模式。
   License boundary: server/deploy AGPL-3.0-or-later；app Apache-2.0；docs CC BY 4.0。

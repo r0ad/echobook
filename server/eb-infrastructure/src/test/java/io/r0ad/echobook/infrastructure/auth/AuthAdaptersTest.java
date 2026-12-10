@@ -16,7 +16,8 @@ import org.junit.jupiter.api.Test;
 
 class AuthAdaptersTest {
 
-  private static final Instant NOW = Instant.parse("2026-12-01T00:00:00Z");
+  // 不能用固定日期：7 天 TTL 会在写入日期后第 8 天自然过期，导致测试变成时间炸弹。
+  private static final Instant NOW = Instant.now().minus(Duration.ofMinutes(1));
   private static final String SECRET = "test-secret-at-least-32-bytes-long!!";
 
   private final User user = new User("u1", "a@b.com", "演示", NOW);

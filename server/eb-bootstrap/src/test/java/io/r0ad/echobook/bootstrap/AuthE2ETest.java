@@ -2,8 +2,8 @@ package io.r0ad.echobook.bootstrap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -87,7 +87,7 @@ class AuthE2ETest {
     String token = login.at("/data/token").asText();
 
     JsonNode books = get("/api/v1/books", token, 200).at("/data");
-    assertThat(books.findValuesAsText("title")).contains("我的一生");
+    assertThat(books.findValuesAsString("title")).contains("我的一生");
   }
 
   private JsonNode post(String path, String body, int expected, String token) throws Exception {
