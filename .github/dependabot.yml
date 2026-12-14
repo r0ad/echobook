@@ -6,6 +6,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # TypeScript 7 是 Go 原生移植：npm 包的 exports 只开放 ./unstable/* 新 API，
+      # 不再暴露编译器 JS API 与 lib/tsc 导出；vue-tsc 3.4.1（当前最新）仍
+      # require("typescript/lib/tsc")，无法对 Vue SFC 做类型检查。
+      # 等 vue-tsc 支持 TS 7 的 API 后再放开（见 PR #12 讨论）。
+      - dependency-name: typescript
+        versions: ["7.x"]
     groups:
       frontend-minor:
         patterns: ["*"]
