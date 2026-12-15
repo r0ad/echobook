@@ -22,6 +22,7 @@ import io.r0ad.echobook.domain.story.StoryStatus;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -130,5 +131,160 @@ class DraftServiceTest {
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).errorCode())
         .isEqualTo(ErrorCode.NOT_FOUND);
+  }
+
+  @Test
+  void reviseRejectsNonMemberEvenWhenBaseVersionIsStale() {
+    DraftWithParagraphs base = service.generate("u1", "s1");
+
+    assertReviseRejected(
+        "u2",
+        "b1",
+        "s1",
+        base.draft().id(),
+        999,
+        "我的标题",
+        validParagraphs(),
+        ErrorCode.NOT_FOUND);
+  }
+
+  @Test
+  void reviseRejectsDraftOutsideBookAndMissingDraft() {
+    DraftWithParagraphs base = service.generate("u1", "s1");
+
+    assertReviseRejected(
+        "u1", "b-other", "s1", base.draft().id(), 1, "我的标题", validParagraphs(),
+        ErrorCode.NOT_FOUND);
+    assertReviseRejected(
+        "u1", "b1", "s1", "d-missing", 1, "我的标题", validParagraphs(),
+        ErrorCode.NOT_FOUND);
+  }
+
+  @Test
+  void reviseRejectsStaleOrFutureBaseVersionWithConflict() {
+    DraftWithParagraphs base = service.generate("u1", "s1");
+
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 0, "我的标题", validParagraphs(),
+        ErrorCode.DRAFT_VERSION_CONFLICT);
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 2, "我的标题", validParagraphs(),
+        ErrorCode.DRAFT_VERSION_CONFLICT);
+  }
+
+  @Test
+  void reviseRejectsInvalidTitle() {
+    DraftWithParagraphs base = service.generate("u1", "s1");
+
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "   ", validParagraphs(),
+        ErrorCode.VALIDATION_FAILED);
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "标".repeat(81), validParagraphs(),
+        ErrorCode.VALIDATION_FAILED);
+  }
+
+  @Test
+  void reviseRejectsNullOrEmptyParagraphList() {
+    DraftWithParagraphs base = service.generate("u1", "s1");
+
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "我的标题", null,
+        ErrorCode.VALIDATION_FAILED);
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "我的标题", List.of(),
+        ErrorCode.VALIDATION_FAILED);
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "我的标题",
+        Arrays.asList((ParagraphRevision) null), ErrorCode.VALIDATION_FAILED);
+  }
+
+  @Test
+  void reviseRejectsBlankTextAndTextOverLimitAfterConfirmationNormalization() {
+    DraftWithParagraphs base = service.generate("u1", "s1");
+    String quote = "小时候最难忘的事，是跟着父亲去城南电影院。";
+
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "我的标题",
+        List.of(new ParagraphRevision("   ", quote)), ErrorCode.VALIDATION_FAILED);
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "我的标题",
+        List.of(new ParagraphRevision(null, quote)), ErrorCode.VALIDATION_FAILED);
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "我的标题",
+        List.of(new ParagraphRevision("字".repeat(2001), quote)), ErrorCode.VALIDATION_FAILED);
+    // 2000 字人工新增段会自动追加 [待确认]，规范化后为 2005 字，必须整笔拒绝。
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "我的标题",
+        List.of(new ParagraphRevision("新".repeat(2000), quote)), ErrorCode.VALIDATION_FAILED);
+  }
+
+  @Test
+  void reviseRejectsBlankTooLongOrUnverifiableSourceQuote() {
+    DraftWithParagraphs base = service.generate("u1", "s1");
+
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "我的标题",
+        List.of(new ParagraphRevision("正文", "   ")), ErrorCode.VALIDATION_FAILED);
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "我的标题",
+        List.of(new ParagraphRevision("正文", null)), ErrorCode.VALIDATION_FAILED);
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "我的标题",
+        List.of(new ParagraphRevision("正文", "引".repeat(1001))), ErrorCode.VALIDATION_FAILED);
+    assertReviseRejected(
+        "u1", "b1", "s1", base.draft().id(), 1, "我的标题",
+        List.of(new ParagraphRevision("正文", "这句话不在讲述里")), ErrorCode.VALIDATION_FAILED);
+  }
+
+  @Test
+  void reviseRejectsSourceQuoteWithDifferentCase() {
+    Story english =
+        new Story(
+            "s2",
+            "b1",
+            "u1",
+            "We went to the cinema.",
+            StoryStatus.DRAFT,
+            "We went to the cinema.".length(),
+            NOW,
+            NOW);
+    stories.save(english);
+    DraftWithParagraphs base = service.generate("u1", "s2");
+
+    assertReviseRejected(
+        "u1", "b1", "s2", base.draft().id(), 1, "我的标题",
+        List.of(new ParagraphRevision("We went to the cinema.", "we went to the cinema.")),
+        ErrorCode.VALIDATION_FAILED);
+  }
+
+  private List<ParagraphRevision> validParagraphs() {
+    return List.of(
+        new ParagraphRevision("我改写了第一段。", "小时候最难忘的事，是跟着父亲去城南电影院。"));
+  }
+
+  private void assertReviseRejected(
+      String userId,
+      String bookId,
+      String storyId,
+      String draftId,
+      int baseVersion,
+      String title,
+      List<ParagraphRevision> paragraphs,
+      ErrorCode expected) {
+    int before = drafts.listByStory(storyId).size();
+    DraftWithParagraphs original =
+        drafts.findById(draftId).map(found -> service.get("u1", draftId)).orElse(null);
+
+    assertThatThrownBy(
+            () -> service.revise(userId, bookId, draftId, baseVersion, title, paragraphs))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(expected);
+
+    assertThat(drafts.listByStory(storyId)).hasSize(before);
+    if (original != null) {
+      assertThat(service.get("u1", draftId)).isEqualTo(original);
+    }
   }
 }
