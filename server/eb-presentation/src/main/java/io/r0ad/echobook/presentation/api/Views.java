@@ -8,6 +8,7 @@ import io.r0ad.echobook.domain.conversation.Message;
 import io.r0ad.echobook.domain.draft.Draft;
 import io.r0ad.echobook.domain.draft.DraftParagraph;
 import io.r0ad.echobook.domain.draft.DraftWithParagraphs;
+import io.r0ad.echobook.domain.draft.FinalStatus;
 import io.r0ad.echobook.domain.memory.Memory;
 import io.r0ad.echobook.domain.story.Story;
 import java.time.Instant;
@@ -202,6 +203,29 @@ public final class Views {
     public static DraftVersionView of(Draft draft) {
       return new DraftVersionView(
           draft.id(), draft.version(), draft.title(), draft.createdAt());
+    }
+  }
+
+  public record FinalStatusView(
+      String storyId,
+      boolean confirmed,
+      String source,
+      String draftId,
+      Integer draftVersion,
+      int revision,
+      String confirmedBy,
+      Instant confirmedAt) {
+
+    public static FinalStatusView of(FinalStatus status) {
+      return new FinalStatusView(
+          status.storyId(),
+          status.confirmed(),
+          status.source() == null ? null : status.source().name(),
+          status.draftId(),
+          status.draftVersion(),
+          status.revision(),
+          status.confirmedBy(),
+          status.confirmedAt());
     }
   }
 

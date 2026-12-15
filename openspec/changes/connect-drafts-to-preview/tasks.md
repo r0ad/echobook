@@ -19,7 +19,7 @@
 
 - [x] 3.1 新增 `InMemoryStoryConfirmationRepository` 与 `FinalSelectionService.confirm`：成员/故事/草稿归属校验、非法 source/draftId 400、同选择幂等、换选择追加递增 revision、唯一键冲突重读重试；新增 `FinalSelectionServiceTest` 覆盖确认草稿、重复确认、成稿→原话→旧版三条记录、借错草稿/非成员 404、并发 `appendIfAbsent` 前两次返回 false 后成功；验证：`cd server && ./mvnw -B -pl eb-application -am test -Dtest=FinalSelectionServiceTest -Dsurefire.failIfNoSpecifiedTests=false`。
 - [x] 3.2 实现 `FinalSelectionService.list` 与 `resolveForPreview`：按讲述顺序返回状态、未确认不写记录且 `confirmed=false/revision=0`、确认草稿含版本、坏草稿引用（缺失/归属不符/无段落）在 list 为 `confirmed=false`、在预览解析抛 409 `EB-40903`、原话/未确认解析为原文、解析只读；扩展 `FinalSelectionServiceTest` 覆盖所有分支；验证：同上测试全通过。
-- [ ] 3.3 在 `Views` 增加 `FinalStatusView`，新增 `FinalController` 暴露 `PUT /api/v1/books/{bookId}/stories/{storyId}/final`（body `{source, draftId?}`）与 `GET /api/v1/books/{bookId}/finals`；新增 `FinalControllerTest` 覆盖 200 确认/查询、同一选择幂等、400 非法请求、404 非成员/错资源、未登录 401 由既有鉴权链路返回；验证：`cd server && ./mvnw -B -pl eb-presentation -am test -Dtest=FinalControllerTest -Dsurefire.failIfNoSpecifiedTests=false`。
+- [x] 3.3 在 `Views` 增加 `FinalStatusView`，新增 `FinalController` 暴露 `PUT /api/v1/books/{bookId}/stories/{storyId}/final`（body `{source, draftId?}`）与 `GET /api/v1/books/{bookId}/finals`；新增 `FinalControllerTest` 覆盖 200 确认/查询、同一选择幂等、400 非法请求、404 非成员/错资源、未登录 401 由既有鉴权链路返回；验证：`cd server && ./mvnw -B -pl eb-presentation -am test -Dtest=FinalControllerTest -Dsurefire.failIfNoSpecifiedTests=false`。
 
 ## 4. 预览装配、段落排版与端到端
 
