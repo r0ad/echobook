@@ -10,11 +10,11 @@
   - RED/GREEN：在 `AssetServiceTest` 为内存仓储补 `findByBookId` 并先写成员列表/非成员 404 用例；在 `ApiIntegrationTest` 先写上传后 GET 列表（200、元数据存在且无 `storageKey`）、非成员 404、未认证 401 的用例。运行 `cd server && ./mvnw -B -pl eb-application -Dtest=AssetServiceTest test` 与 `./mvnw -B -pl eb-bootstrap -am -Dtest=ApiIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test`，确认新增用例先失败；再实现仓储/服务/控制器查询，重跑两条命令通过。
   - Verify: 实际执行 `./mvnw -B -pl eb-application -am "-Dtest=AssetServiceTest" "-Dsurefire.failIfNoSpecifiedTests=false" test` → `Tests run: 7, Failures: 0, Errors: 0, Skipped: 0`、BUILD SUCCESS；`./mvnw -B -pl eb-bootstrap -am "-Dtest=ApiIntegrationTest" "-Dsurefire.failIfNoSpecifiedTests=false" test` → `Tests run: 11, Failures: 0, Errors: 0, Skipped: 0`、BUILD SUCCESS。全量 verify 交由 1.4。
 
-- [ ] 1.2 前端带认证取图、刷新恢复、上传成功提示以缩略图加载成功为前提
-  - Files: `app/src/api/client.ts`、`app/src/api/client.test.ts`、`app/src/views/BookView.vue`、`app/src/styles/styles.css`、`app/e2e/visual/visual.spec.ts`（mock 补 `/books/b-visual/assets` → `[]`）
-  - Interfaces: `api.listAssets(bookId): Promise<Asset[]>`；`api.assetBlob(path): Promise<Blob>`（带 `Authorization: Bearer`，401 走 `handleUnauthorized()`，非 2xx 抛 `ApiError`）；`BookView` 维护 `assetUrls` 对象 URL 映射，卸载/重载时 revoke，上传 `await api.uploadAsset` 后 `await loadAssetUrl(asset)` 成功才 `ElMessage.success('照片已上传')`。
-  - RED/GREEN：在 `client.test.ts` 先写 `assetBlob` 发送认证头并返回 Blob、401 调未授权处理并抛错、非 2xx 抛 `ApiError` 的测试；运行 `cd app && $env:npm_config_manage_package_manager_versions='false'; pnpm exec vitest run src/api/client.test.ts` 或 `pnpm test` 确认新用例先失败（方法尚不存在），实现 `listAssets`/`assetBlob` 后通过；随后改 `BookView.vue` 与样式，模板 `<img v-if="assetUrls[asset.id]">` 加载成功才显示缩略图，加载失败显示可读错误且不显示成功提示。运行 `pnpm test` 与 `pnpm build` 通过。
-  - Verify: `pnpm test` 全部通过、`pnpm build` 成功；`visual.spec.ts` 的 mock 不让视觉用例把 `{data:null}` 当数组。
+- [x] 1.2 前端带认证取图、刷新恢复、上传成功提示以缩略图加载成功为前提
+  - Files: `app/src/api/client.ts`、`app/src/api/client.test.ts`、`app/src/views/BookView.vue`、`app/src/styles.css`、`app/e2e/visual/visual.spec.ts`（mock 补 `/books/b-visual/assets` → `[]`）
+  - Interfaces: `api.listAssets(bookId): Promise<Asset[]>`；`api.assetBlob(path): Promise<Blob>`（带 `Authorization: Bearer`，401 走 `handleUnauthorized()` 并抛 `ApiError`）；`BookView` 用 `photos: PhotoItem[]` 管理每张照片的对象 URL 与加载状态，`loadPhoto(photo)` 先 `api.assetBlob` 再 `new Image()` 解码成功才标 ready；卸载/重载时 revoke；上传 `await api.uploadAsset` 后 `await loadPhoto(photo)` 成功才 `ElMessage.success('照片已上传')`，图片失败时显示可读错误且不显示成功提示。
+  - RED/GREEN：`client.test.ts` 先写 `assetBlob` 用例并实际看到 `TypeError: api.assetBytes/api.assetBlob is not a function`（RED：2 failed | 8 passed），实现后 `pnpm exec vitest run src/api/client.test.ts` → 10 passed；总单测 `pnpm exec vitest run` → 5 files / 28 tests passed；`pnpm run build` → `vue-tsc --noEmit && vite build` 成功（仅原有 chunk 体积提示）。视觉 mock 补 `/books/b-visual/assets` 返回 `[]`，避免把 `{data:null}` 当数组。
+  - Verify: 上述 28 tests / build 成功即证据；真实上传/刷新/解码由 1.3 Playwright 验证。
 
 - [ ] 1.3 Playwright 真实后端回归：缩略图解码成功且刷新后仍可见
   - Files: 新增 `app/e2e/desktop/story-photo.spec.ts`；更新 `app/e2e/desktop/full-chain.spec.ts`（上传照片后增加 `naturalWidth > 0` 断言）；必要时补 `app/e2e/desktop/visual.spec.ts` 相关 mock。

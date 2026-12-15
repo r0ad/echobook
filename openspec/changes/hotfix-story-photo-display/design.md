@@ -23,17 +23,17 @@
   - `assetBlob(path: string): Promise<Blob>`：用 `fetch(apiBaseUrl() + path, { headers: authHeaders() })` 取图；响应非 2xx 时若为 401 调 `handleUnauthorized()`，再抛 `parseError` 的可读错误；成功返回 `response.blob()`。
 - `BookView.vue`：
   - `load()` 同时加载书、讲述、照片列表；照片列表来自服务端，刷新后仍存在。
-  - 新增 `assetUrls`（`Record<string, string>`，asset.id → 对象 URL）与 `photoError`。每张照片调用 `api.assetBlob(asset.url)` 得到 Blob 后创建对象 URL 并写入；重新加载同一照片或组件卸载（`onBeforeUnmount`）时 `URL.revokeObjectURL`，避免泄漏。
-  - 模板在对象 URL 已就绪时渲染 `<img :src="assetUrls[asset.id]" :alt="asset.filename" data-testid="asset-thumb" />`，否则渲染加载占位；不再把需要认证的接口 URL 直接交给 `<img>`。
-  - 上传流程：`const asset = await api.uploadAsset(...)` → 把 asset 放到列表顶部 → `await loadAssetUrl(asset)`；两步都成功后 `ElMessage.success('照片已上传')`，任何一步失败由既有错误提示显示可读错误，不显示成功提示。上传失败/成功后都清空文件输入的 `value`。
-  - 列表中的单张照片加载失败时设置 `photoError` 并显示提示，不阻塞文字与篇目区域；页面仍保留文件名，用户刷新后可在服务恢复时重试。
+  - 照片状态用 `photos: PhotoItem[]`（`asset`、`objectUrl`、`state: loading | ready | failed`）与 `photoError` 管理。`loadPhoto(photo)` 调用 `api.assetBlob(asset.url)` 得到 Blob，创建对象 URL 后用 `new Image()` 的 `onload/onerror` 确认实际解码成功才写入 `photo.objectUrl`；重新加载同一照片或组件卸载（`onBeforeUnmount`）时 `URL.revokeObjectURL`，避免泄漏。
+  - 模板在对象 URL 就绪时渲染 `<img :src="photo.objectUrl" :alt="asset.filename" data-testid="asset-thumb" />`，加载中显示同尺寸占位，失败显示失败占位并保留文件名；不再把需要认证的接口 URL 直接交给 `<img>`。模板 `@error` 作为二次兜底回退到失败占位。
+  - 上传流程：`const asset = await api.uploadAsset(...)` → 把照片放到列表顶部 → `await loadPhoto(photo)`；仅返回 `null`（已取回且实际解码成功）后 `ElMessage.success('照片已上传')`。若上传成功但缩略图失败，设置 `photoError` 与顶部可读错误（含失败原因），不显示成功提示。上传失败/成功后都清空文件输入的 `value`。
+  - 列表中的单张照片加载失败时设置 `photoError` 并显示提示，不阻塞文字与篇目区域；页面仍保留失败占位和文件名，用户刷新后可在服务恢复时重试。
 - CSS 为 `.photo-loading` 占位保持与缩略图相同尺寸，避免加载过程布局跳动；原有成功后的缩略图尺寸与裁剪不变。
 - `app/e2e/visual/visual.spec.ts` 的 `mockApi` 补 `GET /books/b-visual/assets` 返回 `data: []`，保持视觉基线（无照片）不变。
 
 ### 3. 测试证据
 
 - 服务端：`AssetServiceTest` 增加成员列表只返回本书、按仓库顺序、非成员/书不存在 404；`ApiIntegrationTest` 的 HTTP 集成用例覆盖未登录 401、成员上传后可列出元数据（不含内部字段）、另一用户非成员 404。使用现有 H2 + MockMvc 测试上下文，不加新依赖。
-- 前端：`client.test.ts` 测试 `assetBlob` 发出携带 Bearer 的请求并返回 Blob，以及 401 时触发未授权处理并抛错；`assetBlob` 非 2xx 抛 ApiError。组件行为由 Playwright 真实后端覆盖，避免 jsdom 中缺少 `URL.createObjectURL` 的脆弱单测。
+- 前端：`client.test.ts` 测试 `assetBlob` 发出携带 Bearer 的请求并返回 Blob，以及 401 时触发 `echobook:unauthorized` 事件并抛错；`assetBlob` 非 2xx 抛 ApiError。组件行为由 Playwright 真实后端覆盖，避免 jsdom 中缺少 `URL.createObjectURL` 的脆弱单测。
 - E2E：新增 `app/e2e/desktop/story-photo.spec.ts`，通过真实服务器与前端上传 `e2e/fixtures/photo.png`，断言 `asset-thumb` 的 `naturalWidth > 0` 且提示「照片已上传」；`page.reload()` 后再次断言缩略图数量保持、`naturalWidth > 0`，且没有图片加载的 console error。另检查该账号另一本书（无照片）打开讲述页不显示这张照片（隔离可直接由服务端测试与同书路径覆盖）。更新 `full-chain.spec.ts` 增加 `naturalWidth > 0` 断言，避免原漏测继续存在。
 - 视觉 mock 更新后运行桌面/移动视觉回归（如有），并运行完整 `pnpm e2e`。
 

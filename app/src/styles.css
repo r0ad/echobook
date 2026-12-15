@@ -572,6 +572,27 @@ img {
   font-size: 11px;
 }
 
+.photo-loading,
+.photo-failed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 132px;
+  height: 96px;
+  padding: 6px;
+  border: 1px dashed var(--eb-line);
+  border-radius: var(--eb-radius-sm);
+  background: var(--eb-paper);
+  color: var(--eb-faint);
+  font-size: 12px;
+  text-align: center;
+}
+
+.photo-error {
+  margin-top: var(--eb-space-3);
+}
+
 /* ---------- 会话 ---------- */
 
 .chat-shell {

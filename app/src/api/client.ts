@@ -208,6 +208,20 @@ export const api = {
     return body.data
   },
 
+  listAssets: (bookId: string) => request<Asset[]>(`/api/v1/books/${bookId}/assets`),
+
+  /** 照片字节接口需要 Bearer 鉴权，不能直接塞进 <img src>。 */
+  assetBlob: async (path: string): Promise<Blob> => {
+    const response = await fetch(path.startsWith('http') ? path : `${apiBaseUrl()}${path}`, {
+      headers: authHeaders(),
+    })
+    if (!response.ok) {
+      if (response.status === 401) handleUnauthorized()
+      throw await parseError(response)
+    }
+    return await response.blob()
+  },
+
   createConversation: (bookId: string) =>
     request<Conversation>(`/api/v1/books/${bookId}/conversations`, {
       method: 'POST',

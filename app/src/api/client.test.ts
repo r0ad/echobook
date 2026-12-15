@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from './client'
 
 describe('ApiError', () => {
@@ -53,6 +53,52 @@ describe('meta', () => {
     const meta = await api.meta()
     expect(meta.ai?.mode).toBe('stub')
     expect(meta.ai?.model).toBe('deepseek-v4-flash')
+  })
+})
+
+describe('assetBlob', () => {
+  function stubToken() {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === 'echobook.token' ? 'tok-photo' : null),
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    })
+  }
+
+  it('requests the asset with the session token and returns the image bytes', async () => {
+    stubToken()
+    const calls: { url: string; headers: Headers }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), headers: new Headers(init?.headers) })
+      return new Response(new Blob(['image-bytes'], { type: 'image/png' }), {
+        status: 200,
+        headers: { 'Content-Type': 'image/png' },
+      })
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    const blob = await api.assetBlob('/api/v1/assets/a1')
+
+    expect(await blob.text()).toBe('image-bytes')
+    expect(blob.type).toBe('image/png')
+    expect(calls[0].url).toContain('/api/v1/assets/a1')
+    expect(calls[0].headers.get('Authorization')).toBe('Bearer tok-photo')
+  })
+
+  it('rejects with ApiError when the server refuses the asset', async () => {
+    stubToken()
+    const dispatchEvent = vi.fn()
+    vi.stubGlobal('window', { dispatchEvent })
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({ code: 'EB-40101', message: '登录已失效', data: null, requestId: 'r-photo' }),
+        { status: 401, headers: { 'Content-Type': 'application/json' } },
+      )) as typeof fetch
+    const { api } = await import('./client')
+
+    await expect(api.assetBlob('/api/v1/assets/a1')).rejects.toBeInstanceOf(ApiError)
+    expect(dispatchEvent).toHaveBeenCalledTimes(1)
+    expect(dispatchEvent.mock.calls[0][0].type).toBe('echobook:unauthorized')
   })
 })
 
