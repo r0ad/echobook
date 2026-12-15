@@ -30,7 +30,7 @@
 ## 5. 前端成稿页与预览页
 
 - [x] 5.1 在 `app/src/api/types.ts` 增加 `FinalSource/FinalStatus/ParagraphRevision/ReviseDraftPayload`，`client.ts` 增加 `reviseDraft/confirmFinal/listFinals`；新增纯函数模块 `app/src/lib/finalSelection.ts`（来源汇总计数、所选草稿是否被确认、待核对是否需勾选、修订 payload 构造）与 `finalSelection.test.ts`；验证：`cd app && pnpm test` 通过且 `pnpm build` 无类型错误。
-- [ ] 5.2 改造 `DraftView.vue` 为「候选草稿 / 已确认入书 / 已确认使用原话」三标签，支持对特定草稿显示已确认状态、待核对勾选「已对照原话核对这一版」前不发送确认、确认具体草稿版本或原话并刷新状态、选回旧版确认；新增 `app/e2e/desktop/draft-final.spec.ts` 覆盖三标签切换、待核对拦截与确认成功、切原话确认；验证：`cd server && ./mvnw -B -DskipTests package` 后 `cd app && pnpm exec playwright test e2e/desktop/draft-final.spec.ts --project=desktop` 通过。
+- [x] 5.2 改造 `DraftView.vue` 为「候选草稿 / 已确认入书 / 已确认使用原话」三标签，支持对特定草稿显示已确认状态、待核对勾选「已对照原话核对这一版」前不发送确认、确认具体草稿版本或原话并刷新状态、选回旧版确认；新增 `app/e2e/desktop/draft-final.spec.ts` 覆盖三标签切换、待核对拦截与确认成功、切原话确认；验证：`cd server && ./mvnw -B -DskipTests package` 后 `cd app && pnpm exec playwright test e2e/desktop/draft-final.spec.ts --project=desktop` 通过。（实现备注：联调补齐 WebConfig CORS `PUT` 放行，`CorsConfigTest` 4/4 通过；Playwright 2/2 通过。）
 - [ ] 5.3 在 `DraftView.vue` 支持编辑标题与有序段落（增删/改正文与出处）、暂存本地列表、以当前版本为 `baseVersion` 保存新版本、刷新版本并保留旧版可查；保存新版本后显示「尚未入书」提示且不改变已确认入书版本；409 显示冲突与 `reload-draft` 重新载入入口且不把未保存修改标为已保存；扩展 `draft-final.spec.ts` 覆盖编辑保存、新版本未入书、确认新版生效、模拟版本冲突重新载入；验证：重建后端 jar 后运行同一 Playwright 用例通过且 `cd app && pnpm build` 通过。
 - [ ] 5.4 改造 `PreviewView.vue`：加载 `listFinals(bookId)` 并展示「已确认成稿 N 篇 / 使用讲述原话 M 篇 / 尚未确认，暂按原话 K 篇」及坏草稿引用告警；生成预览成功后刷新汇总，`EB-40903` 时清除旧 PDF/页数并显示错误；空态与页眉改为校对预览口径；新增 `preview-final.spec.ts` 覆盖混合状态计数、确认草稿后重新生成计数变化且 PDF 页面可见、坏引用 409 错误不保留旧 PDF；验证：重建后端 jar 后 `cd app && pnpm exec playwright test e2e/desktop/preview-final.spec.ts --project=desktop` 通过。
 

@@ -3,7 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '../api/client'
-import type { Draft, DraftVersion, Story } from '../api/types'
+import type { Draft, DraftVersion, FinalStatus, Story } from '../api/types'
+import { isDraftSelected, needsPendingAcknowledgement } from '../lib/finalSelection'
 import EmptyState from '../components/EmptyState.vue'
 import PageHeader from '../components/PageHeader.vue'
 
@@ -14,15 +15,66 @@ const stories = ref<Story[]>([])
 const storyId = ref((route.query.storyId as string) || '')
 const draft = ref<Draft | null>(null)
 const versions = ref<DraftVersion[]>([])
+const final = ref<FinalStatus | null>(null)
+const activeTab = ref('drafts')
+const ackPending = ref(false)
 const generating = ref(false)
+const confirmingDraft = ref(false)
+const confirmingOriginal = ref(false)
 const error = ref('')
+let loadSeq = 0
+let selectSeq = 0
 
 const selectedStory = computed(() => stories.value.find((item) => item.id === storyId.value))
 const pendingCount = computed(() => draft.value?.paragraphs.filter((item) => item.needsConfirmation).length ?? 0)
+const draftConfirmed = computed(() => isDraftSelected(final.value, draft.value?.id))
+const originalConfirmed = computed(() => Boolean(final.value?.confirmed && final.value.source === 'ORIGINAL'))
+const unavailableDraftFinal = computed(() => Boolean(final.value && !final.value.confirmed && final.value.source === 'DRAFT'))
+const requiresAcknowledgement = computed(() => needsPendingAcknowledgement(draft.value))
+const confirmedDraftVersion = computed(() => {
+  if (!final.value?.confirmed || final.value.source !== 'DRAFT') return null
+  return versions.value.find((item) => item.id === final.value?.draftId) ?? null
+})
+const confirmedDraftTitle = computed(() => {
+  if (confirmedDraftVersion.value) return confirmedDraftVersion.value.title
+  if (isDraftSelected(final.value, draft.value?.id) && draft.value) return draft.value.title
+  return ''
+})
+const canConfirmDraft = computed(
+  () => Boolean(draft.value) && !confirmingDraft.value && (!requiresAcknowledgement.value || ackPending.value),
+)
 
-async function loadVersions() {
-  if (!storyId.value) return
-  versions.value = await api.listDrafts(storyId.value)
+function formatTime(value: string | null): string {
+  if (!value) return ''
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
+}
+
+async function refreshForStory() {
+  const seq = ++loadSeq
+  selectSeq++
+  const sid = storyId.value
+  draft.value = null
+  versions.value = []
+  final.value = null
+  ackPending.value = false
+  if (!sid) return
+  try {
+    const [loadedVersions, loadedFinals] = await Promise.all([
+      api.listDrafts(sid),
+      api.listFinals(bookId.value),
+    ])
+    if (seq !== loadSeq || sid !== storyId.value) return
+    versions.value = loadedVersions
+    final.value = loadedFinals.find((item) => item.storyId === sid) ?? null
+    if (versions.value.length) {
+      const latest = await api.getDraft(versions.value[0].id)
+      if (seq !== loadSeq || sid !== storyId.value) return
+      draft.value = latest
+    }
+  } catch (e) {
+    if (seq === loadSeq) error.value = (e as Error).message
+  }
 }
 
 async function generate() {
@@ -30,8 +82,12 @@ async function generate() {
   generating.value = true
   error.value = ''
   try {
-    draft.value = await api.generateDraft(storyId.value)
-    await loadVersions()
+    const sid = storyId.value
+    const generated = await api.generateDraft(sid)
+    if (sid !== storyId.value) return
+    draft.value = generated
+    ackPending.value = false
+    await refreshForStory()
     ElMessage.success('成稿已生成')
   } catch (e) {
     error.value = (e as Error).message
@@ -43,21 +99,67 @@ async function generate() {
 async function selectVersion(version: number) {
   const picked = versions.value.find((item) => item.version === version)
   if (!picked) return
+  const seq = ++selectSeq
+  const sid = storyId.value
   try {
-    draft.value = await api.getDraft(picked.id)
+    const loaded = await api.getDraft(picked.id)
+    if (seq !== selectSeq || sid !== storyId.value) return
+    draft.value = loaded
+    ackPending.value = false
   } catch (e) {
-    error.value = (e as Error).message
+    if (sid === storyId.value) error.value = (e as Error).message
   }
+}
+
+async function confirmDraft() {
+  if (!draft.value || confirmingDraft.value) return
+  if (requiresAcknowledgement.value && !ackPending.value) return
+  confirmingDraft.value = true
+  error.value = ''
+  const sid = storyId.value
+  const draftId = draft.value.id
+  try {
+    const confirmed = await api.confirmFinal(bookId.value, sid, { source: 'DRAFT', draftId })
+    if (sid !== storyId.value) return
+    final.value = confirmed
+    ackPending.value = false
+    ElMessage.success('已确认这份草稿入书')
+  } catch (e) {
+    if (sid === storyId.value) error.value = (e as Error).message
+  } finally {
+    confirmingDraft.value = false
+  }
+}
+
+async function confirmOriginal() {
+  if (!storyId.value || confirmingOriginal.value) return
+  confirmingOriginal.value = true
+  error.value = ''
+  const sid = storyId.value
+  try {
+    const confirmed = await api.confirmFinal(bookId.value, sid, { source: 'ORIGINAL' })
+    if (sid !== storyId.value) return
+    final.value = confirmed
+    ackPending.value = false
+    ElMessage.success('已确认使用讲述原话')
+  } catch (e) {
+    if (sid === storyId.value) error.value = (e as Error).message
+  } finally {
+    confirmingOriginal.value = false
+  }
+}
+
+async function changeStory() {
+  error.value = ''
+  activeTab.value = 'drafts'
+  await refreshForStory()
 }
 
 onMounted(async () => {
   try {
     stories.value = await api.listStories(bookId.value)
     if (!storyId.value && stories.value.length) storyId.value = stories.value[0].id
-    if (storyId.value) {
-      await loadVersions()
-      if (versions.value.length) draft.value = await api.getDraft(versions.value[0].id)
-    }
+    if (storyId.value) await refreshForStory()
   } catch (e) {
     error.value = (e as Error).message
   }
@@ -80,7 +182,7 @@ onMounted(async () => {
 
     <div class="card">
       <div class="row">
-        <el-select v-model="storyId" placeholder="选一段讲述" size="large" style="min-width: 260px" @change="loadVersions">
+        <el-select v-model="storyId" placeholder="选一段讲述" size="large" style="min-width: 260px" @change="changeStory">
           <el-option
             v-for="story in stories"
             :key="story.id"
@@ -88,42 +190,141 @@ onMounted(async () => {
             :value="story.id"
           />
         </el-select>
-        <el-button type="primary" size="large" data-testid="generate-draft" :loading="generating" :disabled="!storyId" @click="generate">
+        <el-button
+          type="primary"
+          size="large"
+          data-testid="generate-draft"
+          :loading="generating"
+          :disabled="!storyId"
+          @click="generate"
+        >
           生成成稿
         </el-button>
         <span v-if="selectedStory" class="muted">原文 {{ selectedStory.wordCount }} 字</span>
       </div>
     </div>
 
-    <div v-if="draft" class="draft-layout">
-      <aside>
-        <div class="section-label" style="margin-top: 0">版本</div>
-        <div class="version-list">
-          <button
-            v-for="version in versions"
-            :key="version.id"
-            :class="['version-item', version.version === draft.version ? 'active' : '']"
-            data-testid="draft-version"
-            @click="selectVersion(version.version)"
-          >
-            <span>v{{ version.version }}</span>
-            <span class="muted">{{ version.title }}</span>
-          </button>
-        </div>
-        <p v-if="pendingCount" class="muted" style="margin-top: 12px">
-          {{ pendingCount }} 段含未确认内容，已标 <span class="pending-tag">[待确认]</span>
-        </p>
-      </aside>
+    <el-tabs v-model="activeTab" class="finals-tabs">
+      <el-tab-pane label="候选草稿" name="drafts">
+        <div v-if="draft" class="draft-layout">
+          <aside>
+            <div class="section-label" style="margin-top: 0">版本</div>
+            <div class="version-list">
+              <button
+                v-for="version in versions"
+                :key="version.id"
+                :class="['version-item', version.version === draft.version ? 'active' : '']"
+                data-testid="draft-version"
+                @click="selectVersion(version.version)"
+              >
+                <span>v{{ version.version }}</span>
+                <span class="muted">{{ version.title }}</span>
+              </button>
+            </div>
+            <p v-if="pendingCount" class="muted" style="margin-top: 12px">
+              {{ pendingCount }} 段含未确认内容，已标 <span class="pending-tag">[待确认]</span>
+            </p>
+          </aside>
 
-      <article class="card">
-        <h2 class="draft-title">{{ draft.title }}</h2>
-        <div v-for="paragraph in draft.paragraphs" :key="paragraph.orderNo" class="draft-paragraph" data-testid="draft-paragraph">
-          <p>{{ paragraph.text }}</p>
-          <div class="draft-quote" data-testid="draft-quote">出处：{{ paragraph.sourceQuote }}</div>
+          <article class="card">
+            <div class="draft-final-state">
+              <el-tag v-if="draftConfirmed" type="success" effect="light" data-testid="draft-confirmed-badge">
+                当前已确认入书
+              </el-tag>
+              <span v-else class="muted" data-testid="draft-not-selected-hint">
+                <template v-if="unavailableDraftFinal">此前确认的成稿已不可用，请重新确认。</template>
+                <template v-else>这份草稿尚未入书，做成书时会暂按讲述原话排版。</template>
+              </span>
+            </div>
+            <h2 class="draft-title" data-testid="draft-title">{{ draft.title }}</h2>
+            <div
+              v-for="paragraph in draft.paragraphs"
+              :key="paragraph.orderNo"
+              class="draft-paragraph"
+              data-testid="draft-paragraph"
+            >
+              <p>{{ paragraph.text }}</p>
+              <div class="draft-quote" data-testid="draft-quote">出处：{{ paragraph.sourceQuote }}</div>
+            </div>
+            <div class="draft-confirm-box">
+              <label v-if="requiresAcknowledgement" class="draft-ack">
+                <input v-model="ackPending" type="checkbox" data-testid="ack-pending-confirmations" />
+                <span>我已核对以上标有 <span class="pending-tag">[待确认]</span> 的段落，确认按这份成稿入书。</span>
+              </label>
+              <el-button
+                type="primary"
+                data-testid="confirm-draft"
+                :loading="confirmingDraft"
+                :disabled="!canConfirmDraft"
+                @click="confirmDraft"
+              >
+                确认这份草稿入书
+              </el-button>
+            </div>
+          </article>
         </div>
-      </article>
-    </div>
 
-    <EmptyState v-else title="还没有成稿。" hint="选一段讲述，生成第一版。之后每次修改都会留一个版本。" />
+        <EmptyState v-else title="还没有成稿。" hint="选一段讲述，生成第一版。之后每次修改都会留一个版本。" />
+      </el-tab-pane>
+
+      <el-tab-pane label="已确认入书" name="confirmed-draft">
+        <div class="card final-panel" data-testid="confirmed-draft-panel">
+          <template v-if="final?.confirmed && final.source === 'DRAFT'">
+            <el-tag type="success" effect="light">已确认入书</el-tag>
+            <h3>v{{ final.draftVersion }} · {{ confirmedDraftTitle }}</h3>
+            <p class="muted">
+              确认人 {{ final.confirmedBy || '—' }} · 确认时间 {{ formatTime(final.confirmedAt) }}
+            </p>
+            <p>做成书时，会按这份已确认的成稿排版；未确认的段落不会悄悄进入成书。</p>
+          </template>
+          <template v-else-if="final?.source === 'DRAFT'">
+            <el-alert
+              type="warning"
+              :closable="false"
+              show-icon
+              title="已确认成稿不可用，请重新确认"
+              data-testid="confirmed-draft-unavailable"
+            />
+            <p>此前确认的草稿已不存在或没有内容，预览会拒绝生成。请回「候选草稿」重新选择并确认，或改用讲述原话。</p>
+            <p class="muted">
+              上次确认人 {{ final.confirmedBy || '—' }} · 上次确认时间 {{ formatTime(final.confirmedAt) }}
+            </p>
+          </template>
+          <template v-else>
+            <p class="muted">尚未确认入书。</p>
+            <p>在「候选草稿」里核对段落并确认后，这里会留下入书版本与确认信息。</p>
+          </template>
+        </div>
+      </el-tab-pane>
+
+      <el-tab-pane label="已确认使用原话" name="original">
+        <div class="card final-panel" data-testid="original-final-panel">
+          <template v-if="originalConfirmed && final">
+            <el-tag type="success" effect="light" data-testid="original-confirmed-badge">当前已确认使用原话</el-tag>
+            <p class="muted">
+              确认人 {{ final.confirmedBy || '—' }} · 确认时间 {{ formatTime(final.confirmedAt) }}
+            </p>
+            <p>做成书时，会按讲述原话排版，不采用任何候选草稿。</p>
+          </template>
+          <template v-else>
+            <span class="muted" data-testid="original-unconfirmed-badge">尚未确认</span>
+            <p>这篇故事还没有确认入书的成稿。做成书时会暂按叙述原话排版；你也可以直接确认使用原话。</p>
+            <el-button
+              type="primary"
+              data-testid="confirm-original"
+              :loading="confirmingOriginal"
+              :disabled="!storyId"
+              @click="confirmOriginal"
+            >
+              确认使用讲述原话
+            </el-button>
+          </template>
+          <div class="section-label">讲述原话</div>
+          <blockquote class="original-story-text" data-testid="original-story-text">
+            {{ selectedStory?.content || '正在读取原话…' }}
+          </blockquote>
+        </div>
+      </el-tab-pane>
+    </el-tabs>
   </section>
 </template>

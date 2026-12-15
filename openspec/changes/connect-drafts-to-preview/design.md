@@ -165,6 +165,8 @@ public record ParagraphRevision(String text, String sourceQuote) {}
 
 现有 `GlobalExceptionHandler` 已把 `BusinessException` 按 code.status 映射，沿用即可。`ApplicationConfig` 装配：`StoryConfirmationRepository` 的 JDBC bean、`FinalSelectionService`、带 `finals` 的新 `PreviewService`；`DraftService` 构造不变。所有手工 new 的测试/配置调用点同步。
 
+跨源口径：确认接口使用 `PUT`，浏览器经 Vite 代理发送非简单请求时仍带 `Origin`，会被 Spring CORS 校验拦截。`WebConfig` 的 `allowedMethods` 同步加入 `PUT`（保留既有 `GET/POST/OPTIONS`），`CorsConfigTest` 增加受信任来源的 `PUT` 预检用例。
+
 ### D6. 前端交互与状态归属
 
 **API/types**：`app/src/api/types.ts` 加 `FinalSource = 'ORIGINAL' | 'DRAFT'`、`FinalStatus`、`ParagraphRevision`、`ReviseDraftPayload`；`client.ts` 加 `reviseDraft(bookId, draftId, payload)`、`confirmFinal(bookId, storyId, payload)`、`listFinals(bookId)`，复用统一错误解析与 `ApiError`。`request<T>` 已支持 PUT/POST JSON。
