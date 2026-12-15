@@ -104,7 +104,7 @@ ResolvedFinal resolveForPreview(Story story);
 
 ```java
 DraftWithParagraphs revise(
-    String userId, String bookId, String draftId, int baseVersion, String title,
+    String userId, String bookId, String draftId, Integer baseVersion, String title,
     List<ParagraphRevision> paragraphs)
 
 public record ParagraphRevision(String text, String sourceQuote) {}
@@ -112,8 +112,8 @@ public record ParagraphRevision(String text, String sourceQuote) {}
 
 **处理顺序**
 
-1. 取 `draft = drafts.findById(draftId)`（不存在 404），再取 `story = stories.findById(draft.storyId)`；要求 `books.isMember(bookId, userId)`、`draft.bookId == bookId`、`story.bookId == bookId`、`draft.storyId == story.id`，否则 404 `EB-40401`（不泄露他人资源）。鉴权先于版本与内容校验。
-2. `baseVersion != draft.version` → 409 `EB-40902`（`DRAFT_VERSION_CONFLICT`，消息「成稿已有更新版本，请重新载入」）。
+1. 取 `draft = drafts.findById(draftId)`（不存在 404），再取 `story = stories.findById(draft.storyId)`；要求 `books.isMember(bookId, userId)`、`draft.bookId == bookId`、`story.bookId == bookId`、`draft.storyId == story.id`，否则 404 `EB-40401`（不泄露他人资源）。鉴权先于版本与内容校验；`baseVersion == null` 由控制器原样传入 `Integer`，在归属校验之后才判 400，避免非成员用畸形请求探测资源。
+2. `baseVersion == null` → 400 `EB-40001`；`baseVersion != draft.version` → 409 `EB-40902`（`DRAFT_VERSION_CONFLICT`，消息「成稿已有更新版本，请重新载入」）。
 3. 整笔校验（不自动修正、不截断、不跳段）：
    - 标题 `strip()` 后长度 1..`Draft.MAX_TITLE_LENGTH`(80)。
    - 段落列表非空；每个元素非 null；正文 `strip()` 非空且原文出处 `strip()` 非空、长度 ≤ `DraftParagraph.MAX_QUOTE_LENGTH`(1000)。
@@ -136,7 +136,7 @@ public record ParagraphRevision(String text, String sourceQuote) {}
 
 ### D4. 预览装配与 PDF 排版
 
-`PreviewStory` 改为 `PreviewStory(String title, List<String> paragraphs, int photoCount)`（或等价的列表字段名；构造器校验非空且段落非空元素），`PreviewBook` / `PreviewChapter` 不变。`PreviewService` 新增依赖 `FinalSelectionService`，`toPreviewChapter` 对每篇 story 调用 `resolveForPreview(story)`，用返回值标题与段落构造 `PreviewStory`；目录、封面、页码计算与渲染器协议不动。`PreviewService.render` 的既有校验顺序保持：成员/书（404）→ 目录（`EB-40402`）→ 确认解析（可能 `EB-40903`）→ 渲染（字体缺失 `EB-50302`）；最终稿不可用时不产出 PDF。
+`PreviewStory` 改为 `PreviewStory(String title, List<String> paragraphs, int photoCount)`（或等价的列表字段名；构造器校验非空且段落非空元素），`PreviewBook` / `PreviewChapter` 不变。`PreviewService` 新增依赖 `FinalSelectionService`，`render` 在目录校验后先遍历 `stories.findByBookId(bookId)` 的全部讲述调用 `resolveForPreview(story)`，用返回值构造 `PreviewStory` 放进 `previewById`，再按目录取用；这样列表页/告警按全书统计与预览失败口径一致，暂未入目录的讲述出现坏引用也会阻止渲染。目录、封面、页码计算与渲染器协议不动。`PreviewService.render` 的既有校验顺序保持：成员/书（404）→ 目录（`EB-40402`）→ 全书确认解析（可能 `EB-40903`，目录外讲述同样校验）→ 渲染（字体缺失 `EB-50302`）；最终稿不可用时不产出 PDF。
 
 `PdfBoxPreviewRenderer` 只调整正文写入，不改封面/目录：
 

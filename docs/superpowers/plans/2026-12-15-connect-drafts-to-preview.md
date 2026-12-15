@@ -126,7 +126,7 @@ Steps：RED 扩展桌面全链为「生成成稿→编辑保存新版（保留�
 
 ### 6.2 文档同步
 Files：`README.md`、`ROADMAP.md`、`docs/04-数据模型与接口契约.md`、`docs/05-AI能力设计.md`；核对 `openspec/changes/connect-drafts-to-preview/tasks.md` 勾选。
-Steps：先跑 `python scripts/check_links.py` 基线；按实际实现结果更新：README 当前状态与测试数（以最终实际为准，不编造）、ROADMAP 成稿修订/最终稿确认/预览入书条目、docs/04 增补 V7 与三端点及错误码口径（确认只追加/同选择幂等/改选追加 revision/坏引用 409）、docs/05 成稿实现进度（人工修订/待确认/最终稿选择已落地，事实自动校验仍未做）。核对文档链接及无商业化文案、P1 不把 ASR 写入主流程。使 tasks.md 所有复选框与完成情况一致；`python scripts/check_links.py` 0 坏链；提交 `docs(connect-drafts-to-preview): 6.2 同步成稿确认契约与进度`。（已完成：README 231 测试、ROADMAP 两条成稿/预览入书与 E2E 更新、docs/04 §4.12 与实现口径注记、docs/05 实现进度与未做项；`python scripts/check_links.py` → files 185 bad 0。）
+Steps：先跑 `python scripts/check_links.py` 基线；按实际实现结果更新：README 当前状态与测试数（以最终实际为准，不编造）、ROADMAP 成稿修订/最终稿确认/预览入书条目、docs/04 增补 V7 与三端点及错误码口径（确认只追加/同选择幂等/改选追加 revision/坏引用 409）、docs/05 成稿实现进度（人工修订/待确认/最终稿选择已落地，事实自动校验仍未做）。核对文档链接及无商业化文案、P1 不把 ASR 写入主流程。使 tasks.md 所有复选框与完成情况一致；`python scripts/check_links.py` 0 坏链；提交 `docs(connect-drafts-to-preview): 6.2 同步成稿确认契约与进度`。（已完成：README 289 测试、ROADMAP 两条成稿/预览入书与 E2E 更新、docs/04 §4.12 与实现口径注记、docs/05 实现进度与未做项；`python scripts/check_links.py` → files 185 bad 0。）
 
 ### 6.3 全量质量门禁与收尾
 Files：仅 `openspec/changes/connect-drafts-to-preview/tasks.md`（勾选）及必要验证记录；修复失败须回到对应任务补 RED→GREEN。
@@ -136,3 +136,12 @@ Steps：运行 `openspec validate connect-drafts-to-preview --strict`、`openspe
 
 - 1.1→1.3/1.4；1.2→1.4/2.1；2.1→2.2→2.3；3.1→3.2→3.3；3.1/3.2→4.1（依赖 1.3/1.4）；4.1→4.2→4.3；5.1→5.2→5.3→5.4→6.1；6.2/6.3 最后。
 - 本会话按 Native/Inline 单线程顺序执行，不并行修改共享文件；每任务后勾选 tasks.md 对应 `- [x]` 并提交；若命令输出过长只保留关键行。工作记录在 `.superpowers/sdd/2026-12-15-connect-drafts-to-preview/progress.md`（git-ignored）。
+
+## 评审与修复记录（6.3 期间）
+
+- 独立评审（read-only subagent）结论：`With fixes`，无 Critical；Important 三项与 Minor 若干。
+- I1 鉴权先于语法校验：`DraftService.revise` 的 `baseVersion` 改为 `Integer`，控制器不再提前校验；`FinalSelectionService.confirm` 改接收原始 `String source`，先成员/书/讲述归属再解析。`DraftControllerTest`、`FinalControllerTest`、`DraftServiceTest`、`FinalSelectionServiceTest`、`DraftE2ETest` 补测；先跑出非成员畸形请求得到 400 的 RED，再 GREEN 为 404 `EB-40401`。Ruling：来源语法解析/`baseVersion == null` 仍属请求校验，但延后到归属校验之后执行，否则会向非成员泄露校验差异，违背 spec 的 404 要求。
+- I2 预览全书口径一致：`PreviewService.render` 在目录校验后、装配前解析 `stories.findByBookId(bookId)` 的全部讲述（含未入目录者），构建 `previewById` 再按目录取用；任一坏草稿引用 409 `EB-40903`。`PreviewServiceTest` 与 `PreviewE2ETest` 补目录外坏引用用例；先 RED（未抛/成功渲染 PDF）再 GREEN。Ruling：spec 的「预览页汇总每篇讲述来源」与坏引用不回退要求按全书范围执行，避免目录外失效确认稿既不告警又成功出 PDF 的矛盾。
+- I3 待核对勾选文案精确为「已对照原话核对这一版」（`DraftView.vue`），`draft-final.spec.ts` 增加无障碍名称与 `[待确认]` 独立说明断言。
+- Minor 修复：编辑标题 `maxlength=80`；修订成功后新版本立即并入本地版本列表，后续列表刷新失败只提示「版本列表暂未刷新」而不丢已保存版本；`PreviewView.vue` 卸载时置 `disposed` 并释放 blob，忽略在途刷新/渲染结果，渲染失败仍刷新来源汇总但不覆盖 409 文案；`preview-final.spec.ts` 坏引用用例同时 mock `GET /finals` 与 `POST :render-preview`，使前端测试契约自洽，真实后端坏引用由 `PreviewE2ETest` 覆盖。未修 Minor：`confirmedBy` 直接显示 UUID（未接成员姓名接口）；`JdbcDraftRepository.trySave` 的 PostgreSQL 冲突回滚语义仅 H2 验证，部署时需真库复验；`scripts/check_links.py` 对非 UTF-8 文件仅告警跳过（既有工具行为，不在本 change 扩大范围）。
+- 评审后全量证据：`cmd /c "mvnw.cmd -B verify"` → BUILD SUCCESS，surefire 55 个测试类 289 tests / 0 failures / 0 errors / 0 skipped；`$env:npm_config_manage_package_manager_versions='false'; pnpm test` → 5 files / 26 tests passed；`pnpm build` → 通过；`pnpm exec playwright test --reporter=line` → 24 passed (1.5m)；`python scripts/check_links.py` → files 185 bad 0；`git diff --check` 通过；`openspec validate connect-drafts-to-preview --strict` 成功；`openspec status` 20/20 完成。
