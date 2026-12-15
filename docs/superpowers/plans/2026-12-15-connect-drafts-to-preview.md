@@ -59,6 +59,7 @@ Steps：RED 增加：合法修订 v2 全字段；重排/删除保留标记；重
 Files：`server/eb-presentation/.../presentation/api/DraftController.java`（必要时 `Views.java`）、`DraftControllerTest.java`。
 Interfaces：`POST /api/v1/books/{bookId}/drafts/{draftId}:revise`，请求 `{baseVersion,title,paragraphs:[{text,sourceQuote}]}`，响应 `ApiResponse<DraftView>`；`baseVersion` 用 `Integer` 显式判空 `BusinessException(ErrorCode.VALIDATION_FAILED, "基准版本不能为空")`；DTO `record ReviseDraftRequest(Integer baseVersion,String title,List<ParagraphRequest> paragraphs)` 可放控制器内。
 Steps：RED 在 `DraftControllerTest` 用真实登录/建书夹具覆盖：成功返回 200/version=2/generatedBy=manual；错误 baseVersion→409 `EB-40902`；非法段落/出处→400 `EB-40001`；非成员→404 `EB-40401`；缺失 baseVersion/非数字→400；未登录→401 现状。跑 `-pl eb-presentation -am -Dtest=DraftControllerTest ...` 看失败。GREEN 实现端点与映射并全绿；提交 `feat(draft): 2.3 提供成稿修订接口`。
+（执行 Ruling：沿用 `DraftControllerTest` 既有的 standalone MockMvc + mock `DraftService`/`CurrentUserResolver` 切片，不新起真实登录/建书夹具 —— 该测试类即切片风格，真实安全过滤与整链由既有 auth 测试及后续全链 E2E 覆盖；错了的代价：本任务单测不独立证明真实安全链 401，需全链验收兜底。）
 
 ## 3. 最终稿确认、状态查询与接口
 
