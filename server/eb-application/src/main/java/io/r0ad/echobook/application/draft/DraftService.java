@@ -107,7 +107,7 @@ public class DraftService {
       String userId,
       String bookId,
       String draftId,
-      int baseVersion,
+      Integer baseVersion,
       String title,
       List<ParagraphRevision> paragraphs) {
     DraftWithParagraphs base =
@@ -124,6 +124,9 @@ public class DraftService {
             .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "讲述不存在"));
     if (!story.bookId().equals(bookId) || !story.id().equals(draft.storyId())) {
       throw new BusinessException(ErrorCode.NOT_FOUND, "讲述不存在");
+    }
+    if (baseVersion == null) {
+      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "基准版本不能为空");
     }
     if (baseVersion != draft.version()) {
       throw new BusinessException(

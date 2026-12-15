@@ -185,8 +185,16 @@ async function saveRevision() {
     draft.value = revised
     ackPending.value = false
     clearEditState()
-    const loadedVersions = await api.listDrafts(sid)
-    if (sid === storyId.value) versions.value = loadedVersions
+    // 列表刷新失败时也不能把刚保存的最新版继续当旧版只读。
+    versions.value = [revised, ...versions.value.filter((item) => item.id !== revised.id)].sort(
+      (a, b) => b.version - a.version,
+    )
+    try {
+      const loadedVersions = await api.listDrafts(sid)
+      if (sid === storyId.value) versions.value = loadedVersions
+    } catch {
+      if (sid === storyId.value) ElMessage.warning('新版本已保存，版本列表暂未刷新')
+    }
     ElMessage.success('新版本已保存，确认后才会入书')
   } catch (e) {
     if (sid !== storyId.value) return
@@ -338,7 +346,7 @@ onMounted(async () => {
                 <div class="section-label" style="margin-top: 0">编辑新版</div>
                 <label class="editor-field">
                   <span>标题</span>
-                  <el-input v-model="editTitle" data-testid="draft-edit-title" maxlength="120" />
+                  <el-input v-model="editTitle" data-testid="draft-edit-title" maxlength="80" />
                 </label>
                 <div v-for="(paragraph, index) in editParagraphs" :key="index" class="draft-edit-block">
                   <div class="draft-edit-head">
@@ -420,8 +428,16 @@ onMounted(async () => {
               <div class="draft-confirm-box">
                 <label v-if="requiresAcknowledgement" class="draft-ack">
                   <input v-model="ackPending" type="checkbox" data-testid="ack-pending-confirmations" />
-                  <span>我已核对以上标有 <span class="pending-tag">[待确认]</span> 的段落，确认按这份成稿入书。</span>
+                  <span>已对照原话核对这一版</span>
                 </label>
+                <p
+                  v-if="requiresAcknowledgement"
+                  class="muted ack-pending-note"
+                  style="margin: 8px 0 0"
+                  data-testid="ack-pending-note"
+                >
+                  标有 <span class="pending-tag">[待确认]</span> 的段落含未经原话核对的内容，请逐段对照出处后再确认入书。
+                </p>
                 <el-button
                   type="primary"
                   data-testid="confirm-draft"

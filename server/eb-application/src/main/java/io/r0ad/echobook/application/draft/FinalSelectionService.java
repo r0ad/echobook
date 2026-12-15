@@ -45,8 +45,12 @@ public class FinalSelectionService {
     this.clock = clock;
   }
 
+  /**
+   * 确认一篇讲述的生效最终稿。权限校验先于 source / draftId 的语法校验，
+   * 这样非成员即使提交畸形请求也只能得到 404，不能探测到校验差异。
+   */
   public FinalStatus confirm(
-      String userId, String bookId, String storyId, FinalSource source, String draftId) {
+      String userId, String bookId, String storyId, String source, String draftId) {
     requireMember(bookId, userId);
     Story story =
         stories
@@ -55,12 +59,10 @@ public class FinalSelectionService {
     if (!story.bookId().equals(bookId)) {
       throw new BusinessException(ErrorCode.NOT_FOUND, "讲述不存在");
     }
-    if (source == null) {
-      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "确认方式不能为空");
-    }
+    FinalSource parsedSource = parseSource(source);
 
     String selectedDraftId = draftId == null ? null : draftId.strip();
-    if (source == FinalSource.ORIGINAL) {
+    if (parsedSource == FinalSource.ORIGINAL) {
       if (selectedDraftId != null && !selectedDraftId.isEmpty()) {
         throw new BusinessException(
             ErrorCode.VALIDATION_FAILED, "使用讲述原话时不能指定成稿");
@@ -84,7 +86,7 @@ public class FinalSelectionService {
     while (true) {
       StoryConfirmation latest = confirmations.findLatestByStory(storyId).orElse(null);
       if (latest != null
-          && latest.source() == source
+          && latest.source() == parsedSource
           && Objects.equals(latest.draftId(), selectedDraftId)) {
         return statusFor(story, latest);
       }
@@ -96,13 +98,24 @@ public class FinalSelectionService {
               bookId,
               storyId,
               revision,
-              source,
+              parsedSource,
               selectedDraftId,
               userId,
               now);
       if (confirmations.appendIfAbsent(candidate)) {
         return statusFor(story, candidate);
       }
+    }
+  }
+
+  private static FinalSource parseSource(String source) {
+    if (source == null || source.isBlank()) {
+      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "确认方式不能为空");
+    }
+    try {
+      return FinalSource.valueOf(source);
+    } catch (IllegalArgumentException error) {
+      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "确认方式不合法");
     }
   }
 

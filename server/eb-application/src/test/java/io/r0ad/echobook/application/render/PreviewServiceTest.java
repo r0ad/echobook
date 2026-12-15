@@ -146,7 +146,7 @@ class PreviewServiceTest {
   void usesConfirmedDraftTitleAndParagraphsInsteadOfOriginalOrOlderDrafts() {
     seedDraft("d-v1", "s-1", 1, V1_TITLE, V1_PARAGRAPHS);
     seedDraft("d-v2", "s-1", 2, V2_TITLE, V2_PARAGRAPHS);
-    finals.confirm(USER, BOOK_ID, "s-1", FinalSource.DRAFT, "d-v2");
+    finals.confirm(USER, BOOK_ID, "s-1", "DRAFT", "d-v2");
     List<StoryConfirmation> before = confirmations.all();
 
     service.render(USER, BOOK_ID);
@@ -165,7 +165,7 @@ class PreviewServiceTest {
   @Test
   void confirmedOriginalUsesStoryTextAndIgnoresExistingDraft() {
     seedDraft("d-v1", "s-1", 1, V1_TITLE, V1_PARAGRAPHS);
-    finals.confirm(USER, BOOK_ID, "s-1", FinalSource.ORIGINAL, null);
+    finals.confirm(USER, BOOK_ID, "s-1", "ORIGINAL", null);
     List<StoryConfirmation> before = confirmations.all();
 
     service.render(USER, BOOK_ID);
@@ -211,9 +211,29 @@ class PreviewServiceTest {
   }
 
   @Test
+  void rejectsUnavailableConfirmedDraftOfStoryOutsideOutlineBeforeRendering() {
+    stories.save(story("s-outside", "那天我只是在院子里坐了很久，什么也没说。"));
+    confirmations.appendIfAbsent(
+        new StoryConfirmation(
+            "c-outside", BOOK_ID, "s-outside", 1, FinalSource.DRAFT, "missing-draft", USER, NOW));
+    List<StoryConfirmation> before = confirmations.all();
+
+    assertThatThrownBy(() -> service.render(USER, BOOK_ID))
+        .isInstanceOf(BusinessException.class)
+        .satisfies(error -> {
+          BusinessException business = (BusinessException) error;
+          assertThat(business.errorCode()).isEqualTo(ErrorCode.FINAL_DRAFT_UNAVAILABLE);
+          assertThat(business.getMessage()).isEqualTo("已确认的成稿暂不可用，请重新确认");
+        });
+    assertThat(renderer.calls).isZero();
+    assertThat(renderer.lastInput).isNull();
+    assertThat(confirmations.all()).isEqualTo(before);
+  }
+
+  @Test
   void isReadOnlyForBooksStoriesOutlinesDraftsAndConfirmations() {
     seedDraft("d-v2", "s-1", 2, V2_TITLE, V2_PARAGRAPHS);
-    finals.confirm(USER, BOOK_ID, "s-1", FinalSource.DRAFT, "d-v2");
+    finals.confirm(USER, BOOK_ID, "s-1", "DRAFT", "d-v2");
     List<StoryConfirmation> confirmationsBefore = confirmations.all();
     List<Draft> draftsBefore = drafts.listByStory("s-1");
     books.writes = 0;

@@ -475,6 +475,31 @@ class DraftServiceTest {
     assertThat(drafts.listByStory("s1")).extracting(Draft::version).containsExactly(3, 2, 1);
   }
 
+  @Test
+  void reviseChecksMembershipBeforeValidatingMissingBaseVersion() {
+    seedDraft(
+        "d1",
+        1,
+        List.of(oldParagraph("p1", "d1", 1, "旧正文。", "跟着父亲去城南电影院", false)));
+
+    assertThatThrownBy(
+            () -> service.revise("u1", "b1", "d1", null, "新标题", validParagraphs()))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_FAILED);
+    assertThatThrownBy(
+            () -> service.revise("outsider", "b1", "d1", null, "新标题", validParagraphs()))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+    assertThatThrownBy(
+            () -> service.revise("outsider", "b1", "missing", null, "新标题", validParagraphs()))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+    assertThat(drafts.listByStory("s1")).extracting(Draft::version).containsExactly(1);
+  }
+
   private void seedDraft(String draftId, int version, List<DraftParagraph> paragraphs) {
     Draft draft =
         new Draft(

@@ -228,6 +228,78 @@ class PreviewE2ETest {
     assertThat(confirmationMaxRevision(bookId)).isEqualTo(3);
   }
 
+  @Test
+  void unavailableConfirmedDraftOfStoryOutsideOutlineBlocksPreviewWithoutWrites() throws Exception {
+    String bookId =
+        postJson(
+                "/api/v1/books",
+                "{\"title\":\"目录外的讲述\",\"subtitle\":\"口述回忆录\"}",
+                201)
+            .at("/data/id")
+            .asText();
+    postJson(
+        "/api/v1/books/" + bookId + "/stories",
+        "{\"content\":\"小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼，那是我最快乐的时光。\","
+            + "\"status\":\"done\"}",
+        201);
+    String outsideStoryId =
+        postJson(
+                "/api/v1/books/" + bookId + "/stories",
+                "{\"content\":\"那天我只是在院子里坐了很久，什么也没说。\",\"status\":\"done\"}",
+                201)
+            .at("/data/id")
+            .asText();
+    postJson("/api/v1/books/" + bookId + "/outline:generate", "", 200);
+    String outlineJson = getJson("/api/v1/books/" + bookId + "/outline", 200).at("/data").toString();
+    assertThat(outlineJson).doesNotContain(outsideStoryId);
+
+    JsonNode generated =
+        postJson("/api/v1/stories/" + outsideStoryId + ":generate-draft", "", 200).at("/data");
+    String outsideDraftId = generated.at("/id").asText();
+    assertThat(outsideDraftId).isNotBlank();
+    JsonNode confirmed =
+        putJson(
+            "/api/v1/books/" + bookId + "/stories/" + outsideStoryId + "/final",
+            "{\"source\":\"DRAFT\",\"draftId\":\"" + outsideDraftId + "\"}",
+            200);
+    assertThat(confirmed.at("/data/confirmed").asBoolean()).isTrue();
+    assertThat(confirmed.at("/data/revision").asInt()).isEqualTo(1);
+
+    HttpResponse<byte[]> beforeDelete = postPdf(bookId);
+    assertThat(beforeDelete.statusCode()).isEqualTo(200);
+    assertThat(new String(beforeDelete.body(), 0, 5, StandardCharsets.US_ASCII))
+        .isEqualTo("%PDF-");
+
+    jdbc.sql("DELETE FROM eb_draft_paragraph WHERE draft_id = :draftId")
+        .param("draftId", outsideDraftId)
+        .update();
+    jdbc.sql("DELETE FROM eb_draft WHERE id = :draftId")
+        .param("draftId", outsideDraftId)
+        .update();
+
+    JsonNode finalsWithUnavailable =
+        getJson("/api/v1/books/" + bookId + "/finals", 200).at("/data");
+    JsonNode outsideStatus = finalForStory(finalsWithUnavailable, outsideStoryId);
+    assertThat(outsideStatus.at("/confirmed").asBoolean()).isFalse();
+    assertThat(outsideStatus.at("/source").asText()).isEqualTo("DRAFT");
+    assertThat(outsideStatus.at("/draftId").asText()).isEqualTo(outsideDraftId);
+    assertThat(outsideStatus.at("/draftVersion").isMissingNode() || outsideStatus.at("/draftVersion").isNull())
+        .isTrue();
+    assertThat(outsideStatus.at("/revision").asInt()).isEqualTo(1);
+
+    HttpResponse<byte[]> blocked = postPdf(bookId);
+    String blockedType = blocked.headers().firstValue("Content-Type").orElse("");
+    String blockedBody = new String(blocked.body(), StandardCharsets.UTF_8);
+    assertThat(blocked.statusCode()).isEqualTo(409);
+    assertThat(blockedType).doesNotContain("application/pdf");
+    assertThat(blockedBody).doesNotStartWith("%PDF-");
+    assertThat(objectMapper.readTree(blockedBody).at("/code").asText()).isEqualTo("EB-40903");
+    assertThat(confirmationCount(bookId)).isEqualTo(1);
+    assertThat(confirmationMaxRevision(bookId)).isEqualTo(1);
+    assertThat(getJson("/api/v1/books/" + bookId + "/finals", 200).at("/data"))
+        .isEqualTo(finalsWithUnavailable);
+  }
+
   private JsonNode postJson(String path, String body, int expectedStatus) throws Exception {
     return sendJson("POST", path, body, expectedStatus);
   }

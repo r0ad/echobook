@@ -48,13 +48,16 @@ public class PreviewService {
         .orElseThrow(() -> new BusinessException(
             ErrorCode.PREVIEW_REQUIRES_OUTLINE, "先生成目录，再预览"));
 
-    Map<String, Story> byId = new LinkedHashMap<>();
+    // 预览必须先把整本书里每篇讲述的生效最终稿都解析完：
+    // 列表页和告警按全书统计，任何一篇（即使暂未入目录）的坏引用都应阻止渲染。
+    Map<String, PreviewStory> previewById = new LinkedHashMap<>();
     for (Story story : stories.findByBookId(bookId)) {
-      byId.put(story.id(), story);
+      ResolvedFinal resolved = finals.resolveForPreview(story);
+      previewById.put(story.id(), new PreviewStory(resolved.title(), resolved.paragraphs(), 0));
     }
 
     List<PreviewChapter> chapters = outline.chapters().stream()
-        .map(chapter -> toPreviewChapter(outline, chapter, byId))
+        .map(chapter -> toPreviewChapter(outline, chapter, previewById))
         .filter(chapter -> !chapter.stories().isEmpty())
         .toList();
 
@@ -63,17 +66,11 @@ public class PreviewService {
   }
 
   private PreviewChapter toPreviewChapter(
-      Outline outline, OutlineNode chapter, Map<String, Story> byId) {
+      Outline outline, OutlineNode chapter, Map<String, PreviewStory> previewById) {
     List<PreviewStory> chapterStories = outline.storiesOf(chapter.id()).stream()
-        .map(node -> byId.get(node.storyId()))
+        .map(node -> previewById.get(node.storyId()))
         .filter(Objects::nonNull)
-        .map(this::toPreviewStory)
         .toList();
     return new PreviewChapter(chapter.theme().label(), chapter.title(), chapterStories);
-  }
-
-  private PreviewStory toPreviewStory(Story story) {
-    ResolvedFinal resolved = finals.resolveForPreview(story);
-    return new PreviewStory(resolved.title(), resolved.paragraphs(), 0);
   }
 }

@@ -166,6 +166,104 @@ class DraftE2ETest {
     assertThat(response.at("/code").asText()).isEqualTo("EB-40101");
   }
 
+  @Test
+  void nonMemberWithMalformedFinalAndReviseBodiesGetsNotFoundInsteadOfValidationError()
+      throws Exception {
+    JsonNode book = post("/api/v1/books", "{\"title\":\"权限顺序\"}", 201, DevLiteSeed.DEMO_EMAIL);
+    String bookId = book.at("/data/id").asText();
+    String storyId =
+        post(
+                "/api/v1/books/" + bookId + "/stories",
+                "{\"content\":\"" + CONTENT + "\",\"status\":\"done\"}",
+                201,
+                DevLiteSeed.DEMO_EMAIL)
+            .at("/data/id")
+            .asText();
+    String draftId =
+        post(
+                "/api/v1/stories/" + storyId + ":generate-draft",
+                "",
+                200,
+                DevLiteSeed.DEMO_EMAIL)
+            .at("/data/id")
+            .asText();
+
+    JsonNode outsider =
+        objectMapper.readTree(
+            send(
+                    "POST",
+                    "/api/v1/auth/register",
+                    "{\"email\":\"outsider-"
+                        + System.nanoTime()
+                        + "@example.com\",\"password\":\"password123\",\"displayName\":\"外人\"}",
+                    null)
+                .body());
+    String outsiderToken = outsider.at("/data/token").asText();
+
+    HttpResponse<String> finalAsOutsider =
+        send(
+            "PUT",
+            "/api/v1/books/" + bookId + "/stories/" + storyId + "/final",
+            "{\"source\":\"NOT_A_SOURCE\",\"draftId\":\"foreign-draft\"}",
+            outsiderToken);
+    assertThat(finalAsOutsider.statusCode()).as(finalAsOutsider.body()).isEqualTo(404);
+    assertThat(objectMapper.readTree(finalAsOutsider.body()).at("/code").asText())
+        .isEqualTo("EB-40401");
+
+    HttpResponse<String> reviseAsOutsider =
+        send(
+            "POST",
+            "/api/v1/books/" + bookId + "/drafts/" + draftId + ":revise",
+            "{\"title\":\"越权修改\"}",
+            outsiderToken);
+    assertThat(reviseAsOutsider.statusCode()).as(reviseAsOutsider.body()).isEqualTo(404);
+    assertThat(objectMapper.readTree(reviseAsOutsider.body()).at("/code").asText())
+        .isEqualTo("EB-40401");
+
+    JsonNode demoLogin =
+        objectMapper.readTree(
+            send(
+                    "POST",
+                    "/api/v1/auth/login",
+                    "{\"email\":\"demo@echobook.local\",\"password\":\"demo1234\"}",
+                    null)
+                .body());
+    String demoToken = demoLogin.at("/data/token").asText();
+    HttpResponse<String> finalAsMember =
+        send(
+            "PUT",
+            "/api/v1/books/" + bookId + "/stories/" + storyId + "/final",
+            "{\"source\":\"NOT_A_SOURCE\",\"draftId\":\"foreign-draft\"}",
+            demoToken);
+    assertThat(finalAsMember.statusCode()).as(finalAsMember.body()).isEqualTo(400);
+    assertThat(objectMapper.readTree(finalAsMember.body()).at("/code").asText())
+        .isEqualTo("EB-40001");
+    JsonNode reviseAsMember =
+        post(
+            "/api/v1/books/" + bookId + "/drafts/" + draftId + ":revise",
+            "{\"title\":\"缺少基准版本\"}",
+            400,
+            DevLiteSeed.DEMO_EMAIL);
+    assertThat(reviseAsMember.at("/code").asText()).isEqualTo("EB-40001");
+  }
+
+  private HttpResponse<String> send(String method, String path, String body, String bearer)
+      throws Exception {
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .timeout(Duration.ofSeconds(15))
+            .header("Content-Type", "application/json")
+            .method(
+                method,
+                body == null || body.isEmpty()
+                    ? HttpRequest.BodyPublishers.noBody()
+                    : HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
+    if (bearer != null) {
+      builder.header("Authorization", "Bearer " + bearer);
+    }
+    return http.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+  }
+
   private JsonNode post(String path, String body, int expected, String email) throws Exception {
     HttpRequest.Builder builder =
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))

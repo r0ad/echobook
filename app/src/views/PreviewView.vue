@@ -14,6 +14,7 @@ const blobUrl = ref('')
 const loading = ref(false)
 const error = ref('')
 const summary = ref<FinalSourceSummary | null>(null)
+let disposed = false
 
 function releasePdf() {
   if (blobUrl.value) {
@@ -25,27 +26,36 @@ function releasePdf() {
 
 async function refreshFinals() {
   const finals = await api.listFinals(bookId.value)
+  if (disposed) return
   summary.value = finalSourceSummary(finals)
 }
 
 async function render() {
-  if (loading.value) return
+  if (loading.value || disposed) return
   loading.value = true
   error.value = ''
   // 旧 PDF 对应旧的最终稿选择；重新生成一开始就作废，失败时绝不把旧预览留在页面上。
   releasePdf()
   try {
     const result = await api.renderPreview(bookId.value)
+    if (disposed) return
     blobUrl.value = URL.createObjectURL(result.blob)
     pages.value = result.pages
     try {
       await refreshFinals()
     } catch (e) {
-      error.value = (e as Error).message
+      if (!disposed) error.value = (e as Error).message
     }
   } catch (e) {
+    if (disposed) return
     releasePdf()
     error.value = (e as Error).message || '生成预览失败，请稍后重试'
+    // 409 往往意味着确认状态已经变了：顺手刷新来源统计，但保留原始错误文案。
+    try {
+      await refreshFinals()
+    } catch {
+      // 统计刷新失败不覆盖生成失败的提示。
+    }
   } finally {
     loading.value = false
   }
@@ -55,11 +65,14 @@ onMounted(async () => {
   try {
     await refreshFinals()
   } catch (e) {
-    error.value = (e as Error).message
+    if (!disposed) error.value = (e as Error).message
   }
 })
 
-onBeforeUnmount(releasePdf)
+onBeforeUnmount(() => {
+  disposed = true
+  releasePdf()
+})
 </script>
 
 <template>

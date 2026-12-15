@@ -90,6 +90,8 @@ test('成稿页三标签：待核对拦截→确认草稿入书→改选原话�
   await expect(confirmDraft).toBeDisabled()
   const ack = page.getByTestId('ack-pending-confirmations')
   await expect(ack).toBeVisible()
+  await expect(ack).toHaveAccessibleName('已对照原话核对这一版')
+  await expect(page.getByTestId('ack-pending-note')).toContainText('[待确认]')
   await ack.check()
   await expect(confirmDraft).toBeEnabled()
   await confirmDraft.click()

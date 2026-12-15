@@ -157,20 +157,50 @@ test('预览页展示最终稿来源计数，确认新草稿后重新生成会�
 test('预览页坏草稿引用有独立告警，409 时清掉旧 PDF 且不回退原话', async ({ page, request }) => {
   const token = await login(request)
   const bookId = await createBook(request, token, '预览坏引用测试')
-  const storyId = await addStory(
+  const originalStory = await addStory(
     request,
     token,
     bookId,
     '我小时候跟着父亲去城南电影院看电影，那天下着小雨，他把外套披在我身上。',
   )
-  await sendJson(request, token, 'PUT', `/books/${bookId}/stories/${storyId}/final`, {
+  await sendJson(request, token, 'PUT', `/books/${bookId}/stories/${originalStory}/final`, {
     source: 'ORIGINAL',
   })
+  const pendingStory = await addStory(
+    request,
+    token,
+    bookId,
+    '那天我只是在院子里坐了很久，什么也没说。',
+  )
+  const brokenDraftStory = await addStory(
+    request,
+    token,
+    bookId,
+    '后来院子里多了一把旧椅子，我常坐在那里看天色慢慢暗下来。',
+  )
   await sendJson(request, token, 'POST', `/books/${bookId}/outline:generate`)
 
+  await page.goto(`/#/books/${bookId}/preview`)
+  const summary = page.getByTestId('final-source-summary')
+  await expect(summary).toBeVisible()
+  await expect(page.getByTestId('final-count-draft')).toContainText('已确认成稿 0 篇')
+  await expect(page.getByTestId('final-count-original')).toContainText('使用讲述原话 1 篇')
+  await expect(page.getByTestId('final-count-unconfirmed')).toContainText('尚未确认，暂按原话 2 篇')
+  await expect(page.getByTestId('final-count-unavailable')).toHaveCount(0)
+
+  // 先用真实后端生成一份可用预览，稍后验证失败时旧 PDF 会被清掉。
+  const renderButton = page.getByTestId('render-preview')
+  await renderButton.click()
+  await expect(page.getByTestId('preview-pages')).toBeVisible()
+  const downloadLink = page.getByTestId('download-pdf')
+  await expect(downloadLink).toBeVisible()
+  expect(await downloadLink.getAttribute('href')).toMatch(/^blob:/)
+
+  // 模拟「目录外/未入目录的讲述所确认的草稿已被删」：按后端同类状态的响应契约，
+  // 同时让最终稿统计与生成预览返回一致；真实后端行为由 PreviewE2ETest 覆盖。
   const finalsWithBadReference = [
     {
-      storyId,
+      storyId: originalStory,
       confirmed: true,
       source: 'ORIGINAL',
       draftId: null,
@@ -180,7 +210,7 @@ test('预览页坏草稿引用有独立告警，409 时清掉旧 PDF 且不回�
       confirmedAt: new Date().toISOString(),
     },
     {
-      storyId: 'missing-confirmation-story',
+      storyId: pendingStory,
       confirmed: false,
       source: null,
       draftId: null,
@@ -190,7 +220,7 @@ test('预览页坏草稿引用有独立告警，409 时清掉旧 PDF 且不回�
       confirmedAt: null,
     },
     {
-      storyId: 'broken-draft-story',
+      storyId: brokenDraftStory,
       confirmed: false,
       source: 'DRAFT',
       draftId: 'deleted-draft',
@@ -211,23 +241,11 @@ test('预览页坏草稿引用有独立告警，409 时清掉旧 PDF 且不回�
       body: JSON.stringify({ code: '0', message: 'ok', data: finalsWithBadReference, requestId: 'e2e-finals' }),
     })
   })
-
-  await page.goto(`/#/books/${bookId}/preview`)
-  await expect(page.getByTestId('final-source-summary')).toBeVisible()
-  await expect(page.getByTestId('final-count-draft')).toContainText('已确认成稿 0 篇')
-  await expect(page.getByTestId('final-count-original')).toContainText('使用讲述原话 1 篇')
-  await expect(page.getByTestId('final-count-unconfirmed')).toContainText('尚未确认，暂按原话 1 篇')
-  await expect(page.getByTestId('final-count-unavailable')).toContainText('确认成稿不可用 1 篇')
-  await expect(page.getByTestId('final-unavailable-alert')).toContainText(
-    '有确认成稿不可用，重新生成会失败，请回成稿页重新确认',
-  )
-
-  const renderButton = page.getByTestId('render-preview')
-  await renderButton.click()
-  await expect(page.getByTestId('preview-pages')).toBeVisible()
-  await expect(page.getByTestId('download-pdf')).toBeVisible()
-
   await page.route(`**/api/v1/books/${bookId}:render-preview`, async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.continue()
+      return
+    }
     await route.fulfill({
       status: 409,
       contentType: 'application/json',
@@ -247,5 +265,11 @@ test('预览页坏草稿引用有独立告警，409 时清掉旧 PDF 且不回�
   await expect(page.getByTestId('preview-pages')).toHaveCount(0)
   await expect(page.getByTestId('download-pdf')).toHaveCount(0)
   await expect(page.locator('.preview-frame')).toHaveCount(0)
+  await expect(page.getByTestId('final-count-draft')).toContainText('已确认成稿 0 篇')
+  await expect(page.getByTestId('final-count-original')).toContainText('使用讲述原话 1 篇')
+  await expect(page.getByTestId('final-count-unconfirmed')).toContainText('尚未确认，暂按原话 1 篇')
   await expect(page.getByTestId('final-count-unavailable')).toContainText('确认成稿不可用 1 篇')
+  await expect(page.getByTestId('final-unavailable-alert')).toContainText(
+    '有确认成稿不可用，重新生成会失败，请回成稿页重新确认',
+  )
 })

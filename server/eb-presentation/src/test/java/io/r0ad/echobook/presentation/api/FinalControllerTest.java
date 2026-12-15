@@ -54,7 +54,7 @@ class FinalControllerTest {
   void confirmsDraftAndReturnsFullStatusView() throws Exception {
     FinalStatus confirmed =
         new FinalStatus("s1", true, FinalSource.DRAFT, "d1", 2, 3, "u1", NOW);
-    when(finals.confirm(eq("u1"), eq("b1"), eq("s1"), eq(FinalSource.DRAFT), eq("d1")))
+    when(finals.confirm(eq("u1"), eq("b1"), eq("s1"), eq("DRAFT"), eq(" d1 ")))
         .thenReturn(confirmed);
 
     mockMvc
@@ -75,7 +75,7 @@ class FinalControllerTest {
   void confirmsOriginalWithBlankDraftIdNormalizedToNull() throws Exception {
     FinalStatus confirmed =
         new FinalStatus("s1", true, FinalSource.ORIGINAL, null, null, 2, "u1", NOW);
-    when(finals.confirm(eq("u1"), eq("b1"), eq("s1"), eq(FinalSource.ORIGINAL), eq(null)))
+    when(finals.confirm(eq("u1"), eq("b1"), eq("s1"), eq("ORIGINAL"), eq("   ")))
         .thenReturn(confirmed);
 
     mockMvc
@@ -95,7 +95,7 @@ class FinalControllerTest {
   void repeatingSameConfirmationReturnsSameRevisionWithoutControllerSideIncrement() throws Exception {
     FinalStatus confirmed =
         new FinalStatus("s1", true, FinalSource.DRAFT, "d1", 1, 1, "u1", NOW);
-    when(finals.confirm(eq("u1"), eq("b1"), eq("s1"), eq(FinalSource.DRAFT), eq("d1")))
+    when(finals.confirm(eq("u1"), eq("b1"), eq("s1"), eq("DRAFT"), eq("d1")))
         .thenReturn(confirmed);
 
     for (int attempt = 0; attempt < 2; attempt++) {
@@ -106,7 +106,7 @@ class FinalControllerTest {
           .andExpect(jsonPath("$.data.confirmed").value(true));
     }
     verify(finals, times(2))
-        .confirm(eq("u1"), eq("b1"), eq("s1"), eq(FinalSource.DRAFT), eq("d1"));
+        .confirm(eq("u1"), eq("b1"), eq("s1"), eq("DRAFT"), eq("d1"));
   }
 
   @Test
@@ -163,7 +163,7 @@ class FinalControllerTest {
 
   @Test
   void confirmsMapsNonMemberOrUnknownResourceToNotFound() throws Exception {
-    when(finals.confirm(eq("u1"), eq("b1"), eq("s1"), eq(FinalSource.DRAFT), eq("d1")))
+    when(finals.confirm(eq("u1"), eq("b1"), eq("s1"), eq("DRAFT"), eq("d1")))
         .thenThrow(new BusinessException(ErrorCode.NOT_FOUND, "成稿不存在"));
 
     mockMvc
@@ -184,7 +184,7 @@ class FinalControllerTest {
   }
 
   @Test
-  void rejectsInvalidSourceAndDraftIdCombinationsBeforeCallingService() throws Exception {
+  void delegatesMalformedBodiesToServiceForAuthorizationBeforeValidation() throws Exception {
     List<String> invalidBodies =
         List.of(
             "{}",
@@ -197,6 +197,8 @@ class FinalControllerTest {
             "{\"source\":\"DRAFT\",\"draftId\":null}",
             "{\"source\":\"DRAFT\",\"draftId\":\"   \"}",
             "{\"source\":\"ORIGINAL\",\"draftId\":\"d1\"}");
+    when(finals.confirm(eq("u1"), eq("b1"), eq("s1"), any(), any()))
+        .thenThrow(new BusinessException(ErrorCode.VALIDATION_FAILED, "确认方式不能为空"));
 
     for (String body : invalidBodies) {
       mockMvc
@@ -204,7 +206,24 @@ class FinalControllerTest {
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.code").value("EB-40001"));
     }
-    verifyNoInteractions(finals);
+    mockMvc
+        .perform(put("/api/v1/books/b1/stories/s1/final").contentType(MediaType.APPLICATION_JSON))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("EB-40001"));
+    verify(finals, times(invalidBodies.size() + 1))
+        .confirm(eq("u1"), eq("b1"), eq("s1"), any(), any());
+  }
+
+  @Test
+  void unknownSourceReachesServiceSoNonMemberStillGetsNotFound() throws Exception {
+    when(finals.confirm("u1", "b1", "s1", "NOT_A_SOURCE", "foreign-draft"))
+        .thenThrow(new BusinessException(ErrorCode.NOT_FOUND, "书不存在"));
+
+    mockMvc
+        .perform(confirmRequest("{\"source\":\"NOT_A_SOURCE\",\"draftId\":\"foreign-draft\"}"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("EB-40401"));
+    verify(finals).confirm("u1", "b1", "s1", "NOT_A_SOURCE", "foreign-draft");
   }
 
   @Test

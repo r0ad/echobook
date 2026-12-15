@@ -68,7 +68,7 @@ class FinalSelectionServiceTest {
 
   @Test
   void confirmDraftCreatesFirstRevisionWithClockMetadata() {
-    FinalStatus status = service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d1");
+    FinalStatus status = service.confirm("u1", "b1", "s1", "DRAFT", "d1");
 
     assertThat(status.storyId()).isEqualTo("s1");
     assertThat(status.confirmed()).isTrue();
@@ -92,7 +92,7 @@ class FinalSelectionServiceTest {
 
   @Test
   void confirmOriginalStoresNullDraftIdAndNormalizesBlankDraftId() {
-    FinalStatus status = service.confirm("u1", "b1", "s1", FinalSource.ORIGINAL, "   ");
+    FinalStatus status = service.confirm("u1", "b1", "s1", "ORIGINAL", "   ");
 
     assertThat(status.confirmed()).isTrue();
     assertThat(status.source()).isEqualTo(FinalSource.ORIGINAL);
@@ -107,24 +107,24 @@ class FinalSelectionServiceTest {
 
   @Test
   void repeatingSameChoiceIsIdempotent() {
-    FinalStatus first = service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d1");
-    FinalStatus second = service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d1");
+    FinalStatus first = service.confirm("u1", "b1", "s1", "DRAFT", "d1");
+    FinalStatus second = service.confirm("u1", "b1", "s1", "DRAFT", "d1");
 
     assertThat(second).isEqualTo(first);
     assertThat(confirmations.all()).hasSize(1);
 
-    FinalStatus original = service.confirm("u1", "b1", "s1", FinalSource.ORIGINAL, null);
+    FinalStatus original = service.confirm("u1", "b1", "s1", "ORIGINAL", null);
     FinalStatus repeatedOriginal =
-        service.confirm("u1", "b1", "s1", FinalSource.ORIGINAL, " ");
+        service.confirm("u1", "b1", "s1", "ORIGINAL", " ");
     assertThat(repeatedOriginal).isEqualTo(original);
     assertThat(confirmations.all()).hasSize(2);
   }
 
   @Test
   void switchingChoicesAppendsRevisionsAndPreservesHistory() {
-    FinalStatus draftOne = service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d1");
-    FinalStatus original = service.confirm("u1", "b1", "s1", FinalSource.ORIGINAL, null);
-    FinalStatus draftAgain = service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d1");
+    FinalStatus draftOne = service.confirm("u1", "b1", "s1", "DRAFT", "d1");
+    FinalStatus original = service.confirm("u1", "b1", "s1", "ORIGINAL", null);
+    FinalStatus draftAgain = service.confirm("u1", "b1", "s1", "DRAFT", "d1");
 
     assertThat(draftOne.revision()).isEqualTo(1);
     assertThat(original.revision()).isEqualTo(2);
@@ -143,12 +143,12 @@ class FinalSelectionServiceTest {
 
   @Test
   void confirmingOlderVersionDoesNotChangeWhenNewerDraftExists() {
-    FinalStatus draftOne = service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d1");
-    FinalStatus repeated = service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d1");
+    FinalStatus draftOne = service.confirm("u1", "b1", "s1", "DRAFT", "d1");
+    FinalStatus repeated = service.confirm("u1", "b1", "s1", "DRAFT", "d1");
     assertThat(repeated).isEqualTo(draftOne);
     assertThat(confirmations.all()).hasSize(1);
 
-    FinalStatus draftTwo = service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d2");
+    FinalStatus draftTwo = service.confirm("u1", "b1", "s1", "DRAFT", "d2");
     assertThat(draftTwo.revision()).isEqualTo(2);
     assertThat(draftTwo.draftVersion()).isEqualTo(2);
     assertThat(confirmations.all())
@@ -195,7 +195,7 @@ class FinalSelectionServiceTest {
     FinalSelectionService racingService =
         new FinalSelectionService(books, stories, drafts, racing, CLOCK);
 
-    FinalStatus status = racingService.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d1");
+    FinalStatus status = racingService.confirm("u1", "b1", "s1", "DRAFT", "d1");
 
     assertThat(attempts.get()).isEqualTo(3);
     assertThat(status.revision()).isEqualTo(3);
@@ -217,13 +217,19 @@ class FinalSelectionServiceTest {
     assertRejected(
         () -> service.confirm("u1", "b1", "s1", null, null), ErrorCode.VALIDATION_FAILED);
     assertRejected(
-        () -> service.confirm("u1", "b1", "s1", FinalSource.ORIGINAL, "d1"),
+        () -> service.confirm("u1", "b1", "s1", "", null), ErrorCode.VALIDATION_FAILED);
+    assertRejected(
+        () -> service.confirm("u1", "b1", "s1", "   ", null), ErrorCode.VALIDATION_FAILED);
+    assertRejected(
+        () -> service.confirm("u1", "b1", "s1", "UNKNOWN", null), ErrorCode.VALIDATION_FAILED);
+    assertRejected(
+        () -> service.confirm("u1", "b1", "s1", "ORIGINAL", "d1"),
         ErrorCode.VALIDATION_FAILED);
     assertRejected(
-        () -> service.confirm("u1", "b1", "s1", FinalSource.DRAFT, null),
+        () -> service.confirm("u1", "b1", "s1", "DRAFT", null),
         ErrorCode.VALIDATION_FAILED);
     assertRejected(
-        () -> service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "   "),
+        () -> service.confirm("u1", "b1", "s1", "DRAFT", "   "),
         ErrorCode.VALIDATION_FAILED);
     assertThat(confirmations.all()).isEmpty();
   }
@@ -231,33 +237,38 @@ class FinalSelectionServiceTest {
   @Test
   void rejectsNonMemberAndUnknownOrForeignStoryWithNotFound() {
     assertRejected(
-        () -> service.confirm("u2", "b1", "s1", FinalSource.DRAFT, "d1"), ErrorCode.NOT_FOUND);
+        () -> service.confirm("u2", "b1", "s1", "DRAFT", "d1"), ErrorCode.NOT_FOUND);
     assertRejected(
-        () -> service.confirm("u2", "b1", "s1", FinalSource.ORIGINAL, null), ErrorCode.NOT_FOUND);
+        () -> service.confirm("u2", "b1", "s1", "ORIGINAL", null), ErrorCode.NOT_FOUND);
     assertRejected(
-        () -> service.confirm("u1", "missing-book", "s1", FinalSource.ORIGINAL, null),
+        () -> service.confirm("u2", "b1", "s1", "NOT_A_SOURCE", "foreign-draft"),
         ErrorCode.NOT_FOUND);
     assertRejected(
-        () -> service.confirm("u1", "b1", "missing-story", FinalSource.ORIGINAL, null),
+        () -> service.confirm("u2", "b1", "s1", null, null), ErrorCode.NOT_FOUND);
+    assertRejected(
+        () -> service.confirm("u1", "missing-book", "s1", "ORIGINAL", null),
         ErrorCode.NOT_FOUND);
     assertRejected(
-        () -> service.confirm("u1", "b1", "s3", FinalSource.ORIGINAL, null), ErrorCode.NOT_FOUND);
+        () -> service.confirm("u1", "b1", "missing-story", "ORIGINAL", null),
+        ErrorCode.NOT_FOUND);
+    assertRejected(
+        () -> service.confirm("u1", "b1", "s3", "ORIGINAL", null), ErrorCode.NOT_FOUND);
     assertThat(confirmations.all()).isEmpty();
   }
 
   @Test
   void rejectsMissingForeignOrEmptyDraftWithNotFound() {
     assertRejected(
-        () -> service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "missing-draft"),
+        () -> service.confirm("u1", "b1", "s1", "DRAFT", "missing-draft"),
         ErrorCode.NOT_FOUND);
     assertRejected(
-        () -> service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d-sibling"),
+        () -> service.confirm("u1", "b1", "s1", "DRAFT", "d-sibling"),
         ErrorCode.NOT_FOUND);
     assertRejected(
-        () -> service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d-foreign"),
+        () -> service.confirm("u1", "b1", "s1", "DRAFT", "d-foreign"),
         ErrorCode.NOT_FOUND);
     assertRejected(
-        () -> service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d-empty"),
+        () -> service.confirm("u1", "b1", "s1", "DRAFT", "d-empty"),
         ErrorCode.NOT_FOUND);
     assertThat(confirmations.all()).isEmpty();
   }
@@ -282,8 +293,8 @@ class FinalSelectionServiceTest {
 
   @Test
   void listReturnsLatestConfirmedStateForEachStoryInStoryOrder() {
-    service.confirm("u1", "b1", "s2", FinalSource.ORIGINAL, null);
-    service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d1");
+    service.confirm("u1", "b1", "s2", "ORIGINAL", null);
+    service.confirm("u1", "b1", "s1", "DRAFT", "d1");
     List<StoryConfirmation> before = confirmations.all();
 
     List<FinalStatus> listed = service.list("u1", "b1");
@@ -308,7 +319,7 @@ class FinalSelectionServiceTest {
 
   @Test
   void newlySavedDraftDoesNotReplaceAnEstablishedFinalChoice() {
-    service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d1");
+    service.confirm("u1", "b1", "s1", "DRAFT", "d1");
     seedDraft("d-later", "b1", "s1", 4, "后写的版本", 2);
     List<StoryConfirmation> before = confirmations.all();
     Story story = stories.findById("s1").orElseThrow();
@@ -351,7 +362,7 @@ class FinalSelectionServiceTest {
                 0));
     assertThat(confirmations.all()).isEmpty();
 
-    service.confirm("u1", "b1", "s1", FinalSource.ORIGINAL, null);
+    service.confirm("u1", "b1", "s1", "ORIGINAL", null);
     List<StoryConfirmation> before = confirmations.all();
     ResolvedFinal original = service.resolveForPreview(story);
 
@@ -375,7 +386,7 @@ class FinalSelectionServiceTest {
         "一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十\n第二行正文。";
     stories.save(story("s-newline", "b1", "u1", content));
     Story story = stories.findById("s-newline").orElseThrow();
-    service.confirm("u1", "b1", "s-newline", FinalSource.ORIGINAL, null);
+    service.confirm("u1", "b1", "s-newline", "ORIGINAL", null);
 
     ResolvedFinal resolved = service.resolveForPreview(story);
 
@@ -398,7 +409,7 @@ class FinalSelectionServiceTest {
             DraftParagraph.of("p3", "d-shuffled", 3, "第三段。", "跟着父亲", false, NOW),
             DraftParagraph.of("p1", "d-shuffled", 1, "第一段。", "跟着父亲", false, NOW),
             DraftParagraph.of("p2", "d-shuffled", 2, "第二段。", "跟着父亲", false, NOW)));
-    service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d-shuffled");
+    service.confirm("u1", "b1", "s1", "DRAFT", "d-shuffled");
     Story story = stories.findById("s1").orElseThrow();
     List<StoryConfirmation> before = confirmations.all();
 

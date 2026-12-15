@@ -3,8 +3,6 @@ package io.r0ad.echobook.presentation.api;
 import io.r0ad.echobook.application.draft.DraftService;
 import io.r0ad.echobook.application.draft.ParagraphRevision;
 import io.r0ad.echobook.common.ApiResponse;
-import io.r0ad.echobook.common.BusinessException;
-import io.r0ad.echobook.common.ErrorCode;
 import io.r0ad.echobook.domain.draft.DraftWithParagraphs;
 import io.r0ad.echobook.presentation.web.CurrentUserResolver;
 import jakarta.servlet.http.HttpServletRequest;
@@ -54,14 +52,11 @@ public class DraftController {
   public ApiResponse<Views.DraftView> revise(
       @PathVariable String bookId,
       @PathVariable String draftId,
-      @RequestBody ReviseDraftRequest body,
+      @RequestBody(required = false) ReviseDraftRequest body,
       HttpServletRequest request) {
     String userId = currentUser.resolve(request).id();
-    if (body == null || body.baseVersion() == null) {
-      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "基准版本不能为空");
-    }
     List<ParagraphRevision> paragraphs =
-        body.paragraphs() == null
+        body == null || body.paragraphs() == null
             ? null
             : body.paragraphs().stream()
                 .map(
@@ -72,7 +67,12 @@ public class DraftController {
                 .toList();
     DraftWithParagraphs revised =
         drafts.revise(
-            userId, bookId, draftId, body.baseVersion(), body.title(), paragraphs);
+            userId,
+            bookId,
+            draftId,
+            body == null ? null : body.baseVersion(),
+            body == null ? null : body.title(),
+            paragraphs);
     return ApiResponse.ok(Views.DraftView.of(revised));
   }
 

@@ -2,7 +2,10 @@ package io.r0ad.echobook.presentation.api;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -187,7 +190,12 @@ class DraftControllerTest {
   }
 
   @Test
-  void reviseRejectsMissingBaseVersionBeforeCallingService() throws Exception {
+  void reviseDelegatesMissingBaseVersionToServiceForAuthorizationBeforeValidation()
+      throws Exception {
+    when(service.revise(
+            eq("u1"), eq("b1"), eq("d1"), isNull(), nullable(String.class), any()))
+        .thenThrow(new BusinessException(ErrorCode.VALIDATION_FAILED, "基准版本不能为空"));
+
     mockMvc
         .perform(
             post("/api/v1/books/b1/drafts/d1:revise")
@@ -200,7 +208,26 @@ class DraftControllerTest {
                     """))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("EB-40001"));
-    verifyNoInteractions(service);
+    mockMvc
+        .perform(post("/api/v1/books/b1/drafts/d1:revise").contentType(MediaType.APPLICATION_JSON))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("EB-40001"));
+    verify(service, times(2))
+        .revise(eq("u1"), eq("b1"), eq("d1"), isNull(), nullable(String.class), any());
+  }
+
+  @Test
+  void reviseMissingBaseVersionMapsServiceNotFoundForNonMember() throws Exception {
+    when(service.revise(eq("u1"), eq("b1"), eq("d1"), isNull(), any(), any()))
+        .thenThrow(new BusinessException(ErrorCode.NOT_FOUND, "成稿不存在"));
+
+    mockMvc
+        .perform(
+            post("/api/v1/books/b1/drafts/d1:revise")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"越权修改\"}"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("EB-40401"));
   }
 
   @Test
