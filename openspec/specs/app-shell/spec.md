@@ -23,7 +23,7 @@ Web/桌面界面 SHALL 通过 `GET /api/v1/books` 展示当前用户的全部书
 
 ### Requirement: 讲述页能写文字并上传照片
 
-讲述页 SHALL 调用 `POST /api/v1/books/{bookId}/stories` 保存文字讲述，调用 `POST /api/v1/books/{bookId}/assets` 上传 JPEG/PNG 照片，并在页面内展示已保存的篇目与照片。
+讲述页 SHALL 调用 `POST /api/v1/books/{bookId}/stories` 保存文字讲述，调用 `POST /api/v1/books/{bookId}/assets` 上传 JPEG/PNG 照片，并通过带身份认证的图片请求展示已保存的篇目与该书的已上传照片缩略图；刷新或重新进入该页后 SHALL 仍展示这些照片。上传后仅当缩略图实际加载成功时，页面 SHALL 提示「照片已上传」；图片加载失败时 SHALL 显示可读错误，不得以破图冒充上传展示成功。
 
 #### Scenario: 写一段并看到它
 
@@ -34,8 +34,20 @@ Web/桌面界面 SHALL 通过 `GET /api/v1/books` 展示当前用户的全部书
 #### Scenario: 上传一张照片
 
 - **WHEN** 用户选择一张 PNG 并上传
-- **THEN** 页面显示缩略图与文件名
+- **THEN** 页面显示已成功解码的缩略图与文件名，并提示「照片已上传」
 - **AND** 超过 10MB 或类型不符时显示 413/415 对应文案
+
+#### Scenario: 刷新后照片仍在
+
+- **WHEN** 用户上传照片后刷新或重新进入该书的讲述页
+- **THEN** 页面从服务端读取该书照片并展示已成功解码的缩略图
+- **AND** 不展示其他书的照片
+
+#### Scenario: 图片加载失败不显示成功提示
+
+- **WHEN** 上传请求成功但页面加载缩略图失败
+- **THEN** 页面显示图片加载失败的可读错误
+- **AND** 页面不显示「照片已上传」成功提示
 
 ### Requirement: 会话页能追问并显示流式回复
 
