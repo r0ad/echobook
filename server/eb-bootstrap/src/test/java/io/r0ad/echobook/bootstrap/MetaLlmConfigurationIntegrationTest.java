@@ -1,6 +1,7 @@
 package io.r0ad.echobook.bootstrap;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -33,7 +34,7 @@ class MetaLlmConfigurationIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.ai.mode").value("llm"))
         .andExpect(jsonPath("$.data.ai.model").value("deepseek-v4-flash"))
-        .andExpect(jsonPath("$.data.capabilities[?(@=='ai')]").exists())
+        .andExpect(jsonPath("$.data.capabilities", hasItem("ai")))
         .andExpect(jsonPath("$.data.ai.apiKey").doesNotExist())
         .andExpect(jsonPath("$.data.ai.baseUrl").doesNotExist());
   }

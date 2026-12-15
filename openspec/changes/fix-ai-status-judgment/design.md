@@ -3,8 +3,8 @@
 ## Context
 
 - `ApplicationConfig` 用 `AiProperties.usable()` 在三类生成器中二选一：真实 LLM 或确定性 Stub；`AiProperties.baseUrl` 默认 `https://api.deepseek.com/v1`，`apiKey` 默认空串，`enabled` 默认 true。
-- `MetaController` 位于 `eb-presentation`，只依赖 `Environment`，自行读取 `echobook.ai.*` 原始属性：未显式配置 `base-url` 时取默认值 `""`，且对 key 只做 `isBlank()` 的相反判断拼接；结果与 `AiProperties.usable()` 不一致。
-- 运行中实例（2026-12-15 16:25）启动参数只有 `--server.port=18080`，仓库无 `.env`，`/api/v1/meta` 返回 `mode=stub`，该实例当前确实使用本地模板；但判定逻辑本身存在上述错误，配置 key（尤其使用默认端点）时会误报。
+- `MetaController` 位于 `eb-presentation`，只依赖 `Environment`，自行读取 `echobook.ai.*` 原始属性：对 key 的 `!isBlank()` 判断与 `AiProperties` 一致，但未显式配置 `base-url` 时取默认值 `""`，而 `AiProperties.baseUrl` 默认 `https://api.deepseek.com/v1`；因此只配置非空白 key 且未显式配置 `base-url` 时，实际装配 LLM 而状态误报 `stub`。
+- 运行中实例（2026-12-15 16:25）启动参数只有 `--server.port=18080`，仓库无 `.env`，`/api/v1/meta` 返回 `mode=stub`，该实例当前确实使用本地模板；但判定逻辑本身存在上述错误，只配置 key 并使用默认端点时会误报。
 
 ## Decisions
 
