@@ -262,6 +262,224 @@ class FinalSelectionServiceTest {
     assertThat(confirmations.all()).isEmpty();
   }
 
+  @Test
+  void listReturnsEveryStoryInStoryOrderWithUnconfirmedDefaults() {
+    List<FinalStatus> listed = service.list("u1", "b1");
+
+    assertThat(listed)
+        .containsExactly(FinalStatus.unconfirmed("s1"), FinalStatus.unconfirmed("s2"));
+    assertThat(listed).allSatisfy(status -> {
+      assertThat(status.confirmed()).isFalse();
+      assertThat(status.source()).isNull();
+      assertThat(status.draftId()).isNull();
+      assertThat(status.draftVersion()).isNull();
+      assertThat(status.revision()).isZero();
+      assertThat(status.confirmedBy()).isNull();
+      assertThat(status.confirmedAt()).isNull();
+    });
+    assertThat(confirmations.all()).isEmpty();
+  }
+
+  @Test
+  void listReturnsLatestConfirmedStateForEachStoryInStoryOrder() {
+    service.confirm("u1", "b1", "s2", FinalSource.ORIGINAL, null);
+    service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d1");
+    List<StoryConfirmation> before = confirmations.all();
+
+    List<FinalStatus> listed = service.list("u1", "b1");
+
+    assertThat(listed)
+        .extracting(
+            FinalStatus::storyId,
+            FinalStatus::confirmed,
+            FinalStatus::source,
+            FinalStatus::draftId,
+            FinalStatus::draftVersion,
+            FinalStatus::revision,
+            FinalStatus::confirmedBy,
+            FinalStatus::confirmedAt)
+        .containsExactly(
+            org.assertj.core.groups.Tuple.tuple(
+                "s1", true, FinalSource.DRAFT, "d1", 1, 1, "u1", NOW),
+            org.assertj.core.groups.Tuple.tuple(
+                "s2", true, FinalSource.ORIGINAL, null, null, 1, "u1", NOW));
+    assertThat(confirmations.all()).isEqualTo(before);
+  }
+
+  @Test
+  void newlySavedDraftDoesNotReplaceAnEstablishedFinalChoice() {
+    service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d1");
+    seedDraft("d-later", "b1", "s1", 4, "后写的版本", 2);
+    List<StoryConfirmation> before = confirmations.all();
+    Story story = stories.findById("s1").orElseThrow();
+
+    FinalStatus status = service.list("u1", "b1").get(0);
+    ResolvedFinal resolved = service.resolveForPreview(story);
+
+    assertThat(status.confirmed()).isTrue();
+    assertThat(status.source()).isEqualTo(FinalSource.DRAFT);
+    assertThat(status.draftId()).isEqualTo("d1");
+    assertThat(status.draftVersion()).isEqualTo(1);
+    assertThat(status.revision()).isEqualTo(1);
+    assertThat(resolved)
+        .isEqualTo(
+            new ResolvedFinal(
+                "父亲带我去城南电影院",
+                List.of("第1段正文。", "第2段正文。"),
+                true,
+                FinalSource.DRAFT,
+                "d1",
+                1,
+                1));
+    assertThat(confirmations.all()).isEqualTo(before);
+  }
+
+  @Test
+  void resolvesUnconfirmedAndOriginalStoriesFromOriginalTextReadOnly() {
+    Story story = stories.findById("s1").orElseThrow();
+    ResolvedFinal unconfirmed = service.resolveForPreview(story);
+
+    assertThat(unconfirmed)
+        .isEqualTo(
+            new ResolvedFinal(
+                "小时候最难忘的事，是跟着父亲去城南电影院",
+                List.of(CONTENT),
+                false,
+                null,
+                null,
+                null,
+                0));
+    assertThat(confirmations.all()).isEmpty();
+
+    service.confirm("u1", "b1", "s1", FinalSource.ORIGINAL, null);
+    List<StoryConfirmation> before = confirmations.all();
+    ResolvedFinal original = service.resolveForPreview(story);
+
+    assertThat(original)
+        .isEqualTo(
+            new ResolvedFinal(
+                "小时候最难忘的事，是跟着父亲去城南电影院",
+                List.of(CONTENT),
+                true,
+                FinalSource.ORIGINAL,
+                null,
+                null,
+                1));
+    assertThat(confirmations.all()).isEqualTo(before);
+    assertThat(story.content()).isEqualTo(CONTENT);
+  }
+
+  @Test
+  void resolvesOriginalNewlinesAsOneParagraphAndTruncatesLongTitle() {
+    String content =
+        "一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十\n第二行正文。";
+    stories.save(story("s-newline", "b1", "u1", content));
+    Story story = stories.findById("s-newline").orElseThrow();
+    service.confirm("u1", "b1", "s-newline", FinalSource.ORIGINAL, null);
+
+    ResolvedFinal resolved = service.resolveForPreview(story);
+
+    assertThat(resolved.title()).isEqualTo("一二三四五六七八九十一二三四五六七八九十一二三四");
+    assertThat(resolved.title()).hasSize(24);
+    assertThat(resolved.paragraphs()).containsExactly(content);
+    assertThat(resolved.paragraphs()).hasSize(1);
+    assertThat(resolved.confirmed()).isTrue();
+  }
+
+  @Test
+  void resolvesSelectedDraftTitleAndParagraphsInOrder() {
+    seedDraft(
+        "d-shuffled",
+        "b1",
+        "s1",
+        4,
+        "父亲和我",
+        List.of(
+            DraftParagraph.of("p3", "d-shuffled", 3, "第三段。", "跟着父亲", false, NOW),
+            DraftParagraph.of("p1", "d-shuffled", 1, "第一段。", "跟着父亲", false, NOW),
+            DraftParagraph.of("p2", "d-shuffled", 2, "第二段。", "跟着父亲", false, NOW)));
+    service.confirm("u1", "b1", "s1", FinalSource.DRAFT, "d-shuffled");
+    Story story = stories.findById("s1").orElseThrow();
+    List<StoryConfirmation> before = confirmations.all();
+
+    ResolvedFinal resolved = service.resolveForPreview(story);
+
+    assertThat(resolved)
+        .isEqualTo(
+            new ResolvedFinal(
+                "父亲和我",
+                List.of("第一段。", "第二段。", "第三段。"),
+                true,
+                FinalSource.DRAFT,
+                "d-shuffled",
+                4,
+                1));
+    assertThat(confirmations.all()).isEqualTo(before);
+  }
+
+  @Test
+  void badDraftReferencesAreReportedByListAndRejectedByPreviewResolution() {
+    seedDraft("d-wrong-book", "b2", "s3", 1, "书外成稿", 1);
+    Story story = stories.findById("s1").orElseThrow();
+    List<String> badDraftIds = List.of("missing-draft", "d-wrong-book", "d-sibling", "d-empty");
+
+    for (int index = 0; index < badDraftIds.size(); index++) {
+      String draftId = badDraftIds.get(index);
+      int revision = index + 1;
+      StoryConfirmation bad =
+          new StoryConfirmation(
+              "bad-" + index,
+              "b1",
+              "s1",
+              revision,
+              FinalSource.DRAFT,
+              draftId,
+              "u1",
+              NOW);
+      assertThat(confirmations.appendIfAbsent(bad)).isTrue();
+
+      List<FinalStatus> listed = service.list("u1", "b1");
+      FinalStatus status = listed.get(0);
+      assertThat(listed).hasSize(2);
+      assertThat(listed.get(1)).isEqualTo(FinalStatus.unconfirmed("s2"));
+      assertThat(status.storyId()).isEqualTo("s1");
+      assertThat(status.confirmed()).isFalse();
+      assertThat(status.source()).isEqualTo(FinalSource.DRAFT);
+      assertThat(status.draftId()).isEqualTo(draftId);
+      assertThat(status.draftVersion()).isNull();
+      assertThat(status.revision()).isEqualTo(revision);
+      assertThat(status.confirmedBy()).isEqualTo("u1");
+      assertThat(status.confirmedAt()).isEqualTo(NOW);
+
+      assertThatThrownBy(() -> service.resolveForPreview(story))
+          .isInstanceOf(BusinessException.class)
+          .hasMessage("已确认的成稿暂不可用，请重新确认")
+          .extracting(error -> ((BusinessException) error).errorCode())
+          .isEqualTo(ErrorCode.FINAL_DRAFT_UNAVAILABLE);
+    }
+    assertThat(confirmations.all()).hasSize(badDraftIds.size());
+  }
+
+  @Test
+  void listRejectsNonMembersAndUnknownBooksWithoutWriting() {
+    assertRejected(() -> service.list("u2", "b1"), ErrorCode.NOT_FOUND);
+    assertRejected(() -> service.list("u1", "missing-book"), ErrorCode.NOT_FOUND);
+    assertThat(confirmations.all()).isEmpty();
+  }
+
+  @Test
+  void resolvedFinalDefensivelyCopiesParagraphsIntoAnImmutableList() {
+    List<String> source = new ArrayList<>(List.of("第一段。", "第二段。"));
+
+    ResolvedFinal resolved =
+        new ResolvedFinal("标题", source, true, FinalSource.DRAFT, "d1", 1, 1);
+    source.add("外部追加");
+
+    assertThat(resolved.paragraphs()).containsExactly("第一段。", "第二段。");
+    assertThatThrownBy(() -> resolved.paragraphs().add("外部追加"))
+        .isInstanceOf(UnsupportedOperationException.class);
+  }
+
   private void seedDraft(
       String draftId, String bookId, String storyId, int version, String title, int paragraphCount) {
     Draft draft =
@@ -289,9 +507,33 @@ class FinalSelectionServiceTest {
     drafts.save(draft, paragraphs);
   }
 
+  private void seedDraft(
+      String draftId,
+      String bookId,
+      String storyId,
+      int version,
+      String title,
+      List<DraftParagraph> paragraphs) {
+    Draft draft =
+        new Draft(
+            draftId,
+            bookId,
+            storyId,
+            version,
+            title,
+            DraftStatus.DRAFT,
+            "manual",
+            NOW.minusSeconds(60));
+    drafts.save(draft, paragraphs);
+  }
+
   private static Story story(String id, String bookId, String authorId) {
+    return story(id, bookId, authorId, CONTENT);
+  }
+
+  private static Story story(String id, String bookId, String authorId, String content) {
     return new Story(
-        id, bookId, authorId, CONTENT, StoryStatus.DRAFT, CONTENT.length(), NOW, NOW);
+        id, bookId, authorId, content, StoryStatus.DRAFT, content.length(), NOW, NOW);
   }
 
   private static void assertRejected(Runnable action, ErrorCode expected) {

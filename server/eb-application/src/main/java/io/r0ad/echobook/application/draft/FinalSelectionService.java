@@ -4,6 +4,7 @@ import io.r0ad.echobook.common.BusinessException;
 import io.r0ad.echobook.common.ErrorCode;
 import io.r0ad.echobook.domain.book.BookRepository;
 import io.r0ad.echobook.domain.draft.Draft;
+import io.r0ad.echobook.domain.draft.DraftParagraph;
 import io.r0ad.echobook.domain.draft.DraftRepository;
 import io.r0ad.echobook.domain.draft.DraftWithParagraphs;
 import io.r0ad.echobook.domain.draft.FinalSource;
@@ -14,6 +15,10 @@ import io.r0ad.echobook.domain.story.Story;
 import io.r0ad.echobook.domain.story.StoryRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -101,6 +106,69 @@ public class FinalSelectionService {
     }
   }
 
+  /** 按讲述列表顺序返回每篇当前的最终稿状态；未确认与坏引用都不写确认记录。 */
+  public List<FinalStatus> list(String userId, String bookId) {
+    requireMember(bookId, userId);
+    Map<String, StoryConfirmation> latestByStory = new LinkedHashMap<>();
+    for (StoryConfirmation confirmation : confirmations.findLatestByBookId(bookId)) {
+      latestByStory.put(confirmation.storyId(), confirmation);
+    }
+    return stories.findByBookId(bookId).stream()
+        .map(
+            story -> {
+              StoryConfirmation latest = latestByStory.get(story.id());
+              return latest == null ? FinalStatus.unconfirmed(story.id()) : statusFor(story, latest);
+            })
+        .toList();
+  }
+
+  /**
+   * 将一篇讲述解析成可用于预览的标题与段落。只读，不修改确认记录或草稿。
+   *
+   * @throws BusinessException 当已确认的草稿缺失、归属不符或没有段落（EB-40903）
+   */
+  public ResolvedFinal resolveForPreview(Story story) {
+    Objects.requireNonNull(story, "story");
+    StoryConfirmation latest = confirmations.findLatestByStory(story.id()).orElse(null);
+    if (latest == null) {
+      return new ResolvedFinal(
+          storyTitle(story.content()), List.of(story.content()), false, null, null, null, 0);
+    }
+    if (latest.source() == FinalSource.ORIGINAL) {
+      return new ResolvedFinal(
+          storyTitle(story.content()),
+          List.of(story.content()),
+          true,
+          FinalSource.ORIGINAL,
+          null,
+          null,
+          latest.revision());
+    }
+    DraftWithParagraphs selected =
+        drafts
+            .findById(latest.draftId())
+            .orElseThrow(FinalSelectionService::draftUnavailable);
+    Draft draft = selected.draft();
+    if (!draft.bookId().equals(story.bookId())
+        || !draft.storyId().equals(story.id())
+        || selected.paragraphs().isEmpty()) {
+      throw draftUnavailable();
+    }
+    List<String> paragraphs =
+        selected.paragraphs().stream()
+            .sorted(Comparator.comparingInt(DraftParagraph::orderNo))
+            .map(DraftParagraph::text)
+            .toList();
+    return new ResolvedFinal(
+        draft.title(),
+        paragraphs,
+        true,
+        FinalSource.DRAFT,
+        latest.draftId(),
+        draft.version(),
+        latest.revision());
+  }
+
   private FinalStatus statusFor(Story story, StoryConfirmation latest) {
     if (latest.source() == FinalSource.ORIGINAL) {
       return new FinalStatus(
@@ -140,5 +208,29 @@ public class FinalSelectionService {
       // 非成员与不存在同一错误，避免泄露资源是否存在
       throw new BusinessException(ErrorCode.NOT_FOUND, "书不存在");
     }
+  }
+
+  private static BusinessException draftUnavailable() {
+    return new BusinessException(
+        ErrorCode.FINAL_DRAFT_UNAVAILABLE, "已确认的成稿暂不可用，请重新确认");
+  }
+
+  /** 与预览既有口径一致：取第一句前 24 字作篇标题，空标题回退「一段往事」。 */
+  private static String storyTitle(String content) {
+    String first = content == null ? "" : content.strip();
+    int cut = first.length();
+    for (int i = 0; i < first.length(); i++) {
+      char c = first.charAt(i);
+      if (c == '。' || c == '！' || c == '？' || c == '!' || c == '?' || c == '；'
+          || c == ';' || c == '\n') {
+        cut = i;
+        break;
+      }
+    }
+    String title = first.substring(0, cut).strip();
+    if (title.length() > 24) {
+      title = title.substring(0, 24);
+    }
+    return title.isBlank() ? "一段往事" : title;
   }
 }
