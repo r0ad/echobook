@@ -6,7 +6,7 @@
 
 - [x] 1.1 在 `eb-domain` 新增 `FinalSource`、`StoryConfirmation`、`FinalStatus` 与 `StoryConfirmationRepository`（只追加：`findLatestByStory`、`findLatestByBookId`、`appendIfAbsent`），并用 `StoryConfirmationTest` 覆盖 revision≥1、DRAFT 必带 draftId、ORIGINAL 的 draftId 必须为空；验证：`cd server && ./mvnw -B -pl eb-domain -am test -Dtest=StoryConfirmationTest -Dsurefire.failIfNoSpecifiedTests=false`。
 - [x] 1.2 在 `DraftParagraph` 增加 `normalizeForConfirmation(text, needsConfirmation)` 并让 `of(...)` 复用：待确认正文折叠重复尾部 `[待确认]` 后恰好追加一个，无需核对时原样；新增 `DraftParagraphTest` 覆盖已带一个、带两个、带空白变体、无标记、无需核对原样与规范化后超长；验证：同 1.1 范围运行 `DraftParagraphTest` 全通过。
-- [ ] 1.3 新增 Flyway V7 `eb_story_confirmation`（含 `UNIQUE(story_id, revision)`、来源与 draft_id 检查约束、book_id 索引）及 `JdbcStoryConfirmationRepository`；`JdbcStoryConfirmationRepositoryTest` 验证迁移可执行、最新/按书最新查询、同 revision 二次插入返回 `false`、非法约束仍抛异常；验证：`cd server && ./mvnw -B -pl eb-infrastructure -am test -Dtest=JdbcStoryConfirmationRepositoryTest -Dsurefire.failIfNoSpecifiedTests=false`。
+- [x] 1.3 新增 Flyway V7 `eb_story_confirmation`（含 `UNIQUE(story_id, revision)`、来源与 draft_id 检查约束、book_id 索引）及 `JdbcStoryConfirmationRepository`；`JdbcStoryConfirmationRepositoryTest` 验证迁移可执行、最新/按书最新查询、同 revision 二次插入返回 `false`、非法约束仍抛异常；验证：`cd server && ./mvnw -B -pl eb-infrastructure -am test -Dtest=JdbcStoryConfirmationRepositoryTest -Dsurefire.failIfNoSpecifiedTests=false`。
 - [ ] 1.4 为 `DraftRepository` 增加原子 `boolean trySave(Draft, List<DraftParagraph>)`，实现 `JdbcDraftRepository` 事务与 `InMemoryDraftRepository` 冲突不覆盖；`JdbcDraftRepositoryTest` 验证同 story/version 返回 `false`、重复版本不覆盖旧行、段落插入失败时草稿与段落全部回滚；验证：`cd server && ./mvnw -B -pl eb-infrastructure -am test -Dtest=JdbcDraftRepositoryTest -Dsurefire.failIfNoSpecifiedTests=false`。
 
 ## 2. 成稿人工修订
