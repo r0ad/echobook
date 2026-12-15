@@ -126,7 +126,7 @@ Steps：RED 扩展桌面全链为「生成成稿→编辑保存新版（保留�
 
 ### 6.2 文档同步
 Files：`README.md`、`ROADMAP.md`、`docs/04-数据模型与接口契约.md`、`docs/05-AI能力设计.md`；核对 `openspec/changes/connect-drafts-to-preview/tasks.md` 勾选。
-Steps：先跑 `python scripts/check_links.py` 基线；按实际实现结果更新：README 当前状态与测试数（以最终实际为准，不编造）、ROADMAP 成稿修订/最终稿确认/预览入书条目、docs/04 增补 V7 与三端点及错误码口径（确认只追加/同选择幂等/改选追加 revision/坏引用 409）、docs/05 成稿实现进度（人工修订/待确认/最终稿选择已落地，事实自动校验仍未做）。核对文档链接及无商业化文案、P1 不把 ASR 写入主流程。使 tasks.md 所有复选框与完成情况一致；`python scripts/check_links.py` 0 坏链；提交 `docs(connect-drafts-to-preview): 6.2 同步成稿确认契约与进度`。
+Steps：先跑 `python scripts/check_links.py` 基线；按实际实现结果更新：README 当前状态与测试数（以最终实际为准，不编造）、ROADMAP 成稿修订/最终稿确认/预览入书条目、docs/04 增补 V7 与三端点及错误码口径（确认只追加/同选择幂等/改选追加 revision/坏引用 409）、docs/05 成稿实现进度（人工修订/待确认/最终稿选择已落地，事实自动校验仍未做）。核对文档链接及无商业化文案、P1 不把 ASR 写入主流程。使 tasks.md 所有复选框与完成情况一致；`python scripts/check_links.py` 0 坏链；提交 `docs(connect-drafts-to-preview): 6.2 同步成稿确认契约与进度`。（已完成：README 231 测试、ROADMAP 两条成稿/预览入书与 E2E 更新、docs/04 §4.12 与实现口径注记、docs/05 实现进度与未做项；`python scripts/check_links.py` → files 185 bad 0。）
 
 ### 6.3 全量质量门禁与收尾
 Files：仅 `openspec/changes/connect-drafts-to-preview/tasks.md`（勾选）及必要验证记录；修复失败须回到对应任务补 RED→GREEN。
