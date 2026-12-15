@@ -12,7 +12,7 @@
 ## 2. 成稿人工修订
 
 - [x] 2.1 在 `ErrorCode` 增加 `DRAFT_VERSION_CONFLICT(EB-40902, 409)` 与 `FINAL_DRAFT_UNAVAILABLE(EB-40903, 409)`；在 `DraftService` 增加 `revise(userId, bookId, draftId, baseVersion, title, paragraphs)` 的成员/归属校验与整笔校验（标题 1..80、非空段落、正文非空、出处非空且 ≤1000 并在 `story.content()` 逐字出现、过期 baseVersion 409、非法字段 400），`DraftServiceTest` 覆盖每类拒绝与不落库；验证：`cd server && ./mvnw -B -pl eb-application -am test -Dtest=DraftServiceTest -Dsurefire.failIfNoSpecifiedTests=false`。
-- [ ] 2.2 完成 `DraftService.revise` 成功路径：按 `(text, sourceQuote)` 一对一继承待确认标记、新增/改写追加唯一标记且计入 2000 字、新版本 `version=base+1`、`generatedBy="manual"`、新 id、序号从 1 连续、旧版与原文不变、`trySave=false` 映射 409；扩展 `DraftServiceTest` 覆盖重排/删除/新增/改写/超长/保存冲突；验证：同上运行 `DraftServiceTest` 全通过。
+- [x] 2.2 完成 `DraftService.revise` 成功路径：按 `(text, sourceQuote)` 一对一继承待确认标记、新增/改写追加唯一标记且计入 2000 字、新版本 `version=base+1`、`generatedBy="manual"`、新 id、序号从 1 连续、旧版与原文不变、`trySave=false` 映射 409；扩展 `DraftServiceTest` 覆盖重排/删除/新增/改写/超长/保存冲突；验证：同上运行 `DraftServiceTest` 全通过。
 - [ ] 2.3 在 `DraftController` 暴露 `POST /api/v1/books/{bookId}/drafts/{draftId}:revise`，请求体 `{baseVersion,title,paragraphs:[{text,sourceQuote}]}`，响应 `ApiResponse<DraftView>`；扩展 `DraftControllerTest` 覆盖成功返回新版本、400 `EB-40001`、409 `EB-40902`、404 `EB-40401`；验证：`cd server && ./mvnw -B -pl eb-presentation -am test -Dtest=DraftControllerTest -Dsurefire.failIfNoSpecifiedTests=false`。
 
 ## 3. 最终稿确认、状态查询与接口

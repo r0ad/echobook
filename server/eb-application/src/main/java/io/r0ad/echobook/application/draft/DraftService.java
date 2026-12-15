@@ -132,7 +132,36 @@ public class DraftService {
     String normalizedTitle = validateTitle(title);
     List<ValidatedParagraph> validated =
         validateParagraphs(story, base.paragraphs(), paragraphs);
-    throw new UnsupportedOperationException("修订保存尚未实现");
+    Instant now = clock.instant();
+    String revisedDraftId = UUID.randomUUID().toString();
+    Draft revised =
+        new Draft(
+            revisedDraftId,
+            draft.bookId(),
+            draft.storyId(),
+            draft.version() + 1,
+            normalizedTitle,
+            DraftStatus.DRAFT,
+            "manual",
+            now);
+    List<DraftParagraph> revisedParagraphs = new ArrayList<>();
+    int orderNo = 1;
+    for (ValidatedParagraph paragraph : validated) {
+      revisedParagraphs.add(
+          DraftParagraph.of(
+              UUID.randomUUID().toString(),
+              revisedDraftId,
+              orderNo++,
+              paragraph.text(),
+              paragraph.sourceQuote(),
+              paragraph.needsConfirmation(),
+              now));
+    }
+    if (!drafts.trySave(revised, revisedParagraphs)) {
+      throw new BusinessException(
+          ErrorCode.DRAFT_VERSION_CONFLICT, "成稿已有更新版本，请重新载入");
+    }
+    return new DraftWithParagraphs(revised, revisedParagraphs);
   }
 
   private static String validateTitle(String title) {
