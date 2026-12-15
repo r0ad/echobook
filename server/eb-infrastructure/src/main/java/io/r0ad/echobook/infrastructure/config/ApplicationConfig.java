@@ -5,6 +5,7 @@ import io.r0ad.echobook.application.auth.AuthService;
 import io.r0ad.echobook.application.book.BookService;
 import io.r0ad.echobook.application.conversation.ConversationService;
 import io.r0ad.echobook.application.draft.DraftService;
+import io.r0ad.echobook.application.draft.FinalSelectionService;
 import io.r0ad.echobook.application.draft.StubDraftGenerator;
 import io.r0ad.echobook.application.memory.MemoryService;
 import io.r0ad.echobook.application.memory.RuleBasedMemoryExtractor;
@@ -22,6 +23,7 @@ import io.r0ad.echobook.domain.conversation.ConversationRepository;
 import io.r0ad.echobook.domain.conversation.ReplyGenerator;
 import io.r0ad.echobook.domain.draft.DraftGenerator;
 import io.r0ad.echobook.domain.draft.DraftRepository;
+import io.r0ad.echobook.domain.draft.StoryConfirmationRepository;
 import io.r0ad.echobook.domain.memory.MemoryExtractor;
 import io.r0ad.echobook.domain.memory.MemoryRepository;
 import io.r0ad.echobook.domain.outline.OutlineGenerator;
@@ -144,8 +146,19 @@ public class ApplicationConfig {
       BookRepository books,
       StoryRepository stories,
       OutlineRepository outlines,
+      FinalSelectionService finals,
       PreviewRenderer renderer) {
-    return new PreviewService(books, stories, outlines, renderer);
+    return new PreviewService(books, stories, outlines, finals, renderer);
+  }
+
+  @Bean
+  public FinalSelectionService finalSelectionService(
+      BookRepository books,
+      StoryRepository stories,
+      DraftRepository drafts,
+      StoryConfirmationRepository confirmations,
+      Clock clock) {
+    return new FinalSelectionService(books, stories, drafts, confirmations, clock);
   }
 
   @Bean

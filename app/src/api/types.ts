@@ -95,6 +95,30 @@ export interface DraftVersion {
   createdAt: string
 }
 
+export type FinalSource = 'ORIGINAL' | 'DRAFT'
+
+export interface FinalStatus {
+  storyId: string
+  confirmed: boolean
+  source: FinalSource | null
+  draftId: string | null
+  draftVersion: number | null
+  revision: number
+  confirmedBy: string | null
+  confirmedAt: string | null
+}
+
+export interface ParagraphRevision {
+  text: string
+  sourceQuote: string
+}
+
+export interface ReviseDraftPayload {
+  baseVersion: number
+  title: string
+  paragraphs: ParagraphRevision[]
+}
+
 export interface OutlineChapter {
   theme: string
   title: string

@@ -14,6 +14,8 @@ public enum ErrorCode {
   UNAUTHENTICATED("EB-40101", 401, "未识别到用户"),
   TOKEN_INVALID("EB-40102", 401, "登录已失效，请重新登录"),
   EMAIL_ALREADY_EXISTS("EB-40901", 409, "这个邮箱已经注册过了"),
+  DRAFT_VERSION_CONFLICT("EB-40902", 409, "成稿已有更新版本，请重新载入"),
+  FINAL_DRAFT_UNAVAILABLE("EB-40903", 409, "已确认的成稿暂不可用，请重新确认"),
   NOT_FOUND("EB-40401", 404, "资源不存在"),
   PAYLOAD_TOO_LARGE("EB-41301", 413, "文件超过大小限制"),
   UNSUPPORTED_MEDIA("EB-41501", 415, "不支持的文件类型"),

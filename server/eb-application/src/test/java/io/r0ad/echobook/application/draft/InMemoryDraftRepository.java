@@ -20,6 +20,22 @@ public class InMemoryDraftRepository implements DraftRepository {
   }
 
   @Override
+  public boolean trySave(Draft draft, List<DraftParagraph> paragraphs) {
+    boolean versionTaken =
+        drafts.values().stream()
+            .map(DraftWithParagraphs::draft)
+            .anyMatch(
+                existing ->
+                    existing.storyId().equals(draft.storyId())
+                        && existing.version() == draft.version());
+    if (versionTaken || drafts.containsKey(draft.id())) {
+      return false;
+    }
+    drafts.put(draft.id(), new DraftWithParagraphs(draft, paragraphs));
+    return true;
+  }
+
+  @Override
   public Optional<DraftWithParagraphs> findById(String draftId) {
     return Optional.ofNullable(drafts.get(draftId));
   }
