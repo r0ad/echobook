@@ -6,7 +6,7 @@
 >
 > **Tech Stack**：Java 17、Spring Boot 4.2.x、JdbcClient、Flyway、H2/PostgreSQL、PDFBox；Vue 3 + Element Plus + Vite + TypeScript；Vitest、Playwright。不新增任何依赖。
 >
-> **Spec**：[proposal](../../../openspec/changes/connect-drafts-to-preview/proposal.md)、[draft delta](../../../openspec/changes/connect-drafts-to-preview/specs/draft/spec.md)、[book-render delta](../../../openspec/changes/connect-drafts-to-preview/specs/book-render/spec.md)、[design](../../../openspec/changes/connect-drafts-to-preview/design.md)、[tasks](../../../openspec/changes/connect-drafts-to-preview/tasks.md)。规格与本文冲突以 specs 为准；实现取舍以 design 的 D1–D7 为准。任务编号与 `tasks.md` 的 20 条一一对应（2026-12-15 对齐）。
+> **Spec**：[proposal](../../../openspec/changes/archive/2026-12-15-connect-drafts-to-preview/proposal.md)、[draft delta](../../../openspec/changes/archive/2026-12-15-connect-drafts-to-preview/specs/draft/spec.md)、[book-render delta](../../../openspec/changes/archive/2026-12-15-connect-drafts-to-preview/specs/book-render/spec.md)、[design](../../../openspec/changes/archive/2026-12-15-connect-drafts-to-preview/design.md)、[tasks](../../../openspec/changes/archive/2026-12-15-connect-drafts-to-preview/tasks.md)。规格与本文冲突以 specs 为准；实现取舍以 design 的 D1–D7 为准。任务编号与 `tasks.md` 的 20 条一一对应（2026-12-15 对齐）。
 >
 > **Global Constraints**：只在 worktree `D:\ws-yl\echobook\.worktrees\connect-drafts-to-preview` 的当前分支 `change/connect-drafts-to-preview` 开发；禁止直接改 `openspec/specs/**`；每个任务严格 RED → GREEN → 提交，提交信息含任务编号；不引入依赖、不做商业功能、不把音频/ASR 带入 P1、不编造事实；AI/草稿文本出处必须逐字可回溯；旧版本与确认记录不可改删；不使用 `force` 类旁路。
 >
