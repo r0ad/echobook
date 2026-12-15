@@ -128,3 +128,130 @@ test('成稿页三标签：待核对拦截→确认草稿入书→改选原话�
   await originalTab.click()
   await expect(page.getByTestId('original-confirmed-badge')).toBeVisible()
 })
+
+test('成稿页编辑：保存新版不自动入书，确认新版生效；冲突重载不丢确认状态', async ({
+  page,
+  request,
+}) => {
+  const token = await login(request)
+  const book = await postJson<{ id: string }>(request, token, '/books', {
+    title: `成稿修订测试-${Date.now()}`,
+    subtitle: '口述回忆录',
+  })
+  const storyText =
+    '每到夏天，我总会想起老屋门前的那条小河。奶奶总在河边洗衣服，我在旁边捉小鱼。'
+  const story = await postJson<{ id: string }>(request, token, `/books/${book.id}/stories`, {
+    content: storyText,
+  })
+  const first = await postJson<DraftResponse>(
+    request,
+    token,
+    `/stories/${story.id}:generate-draft`,
+  )
+
+  await page.goto(`/#/books/${book.id}/draft?storyId=${story.id}`)
+
+  const oldTitle = page.getByTestId('draft-title')
+  await expect(oldTitle).toContainText('每到夏天')
+  await expect(page.getByTestId('draft-paragraph')).toHaveCount(2)
+  await expect(page.getByTestId('draft-version')).toHaveCount(1)
+
+  // 先确认 v1；之后保存新版时最终稿仍应保持 v1，直到用户确认新版。
+  await page.getByTestId('confirm-draft').click()
+  await expect(page.getByTestId('draft-confirmed-badge')).toContainText('当前已确认入书')
+
+  await page.getByTestId('edit-draft').click()
+  const editTitle = page.getByTestId('draft-edit-title')
+  const editTexts = page.getByTestId('draft-edit-text')
+  const editQuotes = page.getByTestId('draft-edit-quote')
+  await expect(editTitle).toBeVisible()
+  await expect(editTitle).toHaveValue(first.title)
+  await expect(editTexts).toHaveCount(2)
+
+  // 删除第二段，再追加一段新的；第一段改正文与出处。
+  await page.getByTestId('draft-edit-remove').nth(1).click()
+  await expect(editTexts).toHaveCount(1)
+  await page.getByTestId('draft-edit-add').click()
+  await expect(editTexts).toHaveCount(2)
+  await editTitle.fill('老屋门前的小河')
+  await editTexts.nth(0).fill('每到夏天，我总会想起老屋门前那条清清的小河。')
+  await editQuotes.nth(0).fill('每到夏天，我总会想起老屋门前的那条小河')
+  await editTexts.nth(1).fill('那是我童年最安静的傍晚，直到今天还常常想起。')
+  await editQuotes.nth(1).fill('我在旁边捉小鱼')
+  await page.getByTestId('save-draft-revision').click()
+
+  await expect(editTitle).toHaveCount(0)
+  await expect(page.getByTestId('draft-title')).toHaveText('老屋门前的小河')
+  await expect(page.getByTestId('draft-paragraph')).toHaveCount(2)
+  await expect(page.getByTestId('draft-paragraph').nth(0)).toContainText('清清的小河')
+  await expect(page.getByTestId('draft-paragraph').nth(1)).toContainText('最安静的傍晚')
+  await expect(page.getByTestId('draft-version')).toHaveCount(2)
+
+  // 新版本不自动入书：徽标消失、提示仍在用已确认的 v1；新版有待确认段落。
+  await expect(page.getByTestId('draft-confirmed-badge')).toHaveCount(0)
+  const notSelectedHint = page.getByTestId('draft-not-selected-hint')
+  await expect(notSelectedHint).toContainText('尚未入书')
+  await expect(notSelectedHint).toContainText('仍使用已确认的 v1')
+  await expect(page.getByTestId('ack-pending-confirmations')).toBeVisible()
+  await expect(page.getByTestId('confirm-draft')).toBeDisabled()
+
+  // 旧版只读可查；切回旧版不会改变确认状态，也不能编辑。
+  await page.getByTestId('draft-version').filter({ hasText: /^v1/ }).click()
+  await expect(page.getByTestId('draft-title')).toContainText('每到夏天')
+  await expect(page.getByTestId('edit-draft')).toBeDisabled()
+  await expect(page.getByTestId('draft-readonly-hint')).toContainText('历史上版本只读')
+  await page.getByRole('tab', { name: '已确认入书' }).click()
+  await expect(page.getByTestId('confirmed-draft-panel')).toContainText('v1')
+  await expect(page.getByTestId('confirmed-draft-panel')).toContainText('每到夏天')
+
+  // 切到最新 v2，勾选核对后确认，新版入书生效。
+  await page.getByRole('tab', { name: '候选草稿' }).click()
+  await page.getByTestId('draft-version').filter({ hasText: /^v2/ }).click()
+  await expect(page.getByTestId('draft-title')).toHaveText('老屋门前的小河')
+  await page.getByTestId('ack-pending-confirmations').check()
+  await page.getByTestId('confirm-draft').click()
+  await expect(page.getByTestId('draft-confirmed-badge')).toContainText('当前已确认入书')
+  await page.getByRole('tab', { name: '已确认入书' }).click()
+  await expect(page.getByTestId('confirmed-draft-panel')).toContainText('v2')
+  await expect(page.getByTestId('confirmed-draft-panel')).toContainText('老屋门前的小河')
+  await page.getByRole('tab', { name: '候选草稿' }).click()
+
+  // 400：空标题保存失败，编辑缓冲保留、不产生新版本。
+  await page.getByTestId('edit-draft').click()
+  await editTitle.fill('')
+  await page.getByTestId('save-draft-revision').click()
+  await expect(page.getByTestId('draft-edit-error')).toBeVisible()
+  await expect(editTitle).toHaveCount(1)
+  await expect(page.getByTestId('draft-version')).toHaveCount(2)
+
+  // 409：模拟请求冲突，保留用户输入与已确认的 v2；点重新载入后取回最新版并清空缓冲。
+  await editTitle.fill('不应被保存的标题')
+  await page.route('**/api/v1/books/*/drafts/*:revise', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.continue()
+      return
+    }
+    await route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 'EB-40902',
+        message: '成稿已有更新版本，请重新载入',
+        data: null,
+        requestId: 'e2e-conflict',
+      }),
+    })
+  })
+  await page.getByTestId('save-draft-revision').click()
+  await expect(page.getByTestId('draft-edit-error')).toContainText('成稿已有更新版本，请重新载入')
+  await expect(editTitle).toHaveValue('不应被保存的标题')
+  await expect(page.getByTestId('reload-draft')).toBeVisible()
+  await expect(page.getByTestId('draft-version')).toHaveCount(2)
+  await page.getByTestId('reload-draft').click()
+  await page.unroute('**/api/v1/books/*/drafts/*:revise')
+
+  await expect(page.getByTestId('draft-edit-title')).toHaveCount(0)
+  await expect(page.getByTestId('draft-title')).toHaveText('老屋门前的小河')
+  await expect(page.getByTestId('draft-confirmed-badge')).toContainText('当前已确认入书')
+  await expect(page.getByTestId('draft-version')).toHaveCount(2)
+})
