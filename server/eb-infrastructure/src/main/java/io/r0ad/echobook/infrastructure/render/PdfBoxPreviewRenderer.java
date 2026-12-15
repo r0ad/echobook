@@ -32,6 +32,7 @@ public class PdfBoxPreviewRenderer implements PreviewRenderer {
   private static final float CONTENT_W = PAGE_W - MARGIN_LEFT - MARGIN_RIGHT;
   private static final float BODY_SIZE = 10.5f;
   private static final float BODY_LEADING = 17f;
+  private static final float PARAGRAPH_GAP = 8f;
 
   private final CjkFontResolver fontResolver;
 
@@ -154,26 +155,61 @@ public class PdfBoxPreviewRenderer implements PreviewRenderer {
         }
         writeParagraph(story.title(), 12, 18, false);
         y -= 2;
-        writeParagraph(String.join("\n", story.paragraphs()), BODY_SIZE, BODY_LEADING, false);
+        writeParagraphs(story.paragraphs(), BODY_SIZE, BODY_LEADING);
         y -= 14;
       }
       return startPage;
     }
 
-    private void writeParagraph(String text, float size, float leading, boolean centered)
+    private void writeParagraphs(List<String> paragraphs, float size, float leading)
         throws IOException {
-      for (String line : wrap(text, size)) {
-        if (y - leading < MARGIN_BOTTOM) {
-          newPage();
+      for (int index = 0; index < paragraphs.size(); index++) {
+        boolean brokeOnLastLine =
+            writeParagraph(paragraphs.get(index), size, leading, false);
+        if (index < paragraphs.size() - 1 && !brokeOnLastLine) {
+          addParagraphGap();
         }
-        float x = centered ? (PAGE_W - textWidth(line, size)) / 2 : MARGIN_LEFT;
-        y -= leading;
-        stream.beginText();
-        stream.setFont(font, size);
-        stream.newLineAtOffset(x, y);
-        stream.showText(line);
-        stream.endText();
       }
+    }
+
+    private void addParagraphGap() {
+      if (y > MARGIN_BOTTOM) {
+        y -= PARAGRAPH_GAP;
+      }
+    }
+
+    /**
+     * 写入一个段落并返回「最后一行是否恰好触发换页」。段内逻辑换行保留为正常行距，
+     * 段间距只由 {@link #writeParagraphs} 在段落之间追加。
+     */
+    private boolean writeParagraph(String text, float size, float leading, boolean centered)
+        throws IOException {
+      String[] logicalLines = (text == null ? "" : text).split("\\r\\n|\\r|\\n", -1);
+      boolean lastLineBrokePage = false;
+      for (String logicalLine : logicalLines) {
+        for (String line : wrap(logicalLine, size)) {
+          lastLineBrokePage = false;
+          if (y - leading < MARGIN_BOTTOM) {
+            newPage();
+            lastLineBrokePage = true;
+          }
+          y -= leading;
+          if (line.isEmpty()) {
+            continue;
+          }
+          float x = centered ? (PAGE_W - textWidth(line, size)) / 2 : MARGIN_LEFT;
+          drawText(line, size, x);
+        }
+      }
+      return lastLineBrokePage;
+    }
+
+    private void drawText(String line, float size, float x) throws IOException {
+      stream.beginText();
+      stream.setFont(font, size);
+      stream.newLineAtOffset(x, y);
+      stream.showText(line);
+      stream.endText();
     }
 
     private List<String> wrap(String text, float size) throws IOException {
