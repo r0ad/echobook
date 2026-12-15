@@ -36,7 +36,9 @@ test('讲述页照片：带认证取回并实际解码，刷新后仍在，且�
   const failedResponses: string[] = []
   page.on('response', (response) => {
     const url = new URL(response.url())
-    if (response.status() >= 400) failedResponses.push(`${response.status()} ${url.pathname}`)
+    if (response.status() >= 400 && url.pathname !== '/favicon.ico') {
+      failedResponses.push(`${response.status()} ${url.pathname}`)
+    }
     if (response.request().method() === 'GET' && /^\/api\/v1\/assets\/[^/]+$/.test(url.pathname)) {
       assetGets.push({
         status: response.status(),
@@ -70,8 +72,12 @@ test('讲述页照片：带认证取回并实际解码，刷新后仍在，且�
   expect(assetGets.every((item) => item.status === 200)).toBe(true)
   expect(assetGets.every((item) => item.authorization.startsWith('Bearer '))).toBe(true)
   expect(
-    // favicon.ico 的 404 是现有静态资源的独立问题，不属于照片链路的网络失败。
+    // favicon.ico 的 404 是现有独立静态资源问题，不属于照片链路的网络失败。
     consoleErrors.filter((text) => !text.includes('/favicon.ico')),
+    '页面出现照片链路相关的 console error',
+  ).toEqual([])
+  expect(
+    failedResponses,
     `页面收到失败响应：${failedResponses.join(', ')}`,
   ).toEqual([])
 
@@ -127,4 +133,91 @@ test('上传成功但缩略图取回失败：显示可读错误、不提示成�
   await expect.poll(() => imageDecoded(page)).toBe(true)
   await expect(page.getByTestId('photo-error')).toHaveCount(0)
   await expect(page.locator('.photo-strip figcaption')).toContainText('photo.png')
+})
+
+test('照片列表暂时失败时，书的标题和已有篇目仍然可见', async ({ page }) => {
+  const bookId = await createBookInUi(page, '照片列表故障回归')
+  const storyText = '照片列表故障时，这段带着雨声的讲述也应该留在书页上。'
+  await page.getByTestId('story-input').fill(storyText)
+  await page.getByTestId('save-story').click()
+  await expect(page.getByTestId('story-item')).toHaveCount(1)
+
+  const listPattern = `**/api/v1/books/${bookId}/assets`
+  await page.route(listPattern, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue()
+      return
+    }
+    await route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 'EB-50000',
+        message: '照片列表暂时不可用',
+        data: null,
+        requestId: 'req-list-failed',
+      }),
+    })
+  })
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: /^照片列表故障回归/ })).toBeVisible()
+  await expect(page.getByTestId('story-item')).toHaveCount(1)
+  await expect(page.getByTestId('story-item')).toContainText(storyText)
+  await expect(page.getByTestId('story-input')).toBeVisible()
+  await expect(page.getByTestId('photo-error')).toBeVisible()
+  await expect(page.getByTestId('photo-error')).toContainText('照片列表暂时无法加载，请刷新页面重试。')
+  await page.unroute(listPattern)
+})
+
+test('离开讲述页时，在途照片列表不会在卸载后重建不可回收的对象 URL', async ({ page }) => {
+  const photo = path.join(process.cwd(), 'e2e', 'fixtures', 'photo.png')
+  await createBookInUi(page, '照片卸载回归')
+  await page.getByTestId('photo-input').setInputFiles(photo)
+  await expect.poll(() => imageDecoded(page)).toBe(true)
+
+  await page.evaluate(() => {
+    const active = new Set<string>()
+    const create = URL.createObjectURL.bind(URL)
+    const revoke = URL.revokeObjectURL.bind(URL)
+    URL.createObjectURL = (blob: Blob) => {
+      const url = create(blob)
+      active.add(url)
+      return url
+    }
+    URL.revokeObjectURL = (url: string) => {
+      active.delete(url)
+      revoke(url)
+    }
+    ;(window as unknown as { __activePhotoUrls: Set<string> }).__activePhotoUrls = active
+  })
+
+  // 客户端路由返回书架：旧页面卸载时，已显示照片的对象 URL 应全部回收。
+  await page.getByRole('link', { name: '书架' }).first().click()
+  await expect(page).toHaveURL(/\/#?\/?$/)
+  await expect(page.getByTestId('book-card').first()).toBeVisible()
+  expect(
+    await page.evaluate(() => (window as unknown as { __activePhotoUrls: Set<string> }).__activePhotoUrls.size),
+  ).toBe(0)
+
+  let markListSeen: () => void = () => undefined
+  const listSeen = new Promise<void>((resolve) => {
+    markListSeen = resolve
+  })
+  await page.route('**/api/v1/books/*/assets', async (route) => {
+    if (route.request().method() === 'GET') {
+      markListSeen()
+      await new Promise((resolve) => setTimeout(resolve, 700))
+    }
+    await route.continue()
+  })
+
+  await page.getByTestId('book-card').filter({ hasText: '照片卸载回归' }).first().click()
+  await listSeen
+  await page.getByRole('link', { name: '书架' }).first().click()
+  await expect(page).toHaveURL(/\/#?\/?$/)
+  await page.waitForTimeout(1300)
+  expect(
+    await page.evaluate(() => (window as unknown as { __activePhotoUrls: Set<string> }).__activePhotoUrls.size),
+  ).toBe(0)
 })

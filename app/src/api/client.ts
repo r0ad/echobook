@@ -212,7 +212,20 @@ export const api = {
 
   /** 照片字节接口需要 Bearer 鉴权，不能直接塞进 <img src>。 */
   assetBlob: async (path: string): Promise<Blob> => {
-    const response = await fetch(path.startsWith('http') ? path : `${apiBaseUrl()}${path}`, {
+    if (!path.startsWith('/') || path.startsWith('//')) {
+      throw new ApiError('照片地址必须是同源 API 路径', 'EB-40001', 0, '')
+    }
+    const base = apiBaseUrl()
+    const fallbackOrigin = 'http://localhost'
+    const pageOrigin =
+      typeof window !== 'undefined' && window.location ? window.location.origin : fallbackOrigin
+    const baseUrl = new URL(base || pageOrigin)
+    const target = new URL(`${base}${path}`, baseUrl)
+    if (target.origin !== baseUrl.origin) {
+      throw new ApiError('照片地址必须是同源 API 路径', 'EB-40001', 0, '')
+    }
+    const requestUrl = base ? target.toString() : `${target.pathname}${target.search}`
+    const response = await fetch(requestUrl, {
       headers: authHeaders(),
     })
     if (!response.ok) {
@@ -295,7 +308,6 @@ export const api = {
     return { blob: await response.blob(), pages }
   },
 
-  assetUrl: (path: string) => (path.startsWith('http') ? path : `${apiBaseUrl()}${path}`),
 }
 
 export interface StreamHandlers {

@@ -100,6 +100,23 @@ describe('assetBlob', () => {
     expect(dispatchEvent).toHaveBeenCalledTimes(1)
     expect(dispatchEvent.mock.calls[0][0].type).toBe('echobook:unauthorized')
   })
+
+  it('never sends the token to a cross-origin or absolute asset URL', async () => {
+    stubToken()
+    const fetchSpy = vi.fn()
+    globalThis.fetch = fetchSpy as unknown as typeof fetch
+    const { api } = await import('./client')
+
+    for (const url of ['https://evil.example/a.png', '//evil.example/a.png', '/\\evil.example/a.png']) {
+      await expect(api.assetBlob(url)).rejects.toMatchObject({ code: 'EB-40001' })
+    }
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('no longer exposes a bare asset URL helper', async () => {
+    const { api } = await import('./client')
+    expect('assetUrl' in api).toBe(false)
+  })
 })
 
 describe('draft revision and final selection api', () => {
