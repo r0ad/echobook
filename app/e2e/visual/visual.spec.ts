@@ -47,6 +47,17 @@ const DRAFT = {
   ],
 }
 
+const FINAL = {
+  storyId: STORY.id,
+  confirmed: true,
+  source: 'DRAFT',
+  draftId: DRAFT.id,
+  draftVersion: 1,
+  revision: 1,
+  confirmedBy: 'u-visual',
+  confirmedAt: '2024-03-03T08:00:00Z',
+}
+
 const OUTLINE = {
   bookId: BOOK.id,
   version: 1,
@@ -75,6 +86,9 @@ async function mockApi(page: Page) {
     }
     if (path === `/api/v1/books/${BOOK.id}/stories`) {
       return route.fulfill({ json: { code: '0', data: [STORY] } })
+    }
+    if (path === `/api/v1/books/${BOOK.id}/finals`) {
+      return route.fulfill({ json: { code: '0', data: [FINAL] } })
     }
     if (path === `/api/v1/books/${BOOK.id}/memories`) {
       return route.fulfill({ json: { code: '0', data: [MEMORY] } })

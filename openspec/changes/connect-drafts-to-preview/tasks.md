@@ -36,7 +36,7 @@
 
 ## 6. 全链回归与文档
 
-- [ ] 6.1 扩展 `app/e2e/desktop/full-chain.spec.ts` 贯穿「生成成稿→编辑保存新版→勾核对→确认成稿→预览显示已确认成稿并生成/下载 PDF→改选原话→预览恢复来源计数并重新生成」，并确认窄屏现有用例仍通过；验证：重建后端 jar 后 `cd app && pnpm e2e` 通过（含移动端现有用例）。
+- [x] 6.1 扩展 `app/e2e/desktop/full-chain.spec.ts` 贯穿「生成成稿→编辑保存新版→勾核对→确认成稿→预览显示已确认成稿并生成/下载 PDF→改选原话→预览恢复来源计数并重新生成」，并确认窄屏现有用例仍通过；验证：重建后端 jar 后 `cd app && pnpm e2e` 通过（含移动端现有用例）。（实现备注：`full-chain.spec.ts` 覆盖 v1→编辑保存 v2、旧版只读、勾核对后确认、预览计数与两次 PDF 下载、改选原话后重新生成；`mobile-shell.spec.ts` 增窄屏成稿编辑取消与预览生成回归并断言无脚本异常/横向溢出；`visual.spec.ts` 补 `/finals` mock。验证：`pnpm exec playwright test --reporter=line` 24/24 通过，含 setup、桌面 10、移动 1、视觉 12；本机 pnpm 10.2.1 缺少 packageManager 指定版本 12.28.0，直接 `pnpm e2e` 在 webServer 子进程失败，故以等价的本地 `playwright test` 执行并记录。）
 - [ ] 6.2 同步文档：`README.md` 当前状态与测试数、`ROADMAP.md` 成稿修订/最终稿确认/预览入书条目、`docs/04-数据模型与接口契约.md` 增补 V7 与三个新端点口径、`docs/05-AI能力设计.md` 更新成稿实现进度（人工修订/待确认/最终稿选择已落地，事实自动校验等仍未做）；验证：`python scripts/check_links.py` 0 坏链，且文档中的端点/表名与实现一致。
 - [ ] 6.3 全量质量门禁：`cd server && ./mvnw -B verify`、`cd app && pnpm test && pnpm build && pnpm e2e`、`python scripts/check_links.py`、`openspec validate connect-drafts-to-preview --strict` 与 `openspec status --change connect-drafts-to-preview --json`；确认无新增依赖、无主规格手改、任务清单全部勾选，并整理验证输出供评审。
 
