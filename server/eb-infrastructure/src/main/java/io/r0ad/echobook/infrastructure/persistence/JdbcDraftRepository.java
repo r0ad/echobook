@@ -9,12 +9,17 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class JdbcDraftRepository implements DraftRepository {
+
+  private static final String STORY_VERSION_CONSTRAINT = "uk_eb_draft_story_version";
 
   private final JdbcClient jdbc;
 
@@ -23,7 +28,28 @@ public class JdbcDraftRepository implements DraftRepository {
   }
 
   @Override
+  @Transactional
   public void save(Draft draft, List<DraftParagraph> paragraphs) {
+    insertDraft(draft);
+    insertParagraphs(paragraphs);
+  }
+
+  @Override
+  @Transactional
+  public boolean trySave(Draft draft, List<DraftParagraph> paragraphs) {
+    try {
+      insertDraft(draft);
+    } catch (DuplicateKeyException exception) {
+      if (isStoryVersionConflict(exception)) {
+        return false;
+      }
+      throw exception;
+    }
+    insertParagraphs(paragraphs);
+    return true;
+  }
+
+  private void insertDraft(Draft draft) {
     jdbc.sql(
             """
             INSERT INTO eb_draft (id, book_id, story_id, version, title, status, generated_by,
@@ -39,6 +65,9 @@ public class JdbcDraftRepository implements DraftRepository {
         .param("generatedBy", draft.generatedBy())
         .param("createdAt", Timestamp.from(draft.createdAt()))
         .update();
+  }
+
+  private void insertParagraphs(List<DraftParagraph> paragraphs) {
     for (DraftParagraph paragraph : paragraphs) {
       jdbc.sql(
               """
@@ -55,6 +84,17 @@ public class JdbcDraftRepository implements DraftRepository {
           .param("createdAt", Timestamp.from(paragraph.createdAt()))
           .update();
     }
+  }
+
+  private static boolean isStoryVersionConflict(DuplicateKeyException exception) {
+    for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+      String message = cause.getMessage();
+      if (message != null
+          && message.toLowerCase(Locale.ROOT).contains(STORY_VERSION_CONSTRAINT)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @Override
