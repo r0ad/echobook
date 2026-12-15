@@ -24,10 +24,10 @@ class PdfBoxPreviewRendererTest {
         List.of(
             new PreviewChapter("童年", "童年", List.of(
                 new PreviewStory("小时候，我跟着父亲去城南电影院",
-                    "小时候，我跟着父亲去城南电影院看电影，那天下着小雨。", 0))),
+                    List.of("小时候，我跟着父亲去城南电影院看电影，那天下着小雨。"), 0))),
             new PreviewChapter("职业", "职业", List.of(
                 new PreviewStory("进厂当了工人",
-                    "进厂当了工人，跟着师傅学车床，一干就是十年。", 0)))));
+                    List.of("进厂当了工人，跟着师傅学车床，一干就是十年。"), 0)))));
 
     PreviewResult result = new PdfBoxPreviewRenderer().render(book);
 

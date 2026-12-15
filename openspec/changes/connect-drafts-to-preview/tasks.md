@@ -23,7 +23,7 @@
 
 ## 4. 预览装配、段落排版与端到端
 
-- [ ] 4.1 将 `PreviewStory` 改为标题 + 段落列表，`PreviewService` 注入 `FinalSelectionService` 并以 `resolveForPreview` 装配每篇标题与段落；在 `ApplicationConfig` 注册 `StoryConfirmationRepository`、`FinalSelectionService` 及新 `PreviewService`，同步所有手工 new 的测试与调用点；扩展 `PreviewServiceTest` 验证确认草稿使用该版标题/全部段落、未确认/原话/确认原话使用原文、坏引用 `EB-40903`、仍先校验目录、渲染不改确认状态；验证：`cd server && ./mvnw -B -pl eb-application -am test -Dtest=PreviewServiceTest -Dsurefire.failIfNoSpecifiedTests=false`。
+- [x] 4.1 将 `PreviewStory` 改为标题 + 段落列表，`PreviewService` 注入 `FinalSelectionService` 并以 `resolveForPreview` 装配每篇标题与段落；在 `ApplicationConfig` 注册 `StoryConfirmationRepository`、`FinalSelectionService` 及新 `PreviewService`，同步所有手工 new 的测试与调用点；扩展 `PreviewServiceTest` 验证确认草稿使用该版标题/全部段落、未确认/原话/确认原话使用原文、坏引用 `EB-40903`、仍先校验目录、渲染不改确认状态；验证：`cd server && ./mvnw -B -pl eb-application -am test -Dtest=PreviewServiceTest -Dsurefire.failIfNoSpecifiedTests=false`。
 - [ ] 4.2 修改 `PdfBoxPreviewRenderer` 按段落写入：保留段内 `\r\n/\r/\n` 换行、空行与顺序，段间追加固定可辨识间距并在跨页时不在页首页尾画空距；扩展 `PdfBoxPreviewRendererTest` 以 `PDFTextStripper` 捕获 `TextPosition` 断言三段顺序与文本、段内换行保留、相邻段纵向间距大于段内行距、短段不并到同一行；验证：`cd server && ./mvnw -B -pl eb-infrastructure -am test -Dtest=PdfBoxPreviewRendererTest -Dsurefire.failIfNoSpecifiedTests=false`。
 - [ ] 4.3 扩展服务端 HTTP E2E：`DraftE2ETest` 覆盖生成→修订 v2→旧版仍可查；`PreviewE2ETest` 通过真实接口完成修订/确认 v2 后请求预览并用 PDFBox 提取文本断言标题与 v2 全部段落出现、v1/未确认特有内容不出现、切回原话后恢复原文、坏草稿引用返回 409 `EB-40903` 且响应非 PDF、仅预览不新增确认记录或改 revision；验证：`cd server && ./mvnw -B -pl eb-bootstrap -am test -Dtest="DraftE2ETest,PreviewE2ETest" -Dsurefire.failIfNoSpecifiedTests=false`。
 

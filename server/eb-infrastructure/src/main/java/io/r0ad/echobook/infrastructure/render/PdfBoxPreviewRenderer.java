@@ -154,7 +154,7 @@ public class PdfBoxPreviewRenderer implements PreviewRenderer {
         }
         writeParagraph(story.title(), 12, 18, false);
         y -= 2;
-        writeParagraph(story.body(), BODY_SIZE, BODY_LEADING, false);
+        writeParagraph(String.join("\n", story.paragraphs()), BODY_SIZE, BODY_LEADING, false);
         y -= 14;
       }
       return startPage;
