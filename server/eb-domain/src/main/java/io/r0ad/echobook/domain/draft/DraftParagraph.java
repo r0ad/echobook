@@ -55,9 +55,29 @@ public record DraftParagraph(
       boolean needsConfirmation,
       Instant createdAt) {
     String normalized = text == null ? "" : text.strip();
-    if (needsConfirmation && !normalized.endsWith(CONFIRMATION_MARK)) {
-      normalized = normalized + CONFIRMATION_MARK;
-    }
+    normalized = normalizeForConfirmation(normalized, needsConfirmation);
     return new DraftParagraph(id, draftId, orderNo, normalized, sourceQuote, needsConfirmation, createdAt);
+  }
+
+  /**
+   * 返回用于落盘的正文。无需核对时原样返回；需要核对时先去掉尾部所有空白与重复的
+   * {@value #CONFIRMATION_MARK}，再追加恰好一个标记，并在规范化后检查 2000 字上限。
+   */
+  public static String normalizeForConfirmation(String text, boolean needsConfirmation) {
+    if (!needsConfirmation) {
+      return text;
+    }
+    String normalized = text == null ? "" : text.strip();
+    while (normalized.endsWith(CONFIRMATION_MARK)) {
+      normalized =
+          normalized
+              .substring(0, normalized.length() - CONFIRMATION_MARK.length())
+              .stripTrailing();
+    }
+    String marked = normalized + CONFIRMATION_MARK;
+    if (marked.length() > MAX_TEXT_LENGTH) {
+      throw new IllegalArgumentException("段落最多 " + MAX_TEXT_LENGTH + " 个字");
+    }
+    return marked;
   }
 }
