@@ -9,9 +9,11 @@ import type {
   ConversationTurn,
   Draft,
   DraftVersion,
+  FinalStatus,
   Memory,
   Outline,
   PreviewResult,
+  ReviseDraftPayload,
   Story,
 } from './types'
 
@@ -244,6 +246,24 @@ export const api = {
   getDraft: (draftId: string) => request<Draft>(`/api/v1/drafts/${draftId}`),
 
   listDrafts: (storyId: string) => request<DraftVersion[]>(`/api/v1/stories/${storyId}/drafts`),
+
+  reviseDraft: (bookId: string, draftId: string, payload: ReviseDraftPayload) =>
+    request<Draft>(`/api/v1/books/${bookId}/drafts/${draftId}:revise`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  confirmFinal: (
+    bookId: string,
+    storyId: string,
+    payload: { source: 'ORIGINAL' } | { source: 'DRAFT'; draftId: string },
+  ) =>
+    request<FinalStatus>(`/api/v1/books/${bookId}/stories/${storyId}/final`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  listFinals: (bookId: string) => request<FinalStatus[]>(`/api/v1/books/${bookId}/finals`),
 
   generateOutline: (bookId: string) =>
     request<Outline>(`/api/v1/books/${bookId}/outline:generate`, { method: 'POST' }),
