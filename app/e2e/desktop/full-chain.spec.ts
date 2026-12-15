@@ -39,6 +39,18 @@ test('从界面走通：建书→讲述+照片→会话→记忆→成稿→目�
   const photo = path.join(process.cwd(), 'e2e', 'fixtures', 'photo.png')
   await page.getByTestId('photo-input').setInputFiles(photo)
   await expect(page.getByTestId('asset-thumb').first()).toBeVisible()
+  await expect
+    .poll(() =>
+      page
+        .getByTestId('asset-thumb')
+        .first()
+        .evaluate((node) => {
+          const image = node as HTMLImageElement
+          return image.complete && image.naturalWidth > 0
+        }),
+    )
+    .toBe(true)
+  await expect(page.getByTestId('photo-error')).toHaveCount(0)
 
   // 4. 会话追问（SSE 回放）
   await page.getByRole('link', { name: '会话' }).click()

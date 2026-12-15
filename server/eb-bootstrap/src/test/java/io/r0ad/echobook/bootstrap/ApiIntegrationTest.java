@@ -152,6 +152,55 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void listAssetsReturnsOnlyCurrentBookMetadataForMember() throws Exception {
+    String bookId = createBook("照片列表测试");
+    String otherBookId = createBook("另一本照片列表测试");
+    uploadAsset(bookId, "first.png", png(2, 3));
+    uploadAsset(bookId, "second.png", png(4, 5));
+    uploadAsset(otherBookId, "other.png", png(1, 1));
+
+    mockMvc
+        .perform(
+            get("/api/v1/books/" + bookId + "/assets")
+                .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.code").value("0"))
+        .andExpect(jsonPath("$.data.length()").value(2))
+        .andExpect(jsonPath("$.data[?(@.filename=='first.png')]").exists())
+        .andExpect(jsonPath("$.data[?(@.filename=='second.png')]").exists())
+        .andExpect(jsonPath("$.data[?(@.filename=='other.png')]").doesNotExist())
+        .andExpect(jsonPath("$.data[0].id").isNotEmpty())
+        .andExpect(jsonPath("$.data[0].bookId").value(bookId))
+        .andExpect(jsonPath("$.data[0].filename").isNotEmpty())
+        .andExpect(jsonPath("$.data[0].mime").value("image/png"))
+        .andExpect(jsonPath("$.data[0].size").isNumber())
+        .andExpect(jsonPath("$.data[0].width").isNumber())
+        .andExpect(jsonPath("$.data[0].height").isNumber())
+        .andExpect(jsonPath("$.data[0].url").value(org.hamcrest.Matchers.startsWith("/api/v1/assets/")))
+        .andExpect(jsonPath("$.data[0].storageKey").doesNotExist())
+        .andExpect(jsonPath("$.data[0].sha256").doesNotExist())
+        .andExpect(jsonPath("$.data[0].uploaderId").doesNotExist());
+  }
+
+  @Test
+  void listAssetsRejectsNonMemberAndAnonymous() throws Exception {
+    String bookId = createBook("照片权限测试");
+    uploadAsset(bookId, "private.png", png(1, 1));
+    String otherEmail = "photos-other-" + UUID.randomUUID() + "@echobook.local";
+    users.save(new User(UUID.randomUUID().toString(), otherEmail, "其他用户", Instant.now()));
+
+    mockMvc
+        .perform(get("/api/v1/books/" + bookId + "/assets").header("X-Demo-User", otherEmail))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("EB-40401"));
+
+    mockMvc
+        .perform(get("/api/v1/books/" + bookId + "/assets"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.data").doesNotExist());
+  }
+
+  @Test
   void oversizedUploadReturns413() throws Exception {
     String bookId = createBook("大文件测试");
     byte[] tooBig = new byte[10 * 1024 * 1024 + 1];
@@ -192,6 +241,18 @@ class ApiIntegrationTest {
         .path("data")
         .path("id")
         .asText();
+  }
+
+  private JsonNode uploadAsset(String bookId, String filename, byte[] png) throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(
+                multipart("/api/v1/books/" + bookId + "/assets")
+                    .file(new MockMultipartFile("file", filename, "image/png", png))
+                    .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+            .andExpect(status().isCreated())
+            .andReturn();
+    return objectMapper.readTree(result.getResponse().getContentAsString()).path("data");
   }
 
   private static byte[] png(int width, int height) throws Exception {

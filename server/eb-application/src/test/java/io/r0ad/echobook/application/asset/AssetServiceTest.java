@@ -10,7 +10,9 @@ import io.r0ad.echobook.common.ErrorCode;
 import io.r0ad.echobook.domain.asset.Asset;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import javax.imageio.ImageIO;
@@ -22,11 +24,12 @@ class AssetServiceTest {
   private InMemoryAssetRepository assets;
   private InMemoryAssetStorage storage;
   private AssetService service;
+  private InMemoryBookRepository books;
   private String bookId;
 
   @BeforeEach
   void setUp() {
-    InMemoryBookRepository books = new InMemoryBookRepository();
+    books = new InMemoryBookRepository();
     assets = new InMemoryAssetRepository();
     storage = new InMemoryAssetStorage();
     service = new AssetService(
@@ -84,6 +87,32 @@ class AssetServiceTest {
         .isEqualTo(ErrorCode.NOT_FOUND);
   }
 
+  @Test
+  void listsOnlyCurrentBookAssetsForMember() throws Exception {
+    Asset first = service.upload(bookId, "u1", "first.png", "image/png", png(1, 1));
+    Asset second = service.upload(bookId, "u1", "second.png", "image/png", png(2, 2));
+    String otherBookId = books.seed("另一本书", "u1").id();
+    service.upload(otherBookId, "u1", "other.png", "image/png", png(1, 1));
+
+    assertThat(service.listForMember(bookId, "u1"))
+        .extracting(Asset::id)
+        .containsExactlyInAnyOrder(first.id(), second.id());
+  }
+
+  @Test
+  void rejectsListingForNonMemberOrUnknownBook() throws Exception {
+    service.upload(bookId, "u1", "first.png", "image/png", png(1, 1));
+
+    assertThatThrownBy(() -> service.listForMember(bookId, "u2"))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+    assertThatThrownBy(() -> service.listForMember("missing-book", "u1"))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+  }
+
   private static byte[] png(int width, int height) throws Exception {
     BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
     ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -102,6 +131,17 @@ class AssetServiceTest {
     @Override
     public Optional<Asset> findById(String assetId) {
       return Optional.ofNullable(assets.get(assetId));
+    }
+
+    @Override
+    public List<Asset> findByBookId(String bookId) {
+      return assets.values().stream()
+          .filter(asset -> asset.bookId().equals(bookId))
+          .sorted(
+              Comparator.comparing(Asset::createdAt)
+                  .reversed()
+                  .thenComparing(Asset::id, Comparator.reverseOrder()))
+          .toList();
     }
   }
 

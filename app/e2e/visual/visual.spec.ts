@@ -87,6 +87,9 @@ async function mockApi(page: Page) {
     if (path === `/api/v1/books/${BOOK.id}/stories`) {
       return route.fulfill({ json: { code: '0', data: [STORY] } })
     }
+    if (path === `/api/v1/books/${BOOK.id}/assets`) {
+      return route.fulfill({ json: { code: '0', data: [] } })
+    }
     if (path === `/api/v1/books/${BOOK.id}/finals`) {
       return route.fulfill({ json: { code: '0', data: [FINAL] } })
     }

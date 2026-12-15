@@ -14,6 +14,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -85,6 +86,11 @@ public class AssetService {
         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "照片不存在"));
     books.requireMember(asset.bookId(), userId);
     return asset;
+  }
+
+  public List<Asset> listForMember(String bookId, String userId) {
+    books.requireMember(bookId, userId);
+    return assets.findByBookId(bookId);
   }
 
   public byte[] content(String assetId, String userId) {

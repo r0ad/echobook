@@ -208,6 +208,33 @@ export const api = {
     return body.data
   },
 
+  listAssets: (bookId: string) => request<Asset[]>(`/api/v1/books/${bookId}/assets`),
+
+  /** 照片字节接口需要 Bearer 鉴权，不能直接塞进 <img src>。 */
+  assetBlob: async (path: string): Promise<Blob> => {
+    if (!path.startsWith('/') || path.startsWith('//')) {
+      throw new ApiError('照片地址必须是同源 API 路径', 'EB-40001', 0, '')
+    }
+    const base = apiBaseUrl()
+    const fallbackOrigin = 'http://localhost'
+    const pageOrigin =
+      typeof window !== 'undefined' && window.location ? window.location.origin : fallbackOrigin
+    const baseUrl = new URL(base || pageOrigin)
+    const target = new URL(`${base}${path}`, baseUrl)
+    if (target.origin !== baseUrl.origin) {
+      throw new ApiError('照片地址必须是同源 API 路径', 'EB-40001', 0, '')
+    }
+    const requestUrl = base ? target.toString() : `${target.pathname}${target.search}`
+    const response = await fetch(requestUrl, {
+      headers: authHeaders(),
+    })
+    if (!response.ok) {
+      if (response.status === 401) handleUnauthorized()
+      throw await parseError(response)
+    }
+    return await response.blob()
+  },
+
   createConversation: (bookId: string) =>
     request<Conversation>(`/api/v1/books/${bookId}/conversations`, {
       method: 'POST',
@@ -281,7 +308,6 @@ export const api = {
     return { blob: await response.blob(), pages }
   },
 
-  assetUrl: (path: string) => (path.startsWith('http') ? path : `${apiBaseUrl()}${path}`),
 }
 
 export interface StreamHandlers {

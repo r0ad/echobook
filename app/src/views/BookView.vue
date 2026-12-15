@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '../api/client'
@@ -7,32 +7,134 @@ import type { Asset, Book, Story } from '../api/types'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 
+interface PhotoItem {
+  asset: Asset
+  objectUrl: string | null
+  state: 'loading' | 'ready' | 'failed'
+}
+
 const route = useRoute()
 const router = useRouter()
 const bookId = computed(() => route.params.bookId as string)
 
 const book = ref<Book | null>(null)
 const stories = ref<Story[]>([])
-const assets = ref<Asset[]>([])
+const photos = ref<PhotoItem[]>([])
+const photoError = ref('')
+const photosListLoading = ref(false)
 const content = ref('')
 const loading = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
 const error = ref('')
+let disposed = false
+let loadGeneration = 0
 
 const count = computed(() => content.value.replace(/\s/g, '').length)
 const canSave = computed(() => count.value >= 20 && !saving.value)
 
-async function load() {
-  loading.value = true
-  error.value = ''
+function releasePhoto(photo: PhotoItem) {
+  if (photo.objectUrl) {
+    URL.revokeObjectURL(photo.objectUrl)
+    photo.objectUrl = null
+  }
+}
+
+function releasePhotos() {
+  photos.value.forEach(releasePhoto)
+  photos.value = []
+}
+
+function probeImage(url: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    image.onload = () => resolve()
+    image.onerror = () => reject(new Error('图片无法解码'))
+    image.src = url
+  })
+}
+
+function isStale(photo: PhotoItem, generation: number) {
+  return disposed || generation !== loadGeneration || !photos.value.includes(photo)
+}
+
+async function loadPhoto(photo: PhotoItem, generation = loadGeneration): Promise<Error | null> {
+  if (isStale(photo, generation)) return new Error('照片已不在当前页面')
+  releasePhoto(photo)
+  photo.state = 'loading'
+  let createdUrl = ''
   try {
-    book.value = await api.getBook(bookId.value)
-    stories.value = await api.listStories(bookId.value)
+    const blob = await api.assetBlob(photo.asset.url)
+    if (isStale(photo, generation)) return new Error('照片已不在当前页面')
+    createdUrl = URL.createObjectURL(blob)
+    await probeImage(createdUrl)
+    if (isStale(photo, generation)) {
+      URL.revokeObjectURL(createdUrl)
+      createdUrl = ''
+      return new Error('照片已不在当前页面')
+    }
+    photo.objectUrl = createdUrl
+    createdUrl = ''
+    photo.state = 'ready'
+    return null
   } catch (e) {
+    if (createdUrl) {
+      URL.revokeObjectURL(createdUrl)
+      createdUrl = ''
+    }
+    if (!isStale(photo, generation)) {
+      photo.objectUrl = null
+      photo.state = 'failed'
+    }
+    return e instanceof Error ? e : new Error('图片无法解码')
+  }
+}
+
+async function load() {
+  const generation = ++loadGeneration
+  loading.value = true
+  photosListLoading.value = true
+  error.value = ''
+  photoError.value = ''
+  releasePhotos()
+  try {
+    const [loadedBook, loadedStories] = await Promise.all([
+      api.getBook(bookId.value),
+      api.listStories(bookId.value),
+    ])
+    if (disposed || generation !== loadGeneration) return
+    book.value = loadedBook
+    stories.value = loadedStories
+  } catch (e) {
+    if (disposed || generation !== loadGeneration) return
     error.value = (e as Error).message
+    photosListLoading.value = false
+    return
   } finally {
-    loading.value = false
+    if (!disposed && generation === loadGeneration) loading.value = false
+  }
+
+  let loadedAssets: Asset[]
+  try {
+    const assets = await api.listAssets(bookId.value)
+    if (disposed || generation !== loadGeneration) return
+    if (!Array.isArray(assets)) throw new Error('照片列表格式错误')
+    loadedAssets = assets
+  } catch {
+    if (disposed || generation !== loadGeneration) return
+    photoError.value = '照片列表暂时无法加载，请刷新页面重试。'
+    return
+  } finally {
+    if (!disposed && generation === loadGeneration) photosListLoading.value = false
+  }
+
+  const items: PhotoItem[] = loadedAssets.map((asset) => ({ asset, objectUrl: null, state: 'loading' }))
+  photos.value = items
+  // 必须从 photos.value 取回响应式代理再改状态，直接改原始 items 不会触发模板重绘。
+  const results = await Promise.all(photos.value.map((photo) => loadPhoto(photo, generation)))
+  if (disposed || generation !== loadGeneration) return
+  if (results.some((failure) => failure !== null) && photos.value.some((photo) => photo.state === 'failed')) {
+    photoError.value = '有照片暂时无法显示，请刷新页面重试。'
   }
 }
 
@@ -55,19 +157,39 @@ async function save() {
 async function onFile(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
-  if (!file) return
+  if (!file || photosListLoading.value) return
+  const generation = loadGeneration
   uploading.value = true
   error.value = ''
   try {
     const asset = await api.uploadAsset(bookId.value, file)
-    assets.value = [asset, ...assets.value]
+    if (disposed || generation !== loadGeneration) return
+    const photo: PhotoItem = { asset, objectUrl: null, state: 'loading' }
+    photos.value = [photo, ...photos.value]
+    const failure = await loadPhoto(photos.value[0], generation)
+    if (disposed || generation !== loadGeneration) return
+    if (failure) {
+      photoError.value = '照片加载失败，请刷新页面重试。'
+      error.value = `照片已保存，但缩略图加载失败：${failure.message}`
+      return
+    }
+    photoError.value = photos.value.some((item) => item.state === 'failed')
+      ? '有照片暂时无法显示，请刷新页面重试。'
+      : ''
     ElMessage.success('照片已上传')
   } catch (e) {
+    if (disposed || generation !== loadGeneration) return
     error.value = (e as Error).message
   } finally {
     uploading.value = false
     input.value = ''
   }
+}
+
+function onPhotoError(photo: PhotoItem) {
+  releasePhoto(photo)
+  photo.state = 'failed'
+  photoError.value = '有照片暂时无法显示，请刷新页面重试。'
 }
 
 async function extract(story: Story) {
@@ -86,6 +208,11 @@ function when(iso: string) {
 }
 
 onMounted(load)
+onBeforeUnmount(() => {
+  disposed = true
+  loadGeneration += 1
+  releasePhotos()
+})
 </script>
 
 <template>
@@ -134,17 +261,36 @@ onMounted(load)
                 <h2>照片</h2>
                 <p class="card-hint">一张老照片，常常比一段话更能把人带回那个下午。</p>
               </div>
-              <label class="el-button el-button--small" :class="{ 'is-loading': uploading }">
-                <input data-testid="photo-input" type="file" accept="image/jpeg,image/png" style="display: none" @change="onFile" />
+              <label class="el-button el-button--small" :class="{ 'is-loading': uploading, 'is-disabled': photosListLoading }">
+                <input
+                  data-testid="photo-input"
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  :disabled="photosListLoading || uploading"
+                  style="display: none"
+                  @change="onFile"
+                />
                 加一张照片
               </label>
             </div>
-            <div v-if="assets.length" class="photo-strip">
-              <figure v-for="asset in assets" :key="asset.id">
-                <img :src="api.assetUrl(asset.url)" :alt="asset.filename" data-testid="asset-thumb" />
-                <figcaption>{{ asset.filename }}</figcaption>
+            <el-alert v-if="photoError" class="photo-error" data-testid="photo-error" type="warning" :title="photoError" :closable="false" show-icon />
+            <div v-if="photos.length" class="photo-strip">
+              <figure v-for="photo in photos" :key="photo.asset.id">
+                <img
+                  v-if="photo.objectUrl"
+                  :src="photo.objectUrl"
+                  :alt="photo.asset.filename"
+                  data-testid="asset-thumb"
+                  @error="onPhotoError(photo)"
+                />
+                <div v-else-if="photo.state === 'loading'" class="photo-loading" role="status" data-testid="asset-loading">
+                  加载中…
+                </div>
+                <div v-else class="photo-failed" role="status" data-testid="asset-failed">暂时无法显示</div>
+                <figcaption>{{ photo.asset.filename }}</figcaption>
               </figure>
             </div>
+            <p v-else-if="photosListLoading" class="muted" data-testid="photo-list-loading">正在加载照片…</p>
             <p v-else class="muted">P1 先支持 JPEG/PNG，单张不超过 10MB。</p>
           </div>
         </div>
