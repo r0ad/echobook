@@ -34,7 +34,7 @@
 
 - 服务端：`AssetServiceTest` 增加成员列表只返回本书、按仓库顺序、非成员/书不存在 404；`ApiIntegrationTest` 的 HTTP 集成用例覆盖未登录 401、成员上传后可列出元数据（不含内部字段）、另一用户非成员 404。使用现有 H2 + MockMvc 测试上下文，不加新依赖。
 - 前端：`client.test.ts` 测试 `assetBlob` 发出携带 Bearer 的请求并返回 Blob，以及 401 时触发 `echobook:unauthorized` 事件并抛错；`assetBlob` 非 2xx 抛 ApiError。组件行为由 Playwright 真实后端覆盖，避免 jsdom 中缺少 `URL.createObjectURL` 的脆弱单测。
-- E2E：新增 `app/e2e/desktop/story-photo.spec.ts`，通过真实服务器与前端上传 `e2e/fixtures/photo.png`，断言 `asset-thumb` 的 `naturalWidth > 0` 且提示「照片已上传」；`page.reload()` 后再次断言缩略图数量保持、`naturalWidth > 0`，且没有图片加载的 console error。另检查该账号另一本书（无照片）打开讲述页不显示这张照片（隔离可直接由服务端测试与同书路径覆盖）。更新 `full-chain.spec.ts` 增加 `naturalWidth > 0` 断言，避免原漏测继续存在。
+- E2E：新增 `app/e2e/desktop/story-photo.spec.ts`，通过真实服务器与前端上传 `e2e/fixtures/photo.png`，断言 `asset-thumb` 的 `complete`、`naturalWidth > 0`、`naturalHeight > 0` 且提示「照片已上传」，并确认图片 GET 为 200 且携带 Bearer；`page.reload()` 后再次断言缩略图数量保持、可实际解码、无 `photo-error`，且没有照片相关的 console error（排除既有 `/favicon.ico` 404 噪声）。另检查该账号另一本书（无照片）打开讲述页不显示这张照片。第二个用例拦截图片 GET 返回 503，验证上传成功但缩略图失败时显示 `photo-error`/失败占位、没有成功 toast 和破图 `<img>`，取消拦截刷新后恢复。更新 `full-chain.spec.ts` 增加 `naturalWidth > 0` 与无 `photo-error` 断言，避免原漏测继续存在。
 - 视觉 mock 更新后运行桌面/移动视觉回归（如有），并运行完整 `pnpm e2e`。
 
 ## 备选与取舍

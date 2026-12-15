@@ -16,11 +16,11 @@
   - RED/GREEN：`client.test.ts` 先写 `assetBlob` 用例并实际看到 `TypeError: api.assetBytes/api.assetBlob is not a function`（RED：2 failed | 8 passed），实现后 `pnpm exec vitest run src/api/client.test.ts` → 10 passed；总单测 `pnpm exec vitest run` → 5 files / 28 tests passed；`pnpm run build` → `vue-tsc --noEmit && vite build` 成功（仅原有 chunk 体积提示）。视觉 mock 补 `/books/b-visual/assets` 返回 `[]`，避免把 `{data:null}` 当数组。
   - Verify: 上述 28 tests / build 成功即证据；真实上传/刷新/解码由 1.3 Playwright 验证。
 
-- [ ] 1.3 Playwright 真实后端回归：缩略图解码成功且刷新后仍可见
-  - Files: 新增 `app/e2e/desktop/story-photo.spec.ts`；更新 `app/e2e/desktop/full-chain.spec.ts`（上传照片后增加 `naturalWidth > 0` 断言）；必要时补 `app/e2e/desktop/visual.spec.ts` 相关 mock。
-  - Interfaces: 测试走真实 UI `/#/books/{bookId}`，`setInputFiles('e2e/fixtures/photo.png')`，监听 console error 与照片接口；断言上传后 `[data-testid="asset-thumb"]` 数量 1、`naturalWidth > 0`、提示「照片已上传」；`page.reload()` 后数量仍 1 且 `naturalWidth > 0`，无 `Failed to load resource` 图片 401 日志。
-  - RED/GREEN：先写测试并让它在旧前端上失败（预期 `naturalWidth` 为 0 或刷新后缩略图数量 0；若旧前端未跑起来则先保证旧行为下断言失败），应用 1.1/1.2 修复后同一测试通过；再跑全量 `pnpm e2e` 通过，包含原有 full-chain、draft-final、preview-final、mobile、visual 用例。
-  - Verify: `pnpm e2e` 全绿；新增测试单独运行通过；记录通过数。
+- [x] 1.3 Playwright 真实后端回归：缩略图解码成功且刷新后仍可见
+  - Files: 新增 `app/e2e/desktop/story-photo.spec.ts`；更新 `app/e2e/desktop/full-chain.spec.ts`（上传照片后增加 `naturalWidth > 0` 与无 `photo-error` 断言）；`app/e2e/visual/visual.spec.ts` 的 mock 已在 1.2 补 `/books/b-visual/assets` → `[]`。
+  - Interfaces: 测试走真实 UI `/#/books/{bookId}`，`setInputFiles('e2e/fixtures/photo.png')`；断言上传后 `asset-thumb` 数量 1、`img.complete && naturalWidth > 0 && naturalHeight > 0`、提示「照片已上传」，并核对每次 `GET /api/v1/assets/{id}` 均 200 且带 `Authorization: Bearer`；`page.reload()` 后数量仍 1、实际解码成功、无 `photo-error`、无照片控制台错误；另检查同账号另一本书不显示这张照片。第二个用例拦截图片 GET 返回 503：上传成功后断言 `photo-error`/`asset-failed` 出现、不出现成功 toast、无破图 `<img>`，取消拦截刷新后恢复可解码缩略图。
+  - RED/GREEN：用旧主仓库服务（5173 + 18080）运行 `pnpm exec playwright test e2e/desktop/story-photo.spec.ts --project=desktop` → `2 failed | 1 passed`（成功路径在 `naturalWidth` 断言失败、失败路径找不到 `photo-error`）；停旧服务、构建当前工作树 jar 后用 `pnpm exec playwright test e2e/desktop/story-photo.spec.ts --project=desktop` → `3 passed`（含 setup）；修复测试自身后全量 `pnpm exec playwright test` → `26 passed (1.5m)`（1 setup + 12 visual + 12 desktop + 1 mobile），含 `full-chain` 真实照片解码断言。测试排除与本链路无关的既有 `/favicon.ico` 404 控制台噪声。
+  - Verify: 全量 E2E 26 passed；新增测试通过数、照片接口 200 + Bearer 断言均来自真实后端与浏览器。
 
 - [ ] 1.4 文档、全量验证与评审收尾
   - Files: `docs/04-数据模型与接口契约.md`（在 P1 讲述/照片接口说明处补充 `GET /books/{id}/assets` 的成员范围与返回字段）；`README.md`/`ROADMAP.md` 如行为说明受影响则同步；`openspec/changes/hotfix-story-photo-display/tasks.md`
