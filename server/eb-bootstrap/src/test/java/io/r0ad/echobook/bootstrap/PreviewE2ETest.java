@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 
 /** 真实 HTTP：建书 → 三条主题讲述 → 生成目录 → 渲染 PDF 预览 → 再渲染一次保持页数与文本一致。 */
@@ -27,6 +28,8 @@ class PreviewE2ETest {
   @LocalServerPort private int port;
 
   @Autowired private ObjectMapper objectMapper;
+
+  @Autowired private JdbcClient jdbc;
 
   private final HttpClient http =
       HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -96,18 +99,204 @@ class PreviewE2ETest {
         .isEqualTo("EB-40101");
   }
 
+  @Test
+  void confirmedDraftRevisionDrivesPdfAndSwitchBackToOriginalOrFailsClearly() throws Exception {
+    String bookId =
+        postJson(
+                "/api/v1/books",
+                "{\"title\":\"确认后的回忆\",\"subtitle\":\"口述回忆录\"}",
+                201)
+            .at("/data/id")
+            .asText();
+    String storyId =
+        postJson(
+                "/api/v1/books/" + bookId + "/stories",
+                "{\"content\":\"小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼，那是我最快乐的时光。\","
+                    + "\"status\":\"done\"}",
+                201)
+            .at("/data/id")
+            .asText();
+    postJson(
+        "/api/v1/books/" + bookId + "/stories",
+        "{\"content\":\"进厂当了工人，跟着师傅学车床，一干就是十年，后来还带过两个徒弟。\","
+            + "\"status\":\"done\"}",
+        201);
+    postJson(
+        "/api/v1/books/" + bookId + "/stories",
+        "{\"content\":\"母亲常说，做人要本分，不能占别人便宜，这句话我记了一辈子。\","
+            + "\"status\":\"done\"}",
+        201);
+    postJson("/api/v1/books/" + bookId + "/outline:generate", "", 200);
+
+    JsonNode generated =
+        postJson("/api/v1/stories/" + storyId + ":generate-draft", "", 200).at("/data");
+    String generatedTitle = generated.at("/title").asText();
+    String v1DraftId = generated.at("/id").asText();
+    assertThat(generatedTitle).isEqualTo("小时候，我跟着玩伴在田埂上放");
+    assertThat(v1DraftId).isNotBlank();
+
+    HttpResponse<byte[]> beforeConfirm = postPdf(bookId);
+    String beforeConfirmText = pdfText(beforeConfirm);
+    assertThat(beforeConfirmText)
+        .contains("放过牛")
+        .doesNotContain("田埂上的童年", "清清的河边", "直到今天还记得那阵风");
+    JsonNode finalsBeforeConfirm = getJson("/api/v1/books/" + bookId + "/finals", 200).at("/data");
+    assertThat(finalForStory(finalsBeforeConfirm, storyId).at("/confirmed").asBoolean()).isFalse();
+    assertThat(confirmationCount(bookId)).isZero();
+
+    JsonNode revised =
+        postJson(
+            "/api/v1/books/" + bookId + "/drafts/" + v1DraftId + ":revise",
+            "{\"baseVersion\":1,\"title\":\"田埂上的童年\",\"paragraphs\":["
+                + "{\"text\":\"小时候，我常常跟着玩伴在长长的田埂上放牛，还在清清的河边捉鱼。\","
+                + "\"sourceQuote\":\"跟着玩伴在田埂上放过牛\"},"
+                + "{\"text\":\"那是我最快乐的时光，直到今天还记得那阵风。\","
+                + "\"sourceQuote\":\"那是我最快乐的时光\"}]}",
+            200);
+    String v2DraftId = revised.at("/data/id").asText();
+    assertThat(revised.at("/data/version").asInt()).isEqualTo(2);
+    assertThat(v2DraftId).isNotEqualTo(v1DraftId);
+    assertThat(revised.at("/data/title").asText()).isEqualTo("田埂上的童年");
+
+    JsonNode confirmV2 =
+        putJson(
+            "/api/v1/books/" + bookId + "/stories/" + storyId + "/final",
+            "{\"source\":\"DRAFT\",\"draftId\":\"" + v2DraftId + "\"}",
+            200);
+    assertThat(confirmV2.at("/data/confirmed").asBoolean()).isTrue();
+    assertThat(confirmV2.at("/data/source").asText()).isEqualTo("DRAFT");
+    assertThat(confirmV2.at("/data/draftId").asText()).isEqualTo(v2DraftId);
+    assertThat(confirmV2.at("/data/draftVersion").asInt()).isEqualTo(2);
+    assertThat(confirmV2.at("/data/revision").asInt()).isEqualTo(1);
+
+    JsonNode finalsAfterConfirm =
+        getJson("/api/v1/books/" + bookId + "/finals", 200).at("/data");
+    String confirmedText = pdfText(postPdf(bookId));
+    assertThat(confirmedText)
+        .contains("田埂上的童年", "小时候，我常常跟着玩伴在长长的田埂上放牛", "清清的河边",
+            "直到今天还记得那阵风")
+        .doesNotContain("小时候，我跟着玩伴在田埂上放", "放过牛", "还在河边捉过鱼");
+    assertThat(getJson("/api/v1/books/" + bookId + "/finals", 200).at("/data"))
+        .isEqualTo(finalsAfterConfirm);
+    assertThat(confirmationCount(bookId)).isEqualTo(1);
+
+    JsonNode switchToOriginal =
+        putJson(
+            "/api/v1/books/" + bookId + "/stories/" + storyId + "/final",
+            "{\"source\":\"ORIGINAL\"}",
+            200);
+    assertThat(switchToOriginal.at("/data/source").asText()).isEqualTo("ORIGINAL");
+    assertThat(switchToOriginal.at("/data/revision").asInt()).isEqualTo(2);
+    JsonNode finalsAfterOriginal =
+        getJson("/api/v1/books/" + bookId + "/finals", 200).at("/data");
+
+    String restoredText = pdfText(postPdf(bookId));
+    assertThat(restoredText)
+        .contains("放过牛", "还在河边捉过鱼")
+        .doesNotContain("田埂上的童年", "清清的河边", "直到今天还记得那阵风");
+    assertThat(getJson("/api/v1/books/" + bookId + "/finals", 200).at("/data"))
+        .isEqualTo(finalsAfterOriginal);
+    assertThat(confirmationCount(bookId)).isEqualTo(2);
+    assertThat(confirmationMaxRevision(bookId)).isEqualTo(2);
+
+    JsonNode reconfirmV2 =
+        putJson(
+            "/api/v1/books/" + bookId + "/stories/" + storyId + "/final",
+            "{\"source\":\"DRAFT\",\"draftId\":\"" + v2DraftId + "\"}",
+            200);
+    assertThat(reconfirmV2.at("/data/revision").asInt()).isEqualTo(3);
+    assertThat(confirmationCount(bookId)).isEqualTo(3);
+    assertThat(confirmationMaxRevision(bookId)).isEqualTo(3);
+
+    jdbc.sql("DELETE FROM eb_draft_paragraph WHERE draft_id = :draftId")
+        .param("draftId", v2DraftId)
+        .update();
+    jdbc.sql("DELETE FROM eb_draft WHERE id = :draftId")
+        .param("draftId", v2DraftId)
+        .update();
+    HttpResponse<byte[]> unavailable = postPdf(bookId);
+    String unavailableType = unavailable.headers().firstValue("Content-Type").orElse("");
+    String unavailableBody = new String(unavailable.body(), StandardCharsets.UTF_8);
+    assertThat(unavailable.statusCode()).isEqualTo(409);
+    assertThat(unavailableType).doesNotContain("application/pdf");
+    assertThat(unavailableBody).doesNotStartWith("%PDF-");
+    assertThat(objectMapper.readTree(unavailableBody).at("/code").asText())
+        .isEqualTo("EB-40903");
+    assertThat(objectMapper.readTree(unavailableBody).at("/message").asText())
+        .contains("已确认的成稿暂不可用");
+    assertThat(confirmationCount(bookId)).isEqualTo(3);
+    assertThat(confirmationMaxRevision(bookId)).isEqualTo(3);
+  }
+
   private JsonNode postJson(String path, String body, int expectedStatus) throws Exception {
+    return sendJson("POST", path, body, expectedStatus);
+  }
+
+  private JsonNode putJson(String path, String body, int expectedStatus) throws Exception {
+    return sendJson("PUT", path, body, expectedStatus);
+  }
+
+  private JsonNode sendJson(String method, String path, String body, int expectedStatus)
+      throws Exception {
     HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
         .header("Content-Type", "application/json")
         .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL)
-        .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+        .method(method, HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
         .timeout(Duration.ofSeconds(15))
         .build();
     HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
     assertThat(response.statusCode())
-        .as("POST %s -> %s", path, response.body())
+        .as("%s %s -> %s", method, path, response.body())
         .isEqualTo(expectedStatus);
     return objectMapper.readTree(response.body());
+  }
+
+  private JsonNode getJson(String path, int expectedStatus) throws Exception {
+    HttpRequest request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL)
+            .GET()
+            .timeout(Duration.ofSeconds(15))
+            .build();
+    HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+    assertThat(response.statusCode())
+        .as("GET %s -> %s", path, response.body())
+        .isEqualTo(expectedStatus);
+    return objectMapper.readTree(response.body());
+  }
+
+  private String pdfText(HttpResponse<byte[]> response) throws Exception {
+    assertThat(response.statusCode()).isEqualTo(200);
+    assertThat(response.headers().firstValue("Content-Type").orElse(""))
+        .contains("application/pdf");
+    assertThat(new String(response.body(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+    try (PDDocument document = Loader.loadPDF(response.body())) {
+      return new PDFTextStripper().getText(document);
+    }
+  }
+
+  private JsonNode finalForStory(JsonNode finals, String storyId) {
+    for (JsonNode entry : finals) {
+      if (entry.at("/storyId").asText().equals(storyId)) {
+        return entry;
+      }
+    }
+    throw new AssertionError("未找到讲述的最终稿状态: " + storyId);
+  }
+
+  private int confirmationCount(String bookId) {
+    return jdbc.sql("SELECT COUNT(*) FROM eb_story_confirmation WHERE book_id = :bookId")
+        .param("bookId", bookId)
+        .query(Integer.class)
+        .single();
+  }
+
+  private int confirmationMaxRevision(String bookId) {
+    return jdbc.sql(
+            "SELECT COALESCE(MAX(revision), 0) FROM eb_story_confirmation WHERE book_id = :bookId")
+        .param("bookId", bookId)
+        .query(Integer.class)
+        .single();
   }
 
   private HttpResponse<byte[]> postPdf(String bookId) throws Exception {

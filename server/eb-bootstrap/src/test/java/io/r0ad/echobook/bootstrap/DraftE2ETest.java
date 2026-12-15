@@ -81,6 +81,85 @@ class DraftE2ETest {
   }
 
   @Test
+  void manualRevisionAppendsVersionAndKeepsOldVersionQueryable() throws Exception {
+    JsonNode book = post("/api/v1/books", "{\"title\":\"我的一生\"}", 201, DevLiteSeed.DEMO_EMAIL);
+    String bookId = book.at("/data/id").asText();
+    String storyId =
+        post(
+                "/api/v1/books/" + bookId + "/stories",
+                "{\"content\":\"" + CONTENT + "\",\"status\":\"done\"}",
+                201,
+                DevLiteSeed.DEMO_EMAIL)
+            .at("/data/id")
+            .asText();
+
+    JsonNode first =
+        post(
+                "/api/v1/stories/" + storyId + ":generate-draft",
+                "",
+                200,
+                DevLiteSeed.DEMO_EMAIL)
+            .at("/data");
+    String firstDraftId = first.at("/id").asText();
+    String originalTitle = first.at("/title").asText();
+
+    String reviseBody =
+        "{\"baseVersion\":1,\"title\":\"城南旧事（修订）\",\"paragraphs\":["
+            + "{\"text\":\"我小时候，最难忘的是跟父亲去城南电影院。\","
+            + "\"sourceQuote\":\"跟着父亲去城南电影院\"},"
+            + "{\"text\":\"那天下着小雨，我们提前到了。\","
+            + "\"sourceQuote\":\"那天下着小雨，我们提前到了。\"}]}";
+    JsonNode second =
+        post(
+                "/api/v1/books/" + bookId + "/drafts/" + firstDraftId + ":revise",
+                reviseBody,
+                200,
+                DevLiteSeed.DEMO_EMAIL)
+            .at("/data");
+    String secondDraftId = second.at("/id").asText();
+    assertThat(secondDraftId).isNotEqualTo(firstDraftId);
+    assertThat(second.at("/version").asInt()).isEqualTo(2);
+    assertThat(second.at("/title").asText()).isEqualTo("城南旧事（修订）");
+    assertThat(second.at("/paragraphs").size()).isEqualTo(2);
+    assertThat(second.at("/paragraphs/0/text").asText())
+        .isEqualTo("我小时候，最难忘的是跟父亲去城南电影院。[待确认]");
+    assertThat(second.at("/paragraphs/0/needsConfirmation").asBoolean()).isTrue();
+    assertThat(second.at("/paragraphs/0/sourceQuote").asText())
+        .isEqualTo("跟着父亲去城南电影院");
+
+    HttpResponse<String> old = get("/api/v1/drafts/" + firstDraftId);
+    assertThat(old.statusCode()).isEqualTo(200);
+    JsonNode oldData = objectMapper.readTree(old.body()).at("/data");
+    assertThat(oldData.at("/version").asInt()).isEqualTo(1);
+    assertThat(oldData.at("/title").asText()).isEqualTo(originalTitle);
+    assertThat(oldData.at("/paragraphs/0/text").asText())
+        .isNotEqualTo("我小时候，最难忘的是跟父亲去城南电影院。[待确认]");
+
+    HttpResponse<String> revised = get("/api/v1/drafts/" + secondDraftId);
+    assertThat(revised.statusCode()).isEqualTo(200);
+    assertThat(objectMapper.readTree(revised.body()).at("/data/version").asInt()).isEqualTo(2);
+
+    JsonNode versions =
+        objectMapper.readTree(get("/api/v1/stories/" + storyId + "/drafts").body()).at("/data");
+    assertThat(versions.size()).isEqualTo(2);
+    assertThat(versions.get(0).at("/version").asInt()).isEqualTo(2);
+    assertThat(versions.get(0).at("/title").asText()).isEqualTo("城南旧事（修订）");
+    assertThat(versions.get(1).at("/version").asInt()).isEqualTo(1);
+    assertThat(versions.get(1).at("/title").asText()).isEqualTo(originalTitle);
+
+    JsonNode conflict =
+        post(
+            "/api/v1/books/" + bookId + "/drafts/" + firstDraftId + ":revise",
+            reviseBody,
+            409,
+            DevLiteSeed.DEMO_EMAIL);
+    assertThat(conflict.at("/code").asText()).isEqualTo("EB-40902");
+    assertThat(
+            objectMapper.readTree(get("/api/v1/stories/" + storyId + "/drafts").body()).at("/data").size())
+        .isEqualTo(2);
+  }
+
+  @Test
   void unknownUserCannotGenerate() throws Exception {
     JsonNode response =
         post("/api/v1/stories/any:generate-draft", "", 401, "nobody@echobook.local");
