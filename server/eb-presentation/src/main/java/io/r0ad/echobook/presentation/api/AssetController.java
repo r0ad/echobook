@@ -9,6 +9,7 @@ import io.r0ad.echobook.domain.user.User;
 import io.r0ad.echobook.presentation.web.CurrentUserResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -58,5 +59,13 @@ public class AssetController {
         .cacheControl(CacheControl.noCache())
         .header("Content-Disposition", "inline; filename=\"" + asset.id() + "\"")
         .body(content);
+  }
+
+  @GetMapping("/api/v1/books/{bookId}/assets")
+  public ApiResponse<List<Views.AssetView>> list(
+      @PathVariable String bookId, HttpServletRequest request) {
+    User user = currentUser.resolve(request);
+    return ApiResponse.ok(
+        assets.listForMember(bookId, user.id()).stream().map(Views.AssetView::of).toList());
   }
 }

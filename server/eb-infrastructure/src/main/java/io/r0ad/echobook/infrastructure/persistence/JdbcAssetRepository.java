@@ -5,6 +5,7 @@ import io.r0ad.echobook.domain.asset.AssetRepository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -46,6 +47,15 @@ public class JdbcAssetRepository implements AssetRepository {
         .param("id", assetId)
         .query((rs, rowNum) -> map(rs))
         .optional();
+  }
+
+  @Override
+  public List<Asset> findByBookId(String bookId) {
+    return jdbc.sql(
+            "SELECT * FROM eb_asset WHERE book_id = :bookId ORDER BY created_at DESC, id DESC")
+        .param("bookId", bookId)
+        .query((rs, rowNum) -> map(rs))
+        .list();
   }
 
   private static Asset map(ResultSet rs) throws SQLException {
