@@ -146,6 +146,49 @@ class ConversationServiceTest {
   }
 
   @Test
+  void closingSessionStoresSummaryMadeOnlyFromUserWords() {
+    Conversation conversation = service.create("u1", bookId, null);
+    seedStory("小时候最难忘的是去城南电影院看露天电影，散场时天上都是星星。");
+    service.postMessage("u1", conversation.id(), "第一段");
+    service.postMessage("u1", conversation.id(), "第二段");
+    service.postMessage("u1", conversation.id(), "第三段");
+    ConversationTurn fourth = service.postMessage("u1", conversation.id(), "第四段");
+
+    assertThat(fourth.conversation().summary())
+        .isNotNull()
+        .contains("第一段")
+        .contains("第四段")
+        .doesNotContain("今天先到这");
+  }
+
+  @Test
+  void newSessionCarriesPreviousSummaryIntoPrompt() {
+    Conversation first = service.create("u1", bookId, null);
+    service.postMessage("u1", first.id(), "那年我十岁，住在城南");
+    Conversation paused = service.pause("u1", first.id());
+    assertThat(paused.summary()).contains("那年我十岁");
+
+    java.util.concurrent.atomic.AtomicReference<ReplyGenerator.Prompt> captured =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    ConversationService recording =
+        new ConversationService(
+            books,
+            stories,
+            conversations,
+            prompt -> {
+              captured.set(prompt);
+              return new ReplyGenerator.Reply("后来呢？", false, "stub");
+            },
+            CLOCK,
+            3);
+    Conversation second = recording.create("u1", bookId, null);
+
+    recording.postMessage("u1", second.id(), "后来搬去了城北");
+
+    assertThat(captured.get().priorSummary()).contains("那年我十岁");
+  }
+
+  @Test
   void openingMessageIsCreatedOnceAndReused() {
     Conversation conversation = service.create("u1", bookId, null);
 
@@ -313,6 +356,16 @@ class ConversationServiceTest {
           .filter(m -> m.conversationId().equals(conversationId))
           .filter(m -> m.role() == MessageRole.ASSISTANT)
           .reduce((a, b) -> b);
+    }
+
+    @Override
+    public java.util.Optional<Conversation> findLatestSummary(
+        String bookId, String excludeConversationId) {
+      return conversations.stream()
+          .filter(c -> c.bookId().equals(bookId))
+          .filter(c -> !c.id().equals(excludeConversationId))
+          .filter(c -> c.summary() != null && !c.summary().isBlank())
+          .max(java.util.Comparator.comparing(Conversation::updatedAt));
     }
   }
 }

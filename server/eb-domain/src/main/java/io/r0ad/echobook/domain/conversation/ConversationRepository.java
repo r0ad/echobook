@@ -17,4 +17,7 @@ public interface ConversationRepository {
   int countAssistantMessages(String conversationId);
 
   Optional<Message> findLastAssistantMessage(String conversationId);
+
+  /** 同一本书里最近一次留下摘要的其他会话，用于新会话续接。 */
+  Optional<Conversation> findLatestSummary(String bookId, String excludeConversationId);
 }

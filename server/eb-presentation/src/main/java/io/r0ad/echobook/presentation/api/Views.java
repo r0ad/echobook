@@ -85,6 +85,7 @@ public final class Views {
       String storytellerId,
       String state,
       String lastTurnId,
+      String summary,
       String createdAt,
       String updatedAt) {
     public static ConversationView of(Conversation conversation) {
@@ -94,6 +95,7 @@ public final class Views {
           conversation.storytellerId(),
           conversation.state().name().toLowerCase(),
           conversation.lastTurnId(),
+          conversation.summary(),
           conversation.createdAt().toString(),
           conversation.updatedAt().toString());
     }

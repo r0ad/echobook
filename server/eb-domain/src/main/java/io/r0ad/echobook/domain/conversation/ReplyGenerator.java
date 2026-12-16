@@ -14,11 +14,30 @@ public interface ReplyGenerator {
       List<String> recentStories,
       String userMessage,
       int replyIndex,
-      List<String> memoryContext) {
+      List<String> memoryContext,
+      String priorSummary) {
 
     public Prompt(
         String bookTitle, List<String> recentStories, String userMessage, int replyIndex) {
-      this(bookTitle, recentStories, userMessage, replyIndex, List.of());
+      this(bookTitle, recentStories, userMessage, replyIndex, List.of(), "");
+    }
+
+    public Prompt(
+        String bookTitle,
+        List<String> recentStories,
+        String userMessage,
+        int replyIndex,
+        List<String> memoryContext) {
+      this(bookTitle, recentStories, userMessage, replyIndex, memoryContext, "");
+    }
+
+    public Prompt(
+        String bookTitle,
+        List<String> recentStories,
+        String userMessage,
+        int replyIndex,
+        String priorSummary) {
+      this(bookTitle, recentStories, userMessage, replyIndex, List.of(), priorSummary);
     }
 
     public Prompt {
@@ -26,6 +45,7 @@ public interface ReplyGenerator {
       recentStories = recentStories == null ? List.of() : List.copyOf(recentStories);
       userMessage = userMessage == null ? "" : userMessage;
       memoryContext = memoryContext == null ? List.of() : List.copyOf(memoryContext);
+      priorSummary = priorSummary == null ? "" : priorSummary;
     }
   }
 

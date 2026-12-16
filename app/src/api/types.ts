@@ -34,6 +34,7 @@ export interface Conversation {
   storytellerId: string
   state: string
   lastTurnId: string | null
+  summary?: string | null
   createdAt: string
   updatedAt: string
 }
