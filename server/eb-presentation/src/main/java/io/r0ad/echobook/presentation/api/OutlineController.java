@@ -2,9 +2,13 @@ package io.r0ad.echobook.presentation.api;
 
 import io.r0ad.echobook.application.outline.OutlineService;
 import io.r0ad.echobook.common.ApiResponse;
+import io.r0ad.echobook.common.BusinessException;
+import io.r0ad.echobook.common.ErrorCode;
+import io.r0ad.echobook.domain.outline.OutlineTheme;
 import io.r0ad.echobook.presentation.web.CurrentUserResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,11 +53,26 @@ public class OutlineController {
       HttpServletRequest request) {
     String userId = currentUser.resolve(request).id();
     var edits = body == null || body.chapters() == null ? List.<OutlineService.ChapterEdit>of()
-        : body.chapters().stream().map(c -> new OutlineService.ChapterEdit(c.theme(), c.title())).toList();
-    return ApiResponse.ok(Views.OutlineView.of(outlines.revise(userId, bookId, edits)));
+        : body.chapters().stream()
+            .map(c -> c == null ? null
+                : new OutlineService.ChapterEdit(theme(c.theme()), c.title(), c.storyIds()))
+            .toList();
+    return ApiResponse.ok(Views.OutlineView.of(outlines.revise(userId, bookId, body == null ? null : body.baseVersion(), edits)));
   }
 
-  public record ReviseRequest(List<ChapterRequest> chapters) {}
+  private static OutlineTheme theme(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    try {
+      return OutlineTheme.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+    } catch (IllegalArgumentException e) {
+      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "未知的章节主题");
+    }
+  }
 
-  public record ChapterRequest(io.r0ad.echobook.domain.outline.OutlineTheme theme, String title) {}
+  public record ReviseRequest(Integer baseVersion, List<ChapterRequest> chapters) {}
+
+  public record ChapterRequest(
+      String theme, String title, List<String> storyIds) {}
 }

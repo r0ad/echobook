@@ -71,18 +71,90 @@ class OutlineE2ETest {
   }
 
   @Test
+  void membersCanReassignAndReorderStoriesWithoutRewritingOldVersions() throws Exception {
+    JsonNode book = post("/api/v1/books", "{\"title\":\"可以重新编排的回忆\"}", 201, DevLiteSeed.DEMO_EMAIL);
+    String bookId = book.at("/data/id").asText();
+    String firstChildhood = story(bookId, CHILDHOOD);
+    String secondChildhood = story(bookId, "小时候，我和姐姐在村口的小河边捉鱼，总舍不得回家。");
+    String career = story(bookId, CAREER);
+
+    JsonNode generated =
+        post("/api/v1/books/" + bookId + "/outline:generate", "", 200, DevLiteSeed.DEMO_EMAIL).at("/data");
+    assertThat(generated.at("/version").asInt()).isEqualTo(1);
+    assertThat(generated.at("/chapters/0/stories/0/id").asText()).isEqualTo(firstChildhood);
+    assertThat(generated.at("/chapters/0/stories/1/id").asText()).isEqualTo(secondChildhood);
+
+    String path = "/api/v1/books/" + bookId + "/outline";
+    String revisedPayload = """
+        {"baseVersion":1,"chapters":[
+          {"theme":"career","title":"我的工厂岁月","storyIds":["%s","%s"]},
+          {"theme":"childhood","title":"田埂上的童年","storyIds":["%s"]}
+        ]}
+        """.formatted(secondChildhood, career, firstChildhood);
+    HttpResponse<String> response = put(path, revisedPayload, DevLiteSeed.DEMO_EMAIL);
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    JsonNode revised = objectMapper.readTree(response.body()).at("/data");
+    assertThat(revised.at("/version").asInt()).isEqualTo(2);
+    assertThat(revised.at("/chapters/0/title").asText()).isEqualTo("我的工厂岁月");
+    assertThat(revised.at("/chapters/0/stories/0/id").asText()).isEqualTo(secondChildhood);
+    assertThat(revised.at("/chapters/0/stories/1/id").asText()).isEqualTo(career);
+    assertThat(revised.at("/chapters/1/title").asText()).isEqualTo("田埂上的童年");
+    assertThat(revised.at("/chapters/1/stories")).hasSize(1);
+    assertThat(revised.at("/chapters/1/stories/0/id").asText()).isEqualTo(firstChildhood);
+    assertThat(revised.at("/totalStories").asInt()).isEqualTo(3);
+
+    HttpResponse<String> old = get(path + "?version=1", DevLiteSeed.DEMO_EMAIL);
+    JsonNode oldView = objectMapper.readTree(old.body()).at("/data");
+    assertThat(oldView.at("/chapters/0/theme").asText()).isEqualTo("childhood");
+    assertThat(oldView.at("/chapters/0/stories/0/id").asText()).isEqualTo(firstChildhood);
+    assertThat(oldView.at("/chapters/0/stories/1/id").asText()).isEqualTo(secondChildhood);
+    assertThat(oldView.at("/chapters/1/stories/0/id").asText()).isEqualTo(career);
+
+    HttpResponse<String> stale = put(path, revisedPayload, DevLiteSeed.DEMO_EMAIL);
+    assertThat(stale.statusCode()).isEqualTo(409);
+    assertThat(objectMapper.readTree(stale.body()).at("/code").asText()).isEqualTo("EB-40904");
+
+    String duplicatePayload = """
+        {"baseVersion":2,"chapters":[
+          {"theme":"career","title":"我的工厂岁月","storyIds":["%s"]},
+          {"theme":"childhood","title":"田埂上的童年","storyIds":["%s"]}
+        ]}
+        """.formatted(firstChildhood, firstChildhood);
+    HttpResponse<String> invalid = put(path, duplicatePayload, DevLiteSeed.DEMO_EMAIL);
+    assertThat(invalid.statusCode()).isEqualTo(400);
+    assertThat(objectMapper.readTree(invalid.body()).at("/code").asText()).isEqualTo("EB-40001");
+
+    HttpResponse<String> stillLatest = get(path, DevLiteSeed.DEMO_EMAIL);
+    JsonNode latest = objectMapper.readTree(stillLatest.body()).at("/data");
+    assertThat(latest.at("/version").asInt()).isEqualTo(2);
+    assertThat(latest.at("/chapters/0/stories/0/id").asText()).isEqualTo(secondChildhood);
+    assertThat(latest.at("/chapters/1/stories/0/id").asText()).isEqualTo(firstChildhood);
+  }
+
+  @Test
   void unknownUserCannotGenerate() throws Exception {
     JsonNode response =
         post("/api/v1/books/any/outline:generate", "", 401, "nobody@echobook.local");
     assertThat(response.at("/code").asText()).isEqualTo("EB-40101");
   }
 
-  private void story(String bookId, String content) throws Exception {
-    post(
+  private String story(String bookId, String content) throws Exception {
+    return post(
         "/api/v1/books/" + bookId + "/stories",
         "{\"content\":\"" + content + "\",\"status\":\"done\"}",
         201,
-        DevLiteSeed.DEMO_EMAIL);
+        DevLiteSeed.DEMO_EMAIL).at("/data/id").asText();
+  }
+
+  private HttpResponse<String> put(String path, String body, String email) throws Exception {
+    HttpRequest request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .timeout(Duration.ofSeconds(15))
+            .header("Content-Type", "application/json")
+            .header("X-Demo-User", email)
+            .PUT(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+            .build();
+    return http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
   }
 
   private JsonNode post(String path, String body, int expected, String email) throws Exception {

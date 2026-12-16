@@ -1,11 +1,14 @@
 package io.r0ad.echobook.presentation.api;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,6 +25,7 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -90,6 +94,40 @@ class OutlineControllerTest {
     mockMvc.perform(get("/api/v1/books/b1/outline"))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("EB-40101"));
+  }
+
+  @Test
+  void reviseSubmitsBaseVersionAndStoryLayout() throws Exception {
+    when(service.revise(eq("u1"), eq("b1"), eq(1), anyList())).thenReturn(outline(2));
+
+    mockMvc.perform(put("/api/v1/books/b1/outline")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"baseVersion":1,"chapters":[
+                  {"theme":"childhood","title":"田埂上的童年","storyIds":["s1"]}
+                ]}
+                """))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.version").value(2));
+
+    verify(service).revise("u1", "b1", 1, List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CHILDHOOD, "田埂上的童年", List.of("s1"))));
+  }
+
+  @Test
+  void staleRevisionGetsConflict() throws Exception {
+    when(service.revise(eq("u1"), eq("b1"), eq(1), anyList()))
+        .thenThrow(new BusinessException(ErrorCode.OUTLINE_VERSION_CONFLICT, "目录已有更新版本，请重新载入"));
+
+    mockMvc.perform(put("/api/v1/books/b1/outline")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"baseVersion":1,"chapters":[
+                  {"theme":"childhood","title":"过期草稿","storyIds":["s1"]}
+                ]}
+                """))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("EB-40904"));
   }
 
   private Outline outline(int version) {
