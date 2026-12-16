@@ -52,6 +52,9 @@ function goTab(index: number) {
         <button class="icon-btn server-btn" type="button" title="后端地址" @click="emit('server')">
           服务器
         </button>
+        <router-link v-if="userName" class="icon-btn account-link" to="/account/activity">
+          安全记录
+        </router-link>
         <span v-if="userName" class="user-chip">{{ userName }}</span>
         <button
           v-if="userName"

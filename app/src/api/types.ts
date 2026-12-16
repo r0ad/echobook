@@ -219,6 +219,14 @@ export interface AccountDeletion {
   deletionDueAt: string
 }
 
+export interface AuditLogEntry {
+  id: number
+  action: string
+  target: string
+  detail: Record<string, string>
+  createdAt: string
+}
+
 export interface MetaInfo {
   app: string
   version: string

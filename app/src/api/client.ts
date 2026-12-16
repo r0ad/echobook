@@ -2,6 +2,7 @@ import type {
   AccountDeletion,
   MetaInfo,
   Asset,
+  AuditLogEntry,
   AuthSession,
   AuthUser,
   Book,
@@ -196,6 +197,8 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ email, password }) },
       false,
     ),
+  listAuditLogs: (limit = 50) =>
+    request<AuditLogEntry[]>(`/api/v1/audit-logs?limit=${encodeURIComponent(limit)}`),
 
   listBooks: () => request<Book[]>('/api/v1/books'),
 

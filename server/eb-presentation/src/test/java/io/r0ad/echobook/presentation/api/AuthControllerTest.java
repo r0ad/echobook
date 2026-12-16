@@ -2,6 +2,9 @@ package io.r0ad.echobook.presentation.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -84,9 +87,9 @@ class AuthControllerTest {
 
   @Test
   void loginReturnsTokenAndWrongPasswordIs401() throws Exception {
-    given(auth.login("demo@echobook.local", "password123"))
+    given(auth.login(eq("demo@echobook.local"), eq("password123"), anyString(), nullable(String.class)))
         .willReturn(new AuthenticatedUser(USER, new IssuedToken("jwt-2", NOW.plusSeconds(60))));
-    given(auth.login("demo@echobook.local", "wrong"))
+    given(auth.login(eq("demo@echobook.local"), eq("wrong"), anyString(), nullable(String.class)))
         .willThrow(new BusinessException(ErrorCode.UNAUTHENTICATED));
 
     mockMvc.perform(post("/api/v1/auth/login")

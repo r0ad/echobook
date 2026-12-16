@@ -35,8 +35,13 @@ public class AuthController {
   }
 
   @PostMapping("/login")
-  public ApiResponse<AuthView> login(@Valid @RequestBody LoginRequest request) {
-    return ApiResponse.ok(AuthView.of(auth.login(request.email(), request.password())));
+  public ApiResponse<AuthView> login(
+      @Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+    return ApiResponse.ok(AuthView.of(auth.login(
+        request.email(),
+        request.password(),
+        http.getRemoteAddr(),
+        http.getHeader("User-Agent"))));
   }
 
   @PostMapping("/logout")
