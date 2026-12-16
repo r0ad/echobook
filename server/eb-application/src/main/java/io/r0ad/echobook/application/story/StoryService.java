@@ -24,7 +24,7 @@ public class StoryService {
   }
 
   public Story add(String bookId, String userId, String content, StoryStatus status) {
-    books.requireMember(bookId, userId);
+    books.requireWriter(bookId, userId);
     String stripped = content == null ? "" : content.strip();
     int length = stripped.length();
     if (length < Story.MIN_CHARS) {

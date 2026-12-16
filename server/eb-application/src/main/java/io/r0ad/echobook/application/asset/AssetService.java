@@ -38,7 +38,7 @@ public class AssetService {
   }
 
   public Asset upload(String bookId, String userId, String filename, String mime, byte[] content) {
-    books.requireMember(bookId, userId);
+    books.requireWriter(bookId, userId);
     if (content == null || content.length == 0) {
       throw new BusinessException(ErrorCode.VALIDATION_FAILED, "文件为空");
     }

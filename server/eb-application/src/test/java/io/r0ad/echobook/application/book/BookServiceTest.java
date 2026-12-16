@@ -90,4 +90,21 @@ class BookServiceTest {
         .extracting(e -> ((BusinessException) e).errorCode())
         .isEqualTo(ErrorCode.FORBIDDEN);
   }
+
+  @Test
+  void readerIsReadOnlyWhileContributorsCanWrite() {
+    Book book = repository.seed("家书", "u1");
+    var now = java.time.Instant.parse("2026-11-25T03:00:00Z");
+    repository.addMember(new io.r0ad.echobook.domain.book.BookMember(
+        book.id(), "reader", io.r0ad.echobook.domain.book.MemberRole.READER, now));
+    repository.addMember(new io.r0ad.echobook.domain.book.BookMember(
+        book.id(), "storyteller", io.r0ad.echobook.domain.book.MemberRole.STORYTELLER, now));
+
+    assertThatThrownBy(() -> service.requireWriter(book.id(), "reader"))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.FORBIDDEN);
+    service.requireWriter(book.id(), "storyteller");
+    service.requireMember(book.id(), "reader");
+  }
 }

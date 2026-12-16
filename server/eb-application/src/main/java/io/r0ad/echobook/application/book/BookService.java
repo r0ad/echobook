@@ -61,6 +61,15 @@ public class BookService {
     }
   }
 
+  /** 读者只能查看；所有者、协作者与讲述者可以贡献和编辑本书内容。 */
+  public void requireWriter(String bookId, String userId) {
+    MemberRole role = books.roleOf(bookId, userId)
+        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "书不存在"));
+    if (role == MemberRole.READER) {
+      throw new BusinessException(ErrorCode.FORBIDDEN, "读者不能修改本书内容");
+    }
+  }
+
   public List<BookMember> listMembers(String bookId, String actorId) {
     requireMember(bookId, actorId);
     return books.listMembers(bookId);
