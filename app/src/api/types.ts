@@ -184,6 +184,12 @@ export interface Outline {
   gaps: string[]
 }
 
+export interface MemoryConflictGroup {
+  type: string
+  normalizedValue: string
+  memories: Memory[]
+}
+
 export interface PreviewResult {
   blob: Blob
   pages: number

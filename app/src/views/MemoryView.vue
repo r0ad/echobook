@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '../api/client'
-import type { Memory, Story } from '../api/types'
+import type { Memory, MemoryConflictGroup, Story } from '../api/types'
 import EmptyState from '../components/EmptyState.vue'
 import PageHeader from '../components/PageHeader.vue'
 
@@ -12,6 +12,7 @@ const bookId = computed(() => route.params.bookId as string)
 
 const stories = ref<Story[]>([])
 const memories = ref<Memory[]>([])
+const conflicts = ref<MemoryConflictGroup[]>([])
 const status = ref<'pending' | 'confirmed' | 'dismissed'>('pending')
 const loading = ref(false)
 const error = ref('')
@@ -28,6 +29,7 @@ async function load() {
   error.value = ''
   try {
     memories.value = await api.listMemories(bookId.value, status.value)
+    conflicts.value = await api.listMemoryConflicts(bookId.value)
   } catch (e) {
     error.value = (e as Error).message
   } finally {
@@ -68,6 +70,16 @@ async function dismiss(memory: Memory) {
 async function switchStatus(next: 'pending' | 'confirmed' | 'dismissed') {
   status.value = next
   await load()
+}
+
+async function resolve(memory: Memory) {
+  try {
+    await api.resolveMemoryConflict(memory.id)
+    ElMessage.success('已保留这条，冲突记忆已忽略')
+    await load()
+  } catch (e) {
+    error.value = (e as Error).message
+  }
 }
 
 onMounted(async () => {
@@ -112,6 +124,19 @@ onMounted(async () => {
           第 {{ stories.indexOf(story) + 1 }} 段
         </el-button>
         <span v-if="stories.length === 0" class="muted">还没有讲述，先去写一段。</span>
+      </div>
+    </div>
+
+    <div v-if="conflicts.length > 0" class="card" data-testid="memory-conflicts" style="margin-top: 16px">
+      <h2>发现 {{ conflicts.length }} 处记忆冲突</h2>
+      <p class="card-hint">同一件事有不同说法。请选择你认可的一条，其余会自动忽略；原话都会保留可查。</p>
+      <div v-for="(group, index) in conflicts" :key="`${group.type}-${group.normalizedValue}-${index}`" style="margin-top: 12px">
+        <p class="muted">{{ typeLabel[group.type.toLowerCase()] || group.type }} · {{ group.normalizedValue }}</p>
+        <article v-for="memory in group.memories" :key="memory.id" class="memory-card" style="margin-top: 8px">
+          <div class="memory-value">{{ memory.value }}</div>
+          <div class="quote"><span class="quote-label">原话</span> {{ memory.quote }}</div>
+          <el-button type="primary" size="small" :data-testid="`resolve-conflict-${memory.id}`" @click="resolve(memory)">保留这条</el-button>
+        </article>
       </div>
     </div>
 
