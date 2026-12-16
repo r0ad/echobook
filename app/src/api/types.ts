@@ -145,6 +145,21 @@ export interface DraftVersion {
 
 export type FinalSource = 'ORIGINAL' | 'DRAFT'
 
+export interface ShareLink {
+  id: string
+  url: string
+  expiresAt: string
+}
+
+export interface ShareLinkSummary {
+  id: string
+  draftId: string
+  draftTitle: string
+  createdAt: string
+  expiresAt: string
+  revokedAt: string | null
+}
+
 export interface FinalStatus {
   storyId: string
   confirmed: boolean

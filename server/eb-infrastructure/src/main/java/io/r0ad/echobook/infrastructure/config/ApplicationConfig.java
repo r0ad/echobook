@@ -17,6 +17,8 @@ import io.r0ad.echobook.application.outline.OutlineService;
 import io.r0ad.echobook.application.render.PreviewRenderer;
 import io.r0ad.echobook.application.render.PreviewService;
 import io.r0ad.echobook.application.story.StoryService;
+import io.r0ad.echobook.application.share.ShareLinkService;
+import io.r0ad.echobook.domain.share.ShareLinkRepository;
 import io.r0ad.echobook.domain.asset.AssetRepository;
 import io.r0ad.echobook.domain.asset.AssetStorage;
 import io.r0ad.echobook.domain.auth.PasswordHasher;
@@ -129,6 +131,12 @@ public class ApplicationConfig {
       StoryRepository stories,
       Clock clock) {
     return new GuestCaptureService(books, invites, stories, clock);
+  }
+
+  @Bean
+  public ShareLinkService shareLinkService(
+      BookService books, ShareLinkRepository links, Clock clock) {
+    return new ShareLinkService(books, links, clock);
   }
 
   @Bean

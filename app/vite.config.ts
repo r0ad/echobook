@@ -12,6 +12,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': { target: backend, changeOrigin: true },
+      '/s/': { target: backend, changeOrigin: true },
     },
   },
   preview: {
@@ -20,6 +21,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': { target: backend, changeOrigin: true },
+      '/s/': { target: backend, changeOrigin: true },
     },
   },
 })

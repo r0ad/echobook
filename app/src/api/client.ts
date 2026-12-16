@@ -20,6 +20,8 @@ import type {
   Outline,
   PreviewResult,
   PublicCaptureInvite,
+  ShareLink,
+  ShareLinkSummary,
   ReviseDraftPayload,
   Story,
   TrashedBook,
@@ -442,6 +444,17 @@ export const api = {
     }),
 
   listFinals: (bookId: string) => request<FinalStatus[]>(`/api/v1/books/${bookId}/finals`),
+
+  createShareLink: (bookId: string, draftId: string) =>
+    request<ShareLink>(`/api/v1/books/${bookId}/drafts/${draftId}/share-links`, {
+      method: 'POST',
+    }),
+  revokeShareLink: (bookId: string, id: string) =>
+    request<void>(`/api/v1/books/${bookId}/share-links/${id}`, {
+      method: 'DELETE',
+    }),
+  listShareLinks: (bookId: string) =>
+    request<ShareLinkSummary[]>(`/api/v1/books/${bookId}/share-links`),
 
   generateOutline: (bookId: string) =>
     request<Outline>(`/api/v1/books/${bookId}/outline:generate`, { method: 'POST' }),

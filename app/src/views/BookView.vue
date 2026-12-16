@@ -29,8 +29,6 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const bookId = computed(() => route.params.bookId as string)
-const isOwner = computed(() => Boolean(book.value && auth.user && book.value.ownerId === auth.user.id))
-
 const book = ref<Book | null>(null)
 const stories = ref<Story[]>([])
 const photos = ref<PhotoItem[]>([])
