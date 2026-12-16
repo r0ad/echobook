@@ -2,6 +2,7 @@ package io.r0ad.echobook.application.auth;
 
 import io.r0ad.echobook.common.BusinessException;
 import io.r0ad.echobook.common.ErrorCode;
+import io.r0ad.echobook.application.audit.AuditService;
 import io.r0ad.echobook.domain.auth.PasswordHasher;
 import io.r0ad.echobook.domain.auth.TokenService;
 import io.r0ad.echobook.domain.user.User;
@@ -10,7 +11,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -25,12 +28,15 @@ public class AuthService {
   private final UserRepository users;
   private final PasswordHasher hasher;
   private final TokenService tokens;
+  private final AuditService audits;
   private final Clock clock;
 
-  public AuthService(UserRepository users, PasswordHasher hasher, TokenService tokens, Clock clock) {
+  public AuthService(
+      UserRepository users, PasswordHasher hasher, TokenService tokens, AuditService audits, Clock clock) {
     this.users = Objects.requireNonNull(users);
     this.hasher = Objects.requireNonNull(hasher);
     this.tokens = Objects.requireNonNull(tokens);
+    this.audits = Objects.requireNonNull(audits);
     this.clock = Objects.requireNonNull(clock);
   }
 
@@ -59,13 +65,29 @@ public class AuthService {
   }
 
   public AuthenticatedUser login(String email, String password) {
+    return login(email, password, null, null);
+  }
+
+  /** 登录请求的地址与设备信息仅用于安全审计，不参与身份判断。 */
+  public AuthenticatedUser login(String email, String password, String ip, String userAgent) {
     String normalizedEmail = normalizeEmail(email);
-    User user = users.findByEmail(normalizedEmail)
-        .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED, "邮箱或密码不对"));
-    if (!user.hasPassword() || password == null || !hasher.matches(password, user.passwordHash())) {
+    Optional<User> found = users.findByEmail(normalizedEmail);
+    if (found.isEmpty()) {
+      audits.record(
+          "auth.login_failed", null, "account:unknown", ip, userAgent,
+          Map.of("reason", "invalid_credentials"));
       throw new BusinessException(ErrorCode.UNAUTHENTICATED, "邮箱或密码不对");
     }
-    return new AuthenticatedUser(user, tokens.issue(user));
+    User user = found.get();
+    if (!user.hasPassword() || password == null || !hasher.matches(password, user.passwordHash())) {
+      audits.record(
+          "auth.login_failed", user.id(), "user:" + user.id(), ip, userAgent,
+          Map.of("reason", "invalid_credentials"));
+      throw new BusinessException(ErrorCode.UNAUTHENTICATED, "邮箱或密码不对");
+    }
+    AuthenticatedUser authenticated = new AuthenticatedUser(user, tokens.issue(user));
+    audits.record("auth.login_succeeded", user.id(), "user:" + user.id(), ip, userAgent, Map.of());
+    return authenticated;
   }
 
   public User requireUser(String userId) {

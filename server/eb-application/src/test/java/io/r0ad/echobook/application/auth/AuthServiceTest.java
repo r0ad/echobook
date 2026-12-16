@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.r0ad.echobook.common.BusinessException;
 import io.r0ad.echobook.common.ErrorCode;
+import io.r0ad.echobook.application.audit.AuditService;
+import io.r0ad.echobook.domain.audit.AuditEvent;
+import io.r0ad.echobook.domain.audit.AuditLogRepository;
 import io.r0ad.echobook.domain.auth.IssuedToken;
 import io.r0ad.echobook.domain.auth.PasswordHasher;
 import io.r0ad.echobook.domain.auth.TokenService;
@@ -13,6 +16,8 @@ import io.r0ad.echobook.domain.user.User;
 import io.r0ad.echobook.domain.user.UserRepository;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -24,8 +29,14 @@ class AuthServiceTest {
   private final InMemoryUserRepository users = new InMemoryUserRepository();
   private final PasswordHasher hasher = new FakeHasher();
   private final TokenService tokens = new FakeTokens();
+  private final InMemoryAuditRepository audits = new InMemoryAuditRepository();
   private final AuthService service =
-      new AuthService(users, hasher, tokens, java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC));
+      new AuthService(
+          users,
+          hasher,
+          tokens,
+          new AuditService(audits, java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC)),
+          java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC));
 
   @Test
   void registerNormalizesEmailAndIssuesToken() {
@@ -91,6 +102,29 @@ class AuthServiceTest {
         .isEqualTo(ErrorCode.UNAUTHENTICATED);
   }
 
+  @Test
+  void loginAuditRecordsSuccessAndFailuresWithoutPasswords() {
+    var registered = service.register("demo@echobook.local", "password123", "演示用户");
+
+    service.login("demo@echobook.local", "password123", "192.0.2.8", "TestBrowser");
+    assertThatThrownBy(
+            () -> service.login("demo@echobook.local", "wrong-password", "192.0.2.8", "TestBrowser"))
+        .isInstanceOf(BusinessException.class);
+    assertThatThrownBy(
+            () -> service.login("nobody@echobook.local", "password123", "192.0.2.8", "TestBrowser"))
+        .isInstanceOf(BusinessException.class);
+
+    assertThat(audits.events).hasSize(3);
+    assertThat(audits.events)
+        .extracting(AuditEvent::action)
+        .containsExactly("auth.login_succeeded", "auth.login_failed", "auth.login_failed");
+    assertThat(audits.events.get(0).actorId()).isEqualTo(registered.user().id());
+    assertThat(audits.events.get(1).target()).isEqualTo("user:" + registered.user().id());
+    assertThat(audits.events.get(2).actorId()).isNull();
+    assertThat(audits.events.toString())
+        .doesNotContain("password123", "wrong-password", "demo@echobook.local", "nobody@");
+  }
+
   private static final class FakeHasher implements PasswordHasher {
     @Override
     public String hash(String rawPassword) {
@@ -131,6 +165,25 @@ class AuthServiceTest {
     @Override
     public void save(User user) {
       byEmail.put(user.email(), user);
+    }
+  }
+
+  private static final class InMemoryAuditRepository implements AuditLogRepository {
+    private final List<AuditEvent> events = new ArrayList<>();
+
+    @Override
+    public void append(AuditEvent event) {
+      events.add(event);
+    }
+
+    @Override
+    public List<AuditEvent> findVisibleTo(String userId, int limit) {
+      return List.of();
+    }
+
+    @Override
+    public int deleteBefore(Instant cutoff) {
+      return 0;
     }
   }
 }

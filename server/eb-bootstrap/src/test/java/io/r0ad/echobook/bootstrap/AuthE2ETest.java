@@ -90,6 +90,55 @@ class AuthE2ETest {
     assertThat(books.findValuesAsString("title")).contains("我的一生");
   }
 
+  @Test
+  void securityAuditListsOnlyOwnLoginHistoryAndNeverReturnsCredentials() throws Exception {
+    String suffix = Long.toString(System.nanoTime());
+    String email = "audit-" + suffix + "@example.com";
+    String otherEmail = "other-" + suffix + "@example.com";
+    JsonNode victim = post(
+        "/api/v1/auth/register",
+        "{\"email\":\"" + email + "\",\"password\":\"password123\",\"displayName\":\"Audit\"}",
+        201,
+        null);
+    String victimToken = victim.at("/data/token").asText();
+    String victimId = victim.at("/data/user/id").asText();
+    JsonNode other = post(
+        "/api/v1/auth/register",
+        "{\"email\":\"" + otherEmail + "\",\"password\":\"password123\",\"displayName\":\"Other\"}",
+        201,
+        null);
+    String otherToken = other.at("/data/token").asText();
+
+    post(
+        "/api/v1/auth/login",
+        "{\"email\":\"AUDIT-" + suffix + "@example.com\",\"password\":\"password123\"}",
+        200,
+        null);
+    post(
+        "/api/v1/auth/login",
+        "{\"email\":\"" + email + "\",\"password\":\"wrong-password\"}",
+        401,
+        null);
+
+    HttpResponse<String> raw = getRaw("/api/v1/audit-logs?limit=10", victimToken);
+    assertThat(raw.statusCode()).isEqualTo(200);
+    JsonNode logs = objectMapper.readTree(raw.body()).at("/data");
+    assertThat(logs.size()).isEqualTo(2);
+    assertThat(logs.findValuesAsString("action"))
+        .containsExactly("auth.login_failed", "auth.login_succeeded");
+    assertThat(logs.findValuesAsString("target")).allMatch(("user:" + victimId)::equals);
+    assertThat(logs.get(0).at("/detail/reason").asText()).isEqualTo("invalid_credentials");
+    assertThat(raw.body())
+        .doesNotContain(email, otherEmail, "password123", "wrong-password", "127.0.0.1")
+        .doesNotContain("userAgent", "user-agent", "\"ip\"", "actorId");
+
+    HttpResponse<String> otherLogs = getRaw("/api/v1/audit-logs", otherToken);
+    assertThat(otherLogs.statusCode()).isEqualTo(200);
+    assertThat(objectMapper.readTree(otherLogs.body()).at("/data").size()).isZero();
+
+    assertThat(getRaw("/api/v1/audit-logs", null).statusCode()).isEqualTo(401);
+  }
+
   private JsonNode post(String path, String body, int expected, String token) throws Exception {
     HttpResponse<String> response = postRaw(path, body, token, null, null);
     assertThat(response.statusCode()).as(response.body()).isEqualTo(expected);

@@ -2,6 +2,7 @@ package io.r0ad.echobook.infrastructure.config;
 
 import io.r0ad.echobook.application.asset.AssetService;
 import io.r0ad.echobook.application.auth.AuthService;
+import io.r0ad.echobook.application.audit.AuditService;
 import io.r0ad.echobook.application.book.BookService;
 import io.r0ad.echobook.application.conversation.ConversationService;
 import io.r0ad.echobook.application.draft.DraftService;
@@ -19,6 +20,7 @@ import io.r0ad.echobook.domain.asset.AssetStorage;
 import io.r0ad.echobook.domain.auth.PasswordHasher;
 import io.r0ad.echobook.domain.auth.TokenService;
 import io.r0ad.echobook.domain.book.BookRepository;
+import io.r0ad.echobook.domain.audit.AuditLogRepository;
 import io.r0ad.echobook.domain.conversation.ConversationRepository;
 import io.r0ad.echobook.domain.conversation.ReplyGenerator;
 import io.r0ad.echobook.domain.draft.DraftGenerator;
@@ -172,9 +174,18 @@ public class ApplicationConfig {
   }
 
   @Bean
+  public AuditService auditService(AuditLogRepository repository, Clock clock) {
+    return new AuditService(repository, clock);
+  }
+
+  @Bean
   public AuthService authService(
-      UserRepository users, PasswordHasher hasher, TokenService tokens, Clock clock) {
-    return new AuthService(users, hasher, tokens, clock);
+      UserRepository users,
+      PasswordHasher hasher,
+      TokenService tokens,
+      AuditService audits,
+      Clock clock) {
+    return new AuthService(users, hasher, tokens, audits, clock);
   }
 
   @Bean
