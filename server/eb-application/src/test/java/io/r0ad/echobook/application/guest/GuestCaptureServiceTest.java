@@ -104,6 +104,60 @@ class GuestCaptureServiceTest {
     assertThat(stories.findByBookId(book.id())).hasSize(2);
   }
 
+  @Test
+  void ownerListsOnlyActiveInvitesOfThisBookWithoutSecrets() {
+    String first = service.create(book.id(), "owner").token();
+    String second = service.create(book.id(), "owner").token();
+    Book otherBook = books.seed("另一本书", "other-owner");
+    service.create(otherBook.id(), "other-owner");
+    String firstId = invites.findByTokenHash(GuestCaptureService.hash(first)).orElseThrow().id();
+    String secondId = invites.findByTokenHash(GuestCaptureService.hash(second)).orElseThrow().id();
+
+    assertThat(service.list(book.id(), "owner"))
+        .extracting(GuestCaptureInviteSummary::id)
+        .containsExactlyInAnyOrder(firstId, secondId);
+    assertThat(service.list(book.id(), "owner"))
+        .allSatisfy(view -> {
+          assertThat(view.createdAt()).isEqualTo(NOW);
+          assertThat(view.expiresAt()).isEqualTo(NOW.plus(Duration.ofDays(30)));
+        });
+    assertThat(new GuestCaptureService(
+        books, invites, stories, clockAt(NOW.plus(Duration.ofDays(30)))).list(book.id(), "owner"))
+        .isEmpty();
+  }
+
+  @Test
+  void onlyOwnerCanListOrRevokeInvitesOfThisBook() {
+    String token = service.create(book.id(), "owner").token();
+    String inviteId = invites.findByTokenHash(GuestCaptureService.hash(token)).orElseThrow().id();
+    books.addMember(new BookMember(book.id(), "member", MemberRole.COLLABORATOR, NOW));
+    Book otherBook = books.seed("另一本书", "other-owner");
+
+    assertError(() -> service.list(book.id(), "member"), ErrorCode.FORBIDDEN);
+    assertError(() -> service.list(book.id(), "stranger"), ErrorCode.NOT_FOUND);
+    assertError(() -> service.list("missing", "owner"), ErrorCode.NOT_FOUND);
+    assertError(() -> service.revoke(book.id(), inviteId, "member"), ErrorCode.FORBIDDEN);
+    assertError(() -> service.revoke(book.id(), inviteId, "stranger"), ErrorCode.NOT_FOUND);
+    assertError(() -> service.revoke(otherBook.id(), inviteId, "other-owner"), ErrorCode.NOT_FOUND);
+    assertThat(service.list(book.id(), "owner")).extracting(GuestCaptureInviteSummary::id)
+        .containsExactly(inviteId);
+  }
+
+  @Test
+  void revokedInviteCannotBeResolvedSubmittedOrRevokedAgainButStoriesRemain() {
+    String token = service.create(book.id(), "owner").token();
+    String inviteId = invites.findByTokenHash(GuestCaptureService.hash(token)).orElseThrow().id();
+    Story received = service.submit(token, "这是一段已经收到的家人的讲述，不能被撤销操作删除。");
+
+    service.revoke(book.id(), inviteId, "owner");
+
+    assertError(() -> service.resolve(token), ErrorCode.NOT_FOUND);
+    assertError(() -> service.submit(token, "撤销之后不应该再收到这一段讲述内容。"), ErrorCode.NOT_FOUND);
+    assertError(() -> service.revoke(book.id(), inviteId, "owner"), ErrorCode.NOT_FOUND);
+    assertThat(stories.findByBookId(book.id())).containsExactly(received);
+    assertThat(service.list(book.id(), "owner")).isEmpty();
+  }
+
   private static Clock clockAt(Instant instant) {
     return Clock.fixed(instant, ZoneOffset.UTC);
   }

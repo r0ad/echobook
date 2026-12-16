@@ -7,6 +7,7 @@ import io.r0ad.echobook.domain.book.BookRepository;
 import io.r0ad.echobook.domain.book.MemberRole;
 import io.r0ad.echobook.domain.guest.GuestCaptureInvite;
 import io.r0ad.echobook.domain.guest.GuestCaptureInviteRepository;
+import io.r0ad.echobook.domain.guest.GuestCaptureInviteSummary;
 import io.r0ad.echobook.domain.story.Story;
 import io.r0ad.echobook.domain.story.StoryRepository;
 import io.r0ad.echobook.domain.story.StoryStatus;
@@ -19,6 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 
 public class GuestCaptureService {
@@ -84,6 +86,26 @@ public class GuestCaptureService {
         StoryStatus.DRAFT, length, now, now);
     stories.save(story);
     return story;
+  }
+
+  public List<GuestCaptureInviteSummary> list(String bookId, String actorId) {
+    requireOwner(bookId, actorId);
+    return invites.findActiveByBookId(bookId, clock.instant());
+  }
+
+  public void revoke(String bookId, String inviteId, String actorId) {
+    requireOwner(bookId, actorId);
+    if (!invites.revoke(inviteId, bookId, clock.instant())) {
+      throw unavailable();
+    }
+  }
+
+  private void requireOwner(String bookId, String actorId) {
+    MemberRole role = books.roleOf(bookId, actorId)
+        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "书不存在"));
+    if (role != MemberRole.OWNER) {
+      throw new BusinessException(ErrorCode.FORBIDDEN, "只有书的所有者可以管理讲述邀请");
+    }
   }
 
   private GuestCaptureInvite requireActive(String token) {
