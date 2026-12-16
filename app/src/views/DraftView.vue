@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ApiError, api } from '../api/client'
-import type { Draft, DraftVersion, FinalStatus, ParagraphRevision, Story } from '../api/types'
+import type { Draft, DraftVersion, FinalStatus, ParagraphRevision, ShareLinkSummary, Story } from '../api/types'
 import {
   isDraftSelected,
   needsPendingAcknowledgement,
@@ -35,6 +35,7 @@ const sharing = ref(false)
 const shareUrl = ref('')
 const shareExpiresAt = ref('')
 const shareId = ref('')
+const shareLinks = ref<ShareLinkSummary[]>([])
 const error = ref('')
 let loadSeq = 0
 let selectSeq = 0
@@ -85,6 +86,7 @@ async function createShareLink() {
     shareId.value = created.id
     shareUrl.value = new URL(created.url, window.location.origin).toString()
     shareExpiresAt.value = formatTime(created.expiresAt)
+    await loadShareLinks()
     try {
       await navigator.clipboard.writeText(shareUrl.value)
       ElMessage.success('只读分享链接已生成并复制，7 天内有效')
@@ -105,10 +107,40 @@ async function revokeShareLink() {
     shareId.value = ''
     shareUrl.value = ''
     shareExpiresAt.value = ''
+    await loadShareLinks()
     ElMessage.success('分享链接已撤销')
   } catch (e) {
     ElMessage.error((e as Error).message || '撤销失败')
   }
+}
+
+async function loadShareLinks() {
+  try {
+    shareLinks.value = await api.listShareLinks(bookId.value)
+  } catch {
+    shareLinks.value = []
+  }
+}
+
+async function revokeShareById(id: string) {
+  if (!window.confirm('撤销后，这条只读链接将立即失效。确定撤销？')) return
+  try {
+    await api.revokeShareLink(bookId.value, id)
+    if (shareId.value === id) {
+      shareId.value = ''
+      shareUrl.value = ''
+      shareExpiresAt.value = ''
+    }
+    await loadShareLinks()
+    ElMessage.success('分享链接已撤销')
+  } catch (e) {
+    ElMessage.error((e as Error).message || '撤销失败')
+  }
+}
+
+function shareStatus(item: ShareLinkSummary) {
+  if (item.revokedAt) return '已撤销'
+  return new Date(item.expiresAt).getTime() <= Date.now() ? '已过期' : '有效'
 }
 
 function clearEditState() {
@@ -305,6 +337,7 @@ onMounted(async () => {
     stories.value = await api.listStories(bookId.value)
     if (!storyId.value && stories.value.length) storyId.value = stories.value[0].id
     if (storyId.value) await refreshForStory()
+    await loadShareLinks()
   } catch (e) {
     error.value = (e as Error).message
   }
@@ -499,6 +532,15 @@ onMounted(async () => {
                   <div style="margin-top: 8px">
                     <el-button size="small" data-testid="revoke-share-link" @click="revokeShareLink">撤销这条分享链接</el-button>
                   </div>
+                </div>
+                <div v-if="shareLinks.length" data-testid="share-link-list" style="margin-top: 16px">
+                  <p class="muted">本书的分享记录（链接明文仅在生成时显示一次）：</p>
+                  <ul style="padding-left: 18px">
+                    <li v-for="item in shareLinks" :key="item.id" style="margin: 6px 0">
+                      《{{ item.draftTitle }}》· {{ shareStatus(item) }} · 有效期至 {{ formatTime(item.expiresAt) }}
+                      <el-button v-if="shareStatus(item) === '有效'" size="small" link type="danger" @click="revokeShareById(item.id)">撤销</el-button>
+                    </li>
+                  </ul>
                 </div>
               </div>
             </template>

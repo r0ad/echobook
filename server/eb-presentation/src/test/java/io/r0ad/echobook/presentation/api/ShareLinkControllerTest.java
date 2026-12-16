@@ -65,6 +65,20 @@ class ShareLinkControllerTest {
   }
 
   @Test
+  void listsShareLinksWithoutTokenMaterial() throws Exception {
+    when(shares.list("writer", "book-1")).thenReturn(java.util.List.of(
+        new io.r0ad.echobook.domain.share.ShareLinkSummary(
+            "share-1", "draft-1", "第一稿", Instant.parse("2026-12-16T00:00:00Z"),
+            Instant.parse("2026-12-23T00:00:00Z"), null)));
+
+    mockMvc.perform(get("/api/v1/books/book-1/share-links"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].id").value("share-1"))
+        .andExpect(jsonPath("$.data[0].draftTitle").value("第一稿"))
+        .andExpect(jsonPath("$.data[0].tokenHash").doesNotExist());
+  }
+
+  @Test
   void rendersReadOnlyHtmlAndEscapesUserContent() throws Exception {
     when(shares.read("token-1")).thenReturn(new SharedDraft(
         "<script>alert(1)</script>", "A & B", List.of("第一段", "<img src=x onerror=alert(2)>")));

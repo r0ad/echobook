@@ -121,6 +121,15 @@ export interface ShareLink {
   expiresAt: string
 }
 
+export interface ShareLinkSummary {
+  id: string
+  draftId: string
+  draftTitle: string
+  createdAt: string
+  expiresAt: string
+  revokedAt: string | null
+}
+
 export interface FinalStatus {
   storyId: string
   confirmed: boolean

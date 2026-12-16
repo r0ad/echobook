@@ -5,6 +5,7 @@ import io.r0ad.echobook.common.BusinessException;
 import io.r0ad.echobook.common.ErrorCode;
 import io.r0ad.echobook.domain.share.ShareLink;
 import io.r0ad.echobook.domain.share.ShareLinkRepository;
+import io.r0ad.echobook.domain.share.ShareLinkSummary;
 import io.r0ad.echobook.domain.share.SharedDraft;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -16,6 +17,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
+import java.util.List;
 
 /** 成稿只读分享：可写成员生成限时链接，持链接者无需登录即可阅读该成稿。 */
 public class ShareLinkService {
@@ -51,6 +53,11 @@ public class ShareLinkService {
     if (!links.revoke(bookId, id, clock.instant())) {
       throw new BusinessException(ErrorCode.NOT_FOUND, "分享链接不存在或已撤销");
     }
+  }
+
+  public List<ShareLinkSummary> list(String userId, String bookId) {
+    books.requireWriter(bookId, userId);
+    return links.listByBook(bookId);
   }
 
   public SharedDraft read(String token) {

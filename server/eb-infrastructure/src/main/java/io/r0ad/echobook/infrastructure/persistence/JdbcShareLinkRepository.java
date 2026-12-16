@@ -3,6 +3,7 @@ package io.r0ad.echobook.infrastructure.persistence;
 import io.r0ad.echobook.domain.share.ShareLink;
 import io.r0ad.echobook.domain.share.ShareLinkRepository;
 import io.r0ad.echobook.domain.share.SharedDraft;
+import io.r0ad.echobook.domain.share.ShareLinkSummary;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -60,6 +61,24 @@ public class JdbcShareLinkRepository implements ShareLinkRepository {
         .param("id", id)
         .param("bookId", bookId)
         .update() == 1;
+  }
+
+  @Override
+  public List<ShareLinkSummary> listByBook(String bookId) {
+    return jdbc.sql("""
+        SELECT s.id, s.draft_id, d.title AS draft_title, s.created_at, s.expires_at, s.revoked_at
+        FROM eb_share_link s LEFT JOIN eb_draft d ON d.id = s.draft_id AND d.book_id = s.book_id
+        WHERE s.book_id = :bookId ORDER BY s.created_at DESC, s.id
+        """)
+        .param("bookId", bookId)
+        .query((rs, row) -> new ShareLinkSummary(
+            rs.getString("id"),
+            rs.getString("draft_id"),
+            rs.getString("draft_title") == null ? "已移除的成稿" : rs.getString("draft_title"),
+            rs.getTimestamp("created_at").toInstant(),
+            rs.getTimestamp("expires_at").toInstant(),
+            rs.getTimestamp("revoked_at") == null ? null : rs.getTimestamp("revoked_at").toInstant()))
+        .list();
   }
 
   @Override

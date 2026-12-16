@@ -7,6 +7,7 @@ import io.r0ad.echobook.domain.share.SharedDraft;
 import io.r0ad.echobook.presentation.web.CurrentUserResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
+import java.util.List;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,6 +40,13 @@ public class ShareLinkController {
       @PathVariable String bookId, @PathVariable String id, HttpServletRequest request) {
     shares.revoke(currentUser.resolve(request).id(), bookId, id);
     return ApiResponse.ok(null);
+  }
+
+  @GetMapping("/api/v1/books/{bookId}/share-links")
+  public ApiResponse<List<ShareLinkSummaryView>> list(
+      @PathVariable String bookId, HttpServletRequest request) {
+    String userId = currentUser.resolve(request).id();
+    return ApiResponse.ok(shares.list(userId, bookId).stream().map(ShareLinkSummaryView::from).toList());
   }
 
   @GetMapping(value = "/s/{token}", produces = MediaType.TEXT_HTML_VALUE)
@@ -83,4 +91,11 @@ public class ShareLinkController {
   }
 
   public record ShareCreatedView(String id, String url, Instant expiresAt) {}
+  public record ShareLinkSummaryView(
+      String id, String draftId, String draftTitle, Instant createdAt, Instant expiresAt, Instant revokedAt) {
+    static ShareLinkSummaryView from(io.r0ad.echobook.domain.share.ShareLinkSummary item) {
+      return new ShareLinkSummaryView(item.id(), item.draftId(), item.draftTitle(),
+          item.createdAt(), item.expiresAt(), item.revokedAt());
+    }
+  }
 }

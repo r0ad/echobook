@@ -7,6 +7,7 @@ import io.r0ad.echobook.application.book.BookService;
 import io.r0ad.echobook.common.BusinessException;
 import io.r0ad.echobook.domain.share.ShareLink;
 import io.r0ad.echobook.domain.share.ShareLinkRepository;
+import io.r0ad.echobook.domain.share.ShareLinkSummary;
 import io.r0ad.echobook.domain.share.SharedDraft;
 import java.time.Clock;
 import java.time.Instant;
@@ -89,6 +90,20 @@ class ShareLinkServiceTest {
         .isInstanceOf(BusinessException.class);
   }
 
+  @Test
+  void writerListsLinksWithoutExposingTokenHash() {
+    ShareLinkService.Created created = service.create("writer", "book-1", "draft-1");
+
+    assertThat(service.list("writer", "book-1")).singleElement().satisfies(item -> {
+      assertThat(item.id()).isEqualTo(created.id());
+      assertThat(item.draftTitle()).isEqualTo("第一稿");
+      assertThat(item.revokedAt()).isNull();
+      assertThat(item.toString()).doesNotContain(links.items().get(0).tokenHash());
+    });
+    assertThatThrownBy(() -> service.list("reader", "book-1"))
+        .isInstanceOf(BusinessException.class);
+  }
+
   private static final class MemoryLinks implements ShareLinkRepository {
     private final List<ShareLink> saved = new ArrayList<>();
     private final java.util.Set<String> revoked = new java.util.HashSet<>();
@@ -113,6 +128,13 @@ class ShareLinkServiceTest {
     public boolean revoke(String bookId, String id, Instant revokedAt) {
       boolean matched = saved.stream().anyMatch(link -> link.id().equals(id) && link.bookId().equals(bookId));
       return matched && revoked.add(id);
+    }
+
+    @Override
+    public List<ShareLinkSummary> listByBook(String bookId) {
+      return saved.stream().filter(link -> link.bookId().equals(bookId)).map(link -> new ShareLinkSummary(
+          link.id(), link.draftId(), "第一稿", link.createdAt(), link.expiresAt(),
+          revoked.contains(link.id()) ? link.expiresAt() : null)).toList();
     }
 
     @Override

@@ -14,6 +14,7 @@ import type {
   Outline,
   PreviewResult,
   ShareLink,
+  ShareLinkSummary,
   ReviseDraftPayload,
   Story,
 } from './types'
@@ -327,6 +328,8 @@ export const api = {
     request<void>(`/api/v1/books/${bookId}/share-links/${id}`, {
       method: 'DELETE',
     }),
+  listShareLinks: (bookId: string) =>
+    request<ShareLinkSummary[]>(`/api/v1/books/${bookId}/share-links`),
 
   generateOutline: (bookId: string) =>
     request<Outline>(`/api/v1/books/${bookId}/outline:generate`, { method: 'POST' }),
