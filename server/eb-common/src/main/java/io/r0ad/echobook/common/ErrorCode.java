@@ -17,6 +17,7 @@ public enum ErrorCode {
   DRAFT_VERSION_CONFLICT("EB-40902", 409, "成稿已有更新版本，请重新载入"),
   FINAL_DRAFT_UNAVAILABLE("EB-40903", 409, "已确认的成稿暂不可用，请重新确认"),
   FACT_UNVERIFIED_PENDING("EB-40904", 409, "这一版还有未核对的事实，请逐条确认、更正或删去对应段落后再继续"),
+  OUTLINE_VERSION_CONFLICT("EB-40905", 409, "目录已有更新版本，请重新载入"),
   NOT_FOUND("EB-40401", 404, "资源不存在"),
   PAYLOAD_TOO_LARGE("EB-41301", 413, "文件超过大小限制"),
   UNSUPPORTED_MEDIA("EB-41501", 415, "不支持的文件类型"),
