@@ -1,4 +1,5 @@
 import type {
+  AccountDeletion,
   MetaInfo,
   Asset,
   AuthSession,
@@ -139,13 +140,18 @@ async function parseError(response: Response): Promise<ApiError> {
   return new ApiError(message, code, response.status, requestId)
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  includeAuth = true,
+): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(init.headers as Record<string, string> | undefined),
+  }
   const response = await fetch(`${apiBaseUrl()}${path}`, {
     ...init,
-    headers: authHeaders({
-      'Content-Type': 'application/json',
-      ...(init.headers as Record<string, string> | undefined),
-    }),
+    headers: includeAuth ? authHeaders(headers) : headers,
   })
   if (!response.ok) {
     if (response.status === 401 && !isAuthEndpoint(path)) handleUnauthorized()
@@ -175,6 +181,19 @@ export const api = {
   logout: () => request<void>('/api/v1/auth/logout', { method: 'POST' }),
 
   me: () => request<AuthUser>('/api/v1/auth/me'),
+
+  deleteAccount: (password: string) =>
+    request<AccountDeletion>('/api/v1/auth/account', {
+      method: 'DELETE',
+      body: JSON.stringify({ password }),
+    }),
+
+  restoreAccount: (email: string, password: string) =>
+    request<AuthSession>(
+      '/api/v1/auth/account/restore',
+      { method: 'POST', body: JSON.stringify({ email, password }) },
+      false,
+    ),
 
   listBooks: () => request<Book[]>('/api/v1/books'),
 

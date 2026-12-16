@@ -6,6 +6,6 @@
 
 ## 2. 界面与验收
 
-- [ ] 2.1 前端 API/auth store 与账号注销对话框、待注销恢复表单及单元测试（`cd app && node_modules/.bin/vitest.cmd run`）。
-- [ ] 2.2 Web 构建及带真实后端的 Edge E2E 覆盖注册→注销→正确密码撤销→恢复→页面仍可访问，运行 TypeScript 检查（`cd app && node_modules/.bin/vue-tsc.cmd --noEmit`）。
+- [x] 2.1 前端 API/auth store 与账号注销对话框、待注销恢复表单及单元测试（`cd app && node_modules/.bin/vitest.cmd run`）。
+- [x] 2.2 Web 构建及带真实后端的 Edge E2E 覆盖注册→注销→正确密码撤销→恢复→页面仍可访问，运行 TypeScript 检查（`cd app && node_modules/.bin/vue-tsc.cmd --noEmit`）。
 - [ ] 2.3 全量后端验证、OpenSpec 严格校验与文档同步（`cd server && ./mvnw -B verify`；`openspec validate add-account-deletion --strict`；`python scripts/check_links.py`）。

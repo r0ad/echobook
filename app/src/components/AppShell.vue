@@ -9,7 +9,7 @@ const props = defineProps<{
   connectionError?: string
 }>()
 
-const emit = defineEmits<{ (e: 'logout'): void; (e: 'server'): void }>()
+const emit = defineEmits<{ (e: 'logout'): void; (e: 'server'): void; (e: 'delete-account'): void }>()
 
 const hasBook = computed(() => Boolean(props.bookId))
 const router = useRouter()
@@ -53,6 +53,15 @@ function goTab(index: number) {
           服务器
         </button>
         <span v-if="userName" class="user-chip">{{ userName }}</span>
+        <button
+          v-if="userName"
+          class="icon-btn"
+          data-testid="open-delete-account"
+          type="button"
+          @click="emit('delete-account')"
+        >
+          注销账号
+        </button>
         <button v-if="userName" class="icon-btn" type="button" @click="emit('logout')">退出</button>
       </div>
     </header>
