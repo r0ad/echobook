@@ -188,9 +188,10 @@ export const api = {
 
   listStories: (bookId: string) => request<Story[]>(`/api/v1/books/${bookId}/stories`),
 
-  addStory: (bookId: string, content: string) =>
+  addStory: (bookId: string, content: string, idempotencyKey?: string) =>
     request<Story>(`/api/v1/books/${bookId}/stories`, {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify({ content }),
     }),
 

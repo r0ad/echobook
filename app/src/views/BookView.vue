@@ -156,8 +156,9 @@ async function save() {
   if (!canSave.value) return
   saving.value = true
   error.value = ''
+  const idempotencyKey = crypto.randomUUID()
   try {
-    const story = await api.addStory(bookId.value, content.value.trim())
+    const story = await api.addStory(bookId.value, content.value.trim(), idempotencyKey)
     stories.value = [story, ...stories.value]
     content.value = ''
     clearDraft(localStorage, bookId.value)
@@ -165,7 +166,12 @@ async function save() {
     ElMessage.success('写好了，已经收进书里')
   } catch (e) {
     if (isNetworkFailure(e, navigator.onLine)) {
-      enqueuePending(localStorage, bookId.value, content.value.trim())
+      enqueuePending(
+        localStorage,
+        bookId.value,
+        content.value.trim(),
+        () => idempotencyKey,
+      )
       clearDraft(localStorage, bookId.value)
       content.value = ''
       draftSaved.value = false
@@ -186,7 +192,7 @@ async function flushPending() {
     for (const item of listPending(localStorage, bookId.value)) {
       if (!navigator.onLine) break
       try {
-        const story = await api.addStory(bookId.value, item.content)
+        const story = await api.addStory(bookId.value, item.content, item.id)
         stories.value = [story, ...stories.value.filter((existing) => existing.id !== story.id)]
         clearPending(localStorage, bookId.value, item.id)
         ElMessage.success('离线讲述已收进书里')
