@@ -14,6 +14,38 @@ const outline = ref<Outline | null>(null)
 const generating = ref(false)
 const error = ref('')
 const loading = ref(false)
+const editing = ref(false)
+const saving = ref(false)
+const draftChapters = ref<{ theme: string; title: string }[]>([])
+
+function startEdit() {
+  if (!outline.value) return
+  draftChapters.value = outline.value.chapters.map((c) => ({ theme: c.theme, title: c.title }))
+  editing.value = true
+  error.value = ''
+}
+
+function move(index: number, delta: number) {
+  const target = index + delta
+  if (target < 0 || target >= draftChapters.value.length) return
+  const copy = [...draftChapters.value]
+  const [item] = copy.splice(index, 1)
+  copy.splice(target, 0, item)
+  draftChapters.value = copy
+}
+
+async function saveEdit() {
+  saving.value = true
+  error.value = ''
+  try {
+    outline.value = await api.reviseOutline(bookId.value, draftChapters.value)
+    editing.value = false
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    saving.value = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -50,6 +82,7 @@ onMounted(load)
     >
       <template #actions>
         <el-button type="primary" data-testid="generate-outline" :loading="generating" @click="generate">生成目录</el-button>
+        <el-button v-if="outline && !editing" data-testid="edit-outline" @click="startEdit">编辑目录</el-button>
         <el-button v-if="outline" @click="$router.push(`/books/${bookId}/preview`)">做成书看看</el-button>
       </template>
     </PageHeader>
@@ -69,7 +102,20 @@ onMounted(load)
       hint="点「生成目录」，把散落的讲述归成章。之后可以再生成新版本。"
     />
 
-    <template v-else>
+    <div v-if="editing" class="chapter-edit" data-testid="outline-editor">
+      <div v-for="(chapter, index) in draftChapters" :key="chapter.theme" class="row" style="gap: 8px; margin-bottom: 8px">
+        <span class="muted">{{ themeLabel(chapter.theme) }}</span>
+        <el-input v-model="chapter.title" maxlength="60" show-word-limit :aria-label="`${themeLabel(chapter.theme)}标题`" />
+        <el-button :disabled="index === 0" @click="move(index, -1)">上移</el-button>
+        <el-button :disabled="index === draftChapters.length - 1" @click="move(index, 1)">下移</el-button>
+      </div>
+      <div class="row" style="gap: 8px">
+        <el-button type="primary" data-testid="save-outline" :loading="saving" @click="saveEdit">保存为新版本</el-button>
+        <el-button @click="editing = false">取消</el-button>
+      </div>
+    </div>
+
+    <template v-else-if="outline">
       <div class="chapter-grid">
         <article v-for="(chapter, index) in outline.chapters" :key="chapter.theme" class="chapter-card" data-testid="chapter-item">
           <span class="chapter-no">{{ index + 1 }}</span>

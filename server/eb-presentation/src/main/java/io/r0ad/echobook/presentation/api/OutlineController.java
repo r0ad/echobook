@@ -4,9 +4,12 @@ import io.r0ad.echobook.application.outline.OutlineService;
 import io.r0ad.echobook.common.ApiResponse;
 import io.r0ad.echobook.presentation.web.CurrentUserResolver;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,4 +41,19 @@ public class OutlineController {
     String userId = currentUser.resolve(request).id();
     return ApiResponse.ok(Views.OutlineView.of(outlines.get(userId, bookId, version)));
   }
+
+  @PutMapping("/books/{bookId}/outline")
+  public ApiResponse<Views.OutlineView> revise(
+      @PathVariable String bookId,
+      @RequestBody ReviseRequest body,
+      HttpServletRequest request) {
+    String userId = currentUser.resolve(request).id();
+    var edits = body == null || body.chapters() == null ? List.<OutlineService.ChapterEdit>of()
+        : body.chapters().stream().map(c -> new OutlineService.ChapterEdit(c.theme(), c.title())).toList();
+    return ApiResponse.ok(Views.OutlineView.of(outlines.revise(userId, bookId, edits)));
+  }
+
+  public record ReviseRequest(List<ChapterRequest> chapters) {}
+
+  public record ChapterRequest(io.r0ad.echobook.domain.outline.OutlineTheme theme, String title) {}
 }

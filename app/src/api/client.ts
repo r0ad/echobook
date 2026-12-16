@@ -295,6 +295,12 @@ export const api = {
   generateOutline: (bookId: string) =>
     request<Outline>(`/api/v1/books/${bookId}/outline:generate`, { method: 'POST' }),
 
+  reviseOutline: (bookId: string, chapters: { theme: string; title: string }[]) =>
+    request<Outline>(`/api/v1/books/${bookId}/outline`, {
+      method: 'PUT',
+      body: JSON.stringify({ chapters }),
+    }),
+
   getOutline: (bookId: string, version?: number) =>
     request<Outline>(`/api/v1/books/${bookId}/outline${version ? `?version=${version}` : ''}`),
 

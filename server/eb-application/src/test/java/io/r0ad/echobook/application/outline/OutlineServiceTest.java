@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -111,6 +112,39 @@ class OutlineServiceTest {
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).errorCode())
         .isEqualTo(ErrorCode.NOT_FOUND);
+  }
+
+  @Test
+  void reviseCreatesNewVersionWithRenamedAndReorderedChapters() {
+    Story child = story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    story("进厂当了工人，跟着师傅学车床，一干就是十年。");
+    Outline first = service.generate("u1", book.id());
+
+    Outline revised = service.revise("u1", book.id(), List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CAREER, "我的工厂岁月"),
+        new OutlineService.ChapterEdit(OutlineTheme.CHILDHOOD, "田埂上的童年")));
+
+    assertThat(revised.version()).isEqualTo(2);
+    assertThat(revised.chapters()).extracting(n -> n.theme())
+        .containsExactly(OutlineTheme.CAREER, OutlineTheme.CHILDHOOD);
+    assertThat(revised.chapters()).extracting(n -> n.title())
+        .containsExactly("我的工厂岁月", "田埂上的童年");
+    assertThat(revised.storyIds()).contains(child.id());
+    assertThat(revised.storyIds()).hasSize(2);
+    assertThat(outlines.find(book.id(), 1).orElseThrow().chapters().get(0).title())
+        .isNotEqualTo("我的工厂岁月");
+  }
+
+  @Test
+  void reviseRejectsMissingChapter() {
+    story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    service.generate("u1", book.id());
+
+    assertThatThrownBy(() -> service.revise("u1", book.id(), List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CAREER, "不存在"))))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_FAILED);
   }
 
   private Story story(String content) {
