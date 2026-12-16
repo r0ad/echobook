@@ -7,7 +7,7 @@
 ## Data and Domain
 
 - 新增 `GuestCaptureInvite(id, bookId, tokenHash, createdBy, createdAt, expiresAt)` 领域记录和 `GuestCaptureInviteRepository.save/findByTokenHash`。
-- Flyway `V8__guest_capture.sql` 新建 `eb_guest_capture_invite`，保存主键、书标识、64 位十六进制令牌摘要、创建者、创建与失效时间；令牌摘要唯一索引，书标识普通索引，不存明文令牌、IP、浏览器标识或访客身份。
+- Flyway `V16__guest_capture.sql` 新建 `eb_guest_capture_invite`，保存主键、书标识、64 位十六进制令牌摘要、创建者、创建与失效时间；令牌摘要唯一索引，书标识普通索引，不存明文令牌、IP、浏览器标识或访客身份。
 - 邀请主键和创建者使用现有 UUID 字符串。邀请有效期固定 30 天（`Duration.ofDays(30)`），由注入的 `Clock` 计算，便于测试过期边界。
 
 ## Application and Security
