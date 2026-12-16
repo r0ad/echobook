@@ -28,8 +28,12 @@ function openDb(): Promise<IDBDatabase> {
   })
 }
 
-export async function queuePhoto(bookId: string, file: File): Promise<QueuedPhoto> {
-  const item: QueuedPhoto = { id: crypto.randomUUID(), bookId, file, createdAt: Date.now() }
+export async function queuePhoto(
+  bookId: string,
+  file: File,
+  id: string = crypto.randomUUID(),
+): Promise<QueuedPhoto> {
+  const item: QueuedPhoto = { id, bookId, file, createdAt: Date.now() }
   const db = await openDb()
   try {
     await new Promise<void>((resolve, reject) => {

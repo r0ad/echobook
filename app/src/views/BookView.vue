@@ -248,7 +248,7 @@ async function flushPendingPhotos() {
     for (const item of queued) {
       if (!navigator.onLine || disposed) break
       try {
-        await api.uploadAsset(bookId.value, item.file)
+        await api.uploadAsset(bookId.value, item.file, item.id)
         await removeQueuedPhoto(item.id)
         uploadedAny = true
       } catch (e) {
@@ -273,16 +273,17 @@ async function onFile(event: Event) {
   const file = input.files?.[0]
   if (!file || photosListLoading.value) return
   const generation = loadGeneration
+  const idempotencyKey = crypto.randomUUID()
   uploading.value = true
   error.value = ''
   try {
     if (!navigator.onLine) {
-      await queuePhoto(bookId.value, file)
+      await queuePhoto(bookId.value, file, idempotencyKey)
       await refreshPendingPhotos()
       ElMessage.info('照片先存在这台设备上，网络恢复后自动上传')
       return
     }
-    const asset = await api.uploadAsset(bookId.value, file)
+    const asset = await api.uploadAsset(bookId.value, file, idempotencyKey)
     if (disposed || generation !== loadGeneration) return
     const photo: PhotoItem = { asset, objectUrl: null, state: 'loading' }
     photos.value = [photo, ...photos.value]
@@ -301,7 +302,7 @@ async function onFile(event: Event) {
     if (disposed || generation !== loadGeneration) return
     if (isNetworkFailure(e, navigator.onLine)) {
       try {
-        await queuePhoto(bookId.value, file)
+        await queuePhoto(bookId.value, file, idempotencyKey)
         await refreshPendingPhotos()
         ElMessage.info('网络不可用，照片已先存在这台设备上')
       } catch {

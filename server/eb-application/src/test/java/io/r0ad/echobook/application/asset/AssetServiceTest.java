@@ -61,6 +61,16 @@ class AssetServiceTest {
   }
 
   @Test
+  void repeatedPhotoIdempotencyKeyReturnsOriginalUpload() throws Exception {
+    byte[] image = png(1, 1);
+    Asset first = service.upload(bookId, "u1", "a.png", "image/png", image, "photo-retry-1");
+    Asset second = service.upload(bookId, "u1", "a.png", "image/png", image, "photo-retry-1");
+
+    assertThat(second.id()).isEqualTo(first.id());
+    assertThat(service.listForMember(bookId, "u1")).hasSize(1);
+  }
+
+  @Test
   void rejectsUnsupportedMedia() {
     assertThatThrownBy(() -> service.upload(bookId, "u1", "a.txt", "text/plain", "hello".getBytes()))
         .isInstanceOf(BusinessException.class)
@@ -122,10 +132,25 @@ class AssetServiceTest {
 
   static class InMemoryAssetRepository implements io.r0ad.echobook.domain.asset.AssetRepository {
     private final Map<String, Asset> assets = new HashMap<>();
+    private final Map<String, Asset> byKey = new HashMap<>();
 
     @Override
     public void save(Asset asset) {
       assets.put(asset.id(), asset);
+    }
+
+    @Override
+    public void save(Asset asset, String idempotencyKey) {
+      save(asset);
+      if (idempotencyKey != null) {
+        byKey.put(asset.bookId() + "|" + asset.uploaderId() + "|" + idempotencyKey, asset);
+      }
+    }
+
+    @Override
+    public Optional<Asset> findByIdempotencyKey(
+        String bookId, String uploaderId, String idempotencyKey) {
+      return Optional.ofNullable(byKey.get(bookId + "|" + uploaderId + "|" + idempotencyKey));
     }
 
     @Override

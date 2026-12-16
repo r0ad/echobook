@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -36,11 +37,14 @@ public class AssetController {
   public ResponseEntity<ApiResponse<Views.AssetView>> upload(
       @PathVariable String bookId,
       @RequestParam("file") MultipartFile file,
+      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
       HttpServletRequest request) {
     User user = currentUser.resolve(request);
     try {
       Asset asset =
-          assets.upload(bookId, user.id(), file.getOriginalFilename(), file.getContentType(), file.getBytes());
+          assets.upload(
+              bookId, user.id(), file.getOriginalFilename(), file.getContentType(),
+              file.getBytes(), idempotencyKey);
       return ResponseEntity.status(HttpStatus.CREATED)
           .body(ApiResponse.ok(Views.AssetView.of(asset)));
     } catch (IOException e) {
