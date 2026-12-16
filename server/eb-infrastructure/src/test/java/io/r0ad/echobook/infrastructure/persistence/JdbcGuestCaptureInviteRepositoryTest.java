@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.r0ad.echobook.domain.guest.GuestCaptureInvite;
+import io.r0ad.echobook.domain.guest.GuestCaptureInviteSummary;
+import java.sql.Timestamp;
 import java.time.Instant;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
@@ -56,7 +58,48 @@ class JdbcGuestCaptureInviteRepositoryTest {
         .isInstanceOf(DuplicateKeyException.class);
   }
 
+  @Test
+  void listsOnlyActiveInvitesOfOneBookNewestFirst() {
+    repository.save(invite("hash-1"));
+    repository.save(at("invite-2", "book-1", "hash-2", NOW.minusSeconds(10), NOW.plusSeconds(60)));
+    repository.save(at("other", "book-2", "hash-3", NOW, NOW.plusSeconds(60)));
+    repository.save(at("expired", "book-1", "hash-4", NOW.minusSeconds(60), NOW));
+    repository.save(at("revoked", "book-1", "hash-revoked", NOW, NOW.plusSeconds(60)));
+    repository.revoke("revoked", "book-1", NOW);
+
+    assertThat(repository.findActiveByBookId("book-1", NOW))
+        .extracting(GuestCaptureInviteSummary::id)
+        .containsExactly("invite-1", "invite-2");
+  }
+
+  @Test
+  void revokesOnlyAnActiveInviteOfTheSameBookAndDigestLookupIgnoresIt() {
+    repository.save(invite("hash-1"));
+
+    assertThat(repository.revoke("invite-1", "book-2", NOW)).isFalse();
+    assertThat(repository.revoke("missing", "book-1", NOW)).isFalse();
+    assertThat(repository.findByTokenHash("hash-1")).isPresent();
+
+    assertThat(repository.revoke("invite-1", "book-1", NOW.plusSeconds(1))).isTrue();
+    assertThat(repository.revoke("invite-1", "book-1", NOW.plusSeconds(2))).isFalse();
+    assertThat(repository.findByTokenHash("hash-1")).isEmpty();
+    assertThat(jdbc.sql("SELECT revoked_at FROM eb_guest_capture_invite WHERE id = 'invite-1'")
+        .query(Timestamp.class).single().toInstant()).isEqualTo(NOW.plusSeconds(1));
+  }
+
+  @Test
+  void cannotRevokeAnExpiredInvite() {
+    repository.save(at("expired", "book-1", "hash", NOW.minusSeconds(60), NOW));
+
+    assertThat(repository.revoke("expired", "book-1", NOW)).isFalse();
+  }
+
   private static GuestCaptureInvite invite(String hash) {
     return new GuestCaptureInvite("invite-1", "book-1", hash, "owner", NOW, NOW.plusSeconds(30));
+  }
+
+  private static GuestCaptureInvite at(
+      String id, String bookId, String hash, Instant createdAt, Instant expiresAt) {
+    return new GuestCaptureInvite(id, bookId, hash, "owner", createdAt, expiresAt);
   }
 }

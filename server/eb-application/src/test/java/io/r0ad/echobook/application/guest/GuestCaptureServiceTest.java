@@ -12,6 +12,7 @@ import io.r0ad.echobook.domain.book.BookMember;
 import io.r0ad.echobook.domain.book.MemberRole;
 import io.r0ad.echobook.domain.guest.GuestCaptureInvite;
 import io.r0ad.echobook.domain.guest.GuestCaptureInviteRepository;
+import io.r0ad.echobook.domain.guest.GuestCaptureInviteSummary;
 import io.r0ad.echobook.domain.story.Story;
 import io.r0ad.echobook.domain.story.StoryStatus;
 import java.time.Clock;
@@ -19,8 +20,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -112,6 +117,7 @@ class GuestCaptureServiceTest {
 
   private static final class MemoryInvites implements GuestCaptureInviteRepository {
     private final Map<String, GuestCaptureInvite> invites = new LinkedHashMap<>();
+    private final Set<String> revoked = new HashSet<>();
 
     @Override
     public void save(GuestCaptureInvite invite) {
@@ -120,7 +126,29 @@ class GuestCaptureServiceTest {
 
     @Override
     public Optional<GuestCaptureInvite> findByTokenHash(String tokenHash) {
-      return Optional.ofNullable(invites.get(tokenHash));
+      return Optional.ofNullable(invites.get(tokenHash))
+          .filter(invite -> !revoked.contains(invite.id()));
+    }
+
+    @Override
+    public List<GuestCaptureInviteSummary> findActiveByBookId(String bookId, Instant now) {
+      return invites.values().stream()
+          .filter(invite -> invite.bookId().equals(bookId))
+          .filter(invite -> invite.activeAt(now) && !revoked.contains(invite.id()))
+          .sorted(Comparator.comparing(GuestCaptureInvite::createdAt).reversed())
+          .map(invite -> new GuestCaptureInviteSummary(
+              invite.id(), invite.createdAt(), invite.expiresAt()))
+          .toList();
+    }
+
+    @Override
+    public boolean revoke(String id, String bookId, Instant now) {
+      return invites.values().stream()
+          .filter(invite -> invite.id().equals(id) && invite.bookId().equals(bookId))
+          .filter(invite -> invite.activeAt(now) && !revoked.contains(id))
+          .findFirst()
+          .map(invite -> revoked.add(id))
+          .orElse(false);
     }
   }
 }
