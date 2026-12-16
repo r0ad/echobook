@@ -293,6 +293,12 @@ export const api = {
   dismissMemory: (memoryId: string) =>
     request<Memory>(`/api/v1/memories/${memoryId}:dismiss`, { method: 'POST' }),
 
+  listMemoryConflicts: (bookId: string) =>
+    request<import('./types').MemoryConflictGroup[]>(`/api/v1/books/${bookId}/memory-conflicts`),
+
+  resolveMemoryConflict: (memoryId: string) =>
+    request<Memory>(`/api/v1/memories/${memoryId}:resolve-conflict`, { method: 'POST' }),
+
   generateDraft: (storyId: string) =>
     request<Draft>(`/api/v1/stories/${storyId}:generate-draft`, { method: 'POST' }),
 

@@ -141,6 +141,34 @@ class MemoryServiceTest {
         .isInstanceOf(BusinessException.class);
   }
 
+  @Test
+  void detectsConflictingValuesInSameSlotAndHumanChoiceDismissesOther() {
+    MemoryService service = service(input -> List.of());
+    Memory first = memoryRepository.save(new Memory("m1", book.id(), story.id(), MemoryType.PLACE,
+        "杭州", "出生地", "我出生在杭州", MemoryStatus.CONFIRMED, NOW, NOW));
+    Memory second = memoryRepository.save(new Memory("m2", book.id(), story.id(), MemoryType.PLACE,
+        "上海", "出生地", "我出生在上海", MemoryStatus.PENDING, NOW, NOW));
+
+    var conflicts = service.conflicts("u1", book.id());
+    assertThat(conflicts).hasSize(1);
+    assertThat(conflicts.get(0).normalizedValue()).isEqualTo("出生地");
+    assertThat(conflicts.get(0).memories()).extracting(Memory::id).containsExactly("m1", "m2");
+
+    Memory winner = service.resolveConflict("u1", second.id());
+    assertThat(winner.id()).isEqualTo("m2");
+    assertThat(winner.status()).isEqualTo(MemoryStatus.CONFIRMED);
+    assertThat(memoryRepository.findById(first.id()).orElseThrow().status())
+        .isEqualTo(MemoryStatus.DISMISSED);
+    assertThat(service.conflicts("u1", book.id())).isEmpty();
+  }
+
+  @Test
+  void nonMemberCannotInspectConflicts() {
+    MemoryService service = service(input -> List.of());
+    assertThatThrownBy(() -> service.conflicts("u2", book.id()))
+        .isInstanceOf(BusinessException.class);
+  }
+
   private MemoryService service(MemoryExtractor extractor) {
     return new MemoryService(bookService, storyRepository, memoryRepository, extractor,
         Clock.fixed(NOW, ZoneOffset.UTC));
