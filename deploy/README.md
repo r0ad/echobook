@@ -1,8 +1,8 @@
 # 自托管部署
 
-`docker-compose.yml` 用本地 Dockerfile 构建后端镜像，不依赖任何预发布镜像；数据库、对象存储、缓存都在 compose 内。
+`docker-compose.yml` 用本地 Dockerfile 构建前后端镜像，不依赖任何预发布镜像；数据库、对象存储、缓存都在 compose 内。
 
-> 当前范围：**后端 + 依赖**（MySQL / Valkey / SeaweedFS / Nginx）。前端静态托管（把 `app/dist` 交给 Nginx）与 worker 容器仍在路线图上；本地开发用 `pnpm dev` 即可。
+> 当前范围：**前端 + 后端 + 依赖**（MySQL / Valkey / SeaweedFS / Nginx）。`deploy/Dockerfile.web` 多阶段构建 Vue 3 应用并由 Nginx 托管（SPA 路由回退到 `index.html`，`/api/` 与 `/s/` 仍反向代理到后端）；worker 容器仍在路线图上。
 
 ## 文件
 
@@ -10,6 +10,7 @@
 |---|---|
 | `docker-compose.yml` | 单机 Compose：MySQL / Valkey / SeaweedFS / app / Nginx；`--profile local-ai` 加 FunASR + Chroma；`--profile print` 加排版 worker |
 | `Dockerfile.server` | 后端多阶段构建（Maven → JRE 17） |
+| `Dockerfile.web` | 前端多阶段构建（Node 24 + pnpm → Nginx） |
 | `nginx/echobook.conf` | 反向代理：SSE 不缓冲、上传 512m、安全头；含 TLS 注释模板 |
 | `env.providers.example` | LLM/ASR/Embedding/TTS 的 local/cloud 配置模板 |
 | `nginx/certs/` | 放 `fullchain.pem` / `privkey.pem`（不提交，已 gitignore） |

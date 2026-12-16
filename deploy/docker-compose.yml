@@ -184,7 +184,10 @@ services:
     profiles: ["local-ai"]
 
   nginx:
-    image: nginx:1.29.8-alpine
+    image: ${ECHOBOOK_WEB_IMAGE:-ghcr.io/echobook/web:dev}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
     restart: unless-stopped
     depends_on:
       app:
