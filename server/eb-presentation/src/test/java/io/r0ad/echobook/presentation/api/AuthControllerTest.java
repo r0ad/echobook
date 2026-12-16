@@ -139,7 +139,7 @@ class AuthControllerTest {
 
   @Test
   void pendingLoginReturns403AndRestoreReturnsNewSession() throws Exception {
-    given(auth.login("demo@echobook.local", "password123"))
+    given(auth.login(eq("demo@echobook.local"), eq("password123"), any(), any()))
         .willThrow(new BusinessException(ErrorCode.ACCOUNT_PENDING_DELETION));
     given(auth.restoreAccount("demo@echobook.local", "password123"))
         .willReturn(new AuthenticatedUser(USER, new IssuedToken("jwt-restored", NOW.plusSeconds(60))));

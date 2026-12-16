@@ -174,6 +174,7 @@ class ConversationServiceTest {
         new ConversationService(
             books,
             stories,
+            memories,
             conversations,
             prompt -> {
               captured.set(prompt);

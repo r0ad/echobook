@@ -164,6 +164,7 @@ class AuthServiceTest {
         users,
         hasher,
         tokens,
+        new AuditService(audits, java.time.Clock.fixed(NOW.plus(Duration.ofDays(30)), java.time.ZoneOffset.UTC)),
         java.time.Clock.fixed(NOW.plus(Duration.ofDays(30)), java.time.ZoneOffset.UTC));
     assertThatThrownBy(() -> afterDue.restoreAccount("demo@echobook.local", "password123"))
         .isInstanceOf(BusinessException.class)
