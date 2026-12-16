@@ -2,8 +2,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ApiError, api } from '../api/client'
+import { ApiError, api, apiBaseUrl } from '../api/client'
 import type { Draft, DraftVersion, FinalStatus, ParagraphRevision, ShareLinkSummary, Story } from '../api/types'
+import { resolveShareUrl } from '../lib/shareLink'
 import {
   isDraftSelected,
   needsPendingAcknowledgement,
@@ -84,7 +85,7 @@ async function createShareLink() {
   try {
     const created = await api.createShareLink(bookId.value, draft.value.id)
     shareId.value = created.id
-    shareUrl.value = new URL(created.url, window.location.origin).toString()
+    shareUrl.value = resolveShareUrl(created.url, apiBaseUrl(), window.location.origin)
     shareExpiresAt.value = formatTime(created.expiresAt)
     await loadShareLinks()
     try {
