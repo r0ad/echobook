@@ -2,6 +2,7 @@ package io.r0ad.echobook.bootstrap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -23,6 +24,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -35,6 +37,7 @@ class ApiIntegrationTest {
   @Autowired private MockMvc mockMvc;
   @Autowired private ObjectMapper objectMapper;
   @Autowired private UserRepository users;
+  @Autowired private JdbcTemplate jdbc;
 
   @Test
   void metaReturnsEnvelopeAndEchoesRequestId() throws Exception {
@@ -224,6 +227,43 @@ class ApiIntegrationTest {
                 .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
         .andExpect(status().isUnsupportedMediaType())
         .andExpect(jsonPath("$.code").value("EB-41501"));
+  }
+
+  @Test
+  void ownerPermanentDeleteRemovesEveryBookRowAndUploadedFile() throws Exception {
+    String bookId = createBook("永久删除集成测试");
+    JsonNode asset = uploadAsset(bookId, "keep-me-not.png", png(2, 2));
+    String assetUrl = asset.path("url").asText();
+
+    mockMvc
+        .perform(delete("/api/v1/books/" + bookId).header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.code").value("0"));
+
+    mockMvc
+        .perform(get("/api/v1/books/" + bookId).header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(assetUrl).header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isNotFound());
+
+    for (String table :
+        new String[] {
+          "eb_story_confirmation", "eb_outline_node", "eb_outline_version", "eb_draft", "eb_memory",
+          "eb_conversation", "eb_asset", "eb_story", "eb_book_member"
+        }) {
+      Integer count =
+          jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE book_id = ?", Integer.class, bookId);
+      assertThat(count).as(table).isZero();
+    }
+    assertThat(jdbc.queryForObject(
+        "SELECT COUNT(*) FROM eb_draft_paragraph WHERE draft_id IN (SELECT id FROM eb_draft WHERE book_id = ?)",
+        Integer.class, bookId)).isZero();
+    assertThat(jdbc.queryForObject(
+        "SELECT COUNT(*) FROM eb_message WHERE conversation_id IN (SELECT id FROM eb_conversation WHERE book_id = ?)",
+        Integer.class, bookId)).isZero();
+    assertThat(jdbc.queryForObject(
+        "SELECT COUNT(*) FROM eb_book WHERE id = ?", Integer.class, bookId)).isZero();
   }
 
   private String createBook(String title) throws Exception {
