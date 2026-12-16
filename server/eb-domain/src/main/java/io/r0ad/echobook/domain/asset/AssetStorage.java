@@ -10,4 +10,8 @@ public interface AssetStorage {
   byte[] load(String storageKey);
 
   boolean exists(String storageKey);
+
+  default void delete(String storageKey) {
+    throw new UnsupportedOperationException("delete");
+  }
 }

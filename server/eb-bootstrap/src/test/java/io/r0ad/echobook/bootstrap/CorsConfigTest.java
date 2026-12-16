@@ -74,4 +74,16 @@ class CorsConfigTest {
                 .andExpect(header().string("Access-Control-Allow-Methods",
                         org.hamcrest.Matchers.containsString("DELETE")));
     }
+
+    @Test
+    void preflightAllowsDeleteForTrashedBookPermanentDeletion() throws Exception {
+        mockMvc.perform(options("/api/v1/books/book-1")
+                        .header("Origin", "http://tauri.localhost")
+                        .header("Access-Control-Request-Method", "DELETE")
+                        .header("Access-Control-Request-Headers", "authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://tauri.localhost"))
+                .andExpect(header().string("Access-Control-Allow-Methods",
+                        org.hamcrest.Matchers.containsString("DELETE")));
+    }
 }

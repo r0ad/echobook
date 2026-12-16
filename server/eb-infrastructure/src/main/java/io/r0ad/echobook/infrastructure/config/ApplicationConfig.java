@@ -44,9 +44,11 @@ import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.client.RestClient;
 
 @Configuration
+@EnableScheduling
 @EnableConfigurationProperties({AiProperties.class, AuthProperties.class})
 public class ApplicationConfig {
 
@@ -69,6 +71,43 @@ public class ApplicationConfig {
       io.r0ad.echobook.domain.book.BookInviteRepository invites,
       Clock clock) {
     return new io.r0ad.echobook.application.book.InviteService(books, invites, clock);
+  }
+
+  @Bean
+  public io.r0ad.echobook.application.book.BookDeletionService bookDeletionService(
+      BookRepository books,
+      io.r0ad.echobook.domain.asset.AssetRepository assets,
+      io.r0ad.echobook.domain.asset.AssetStorage storage) {
+    return new io.r0ad.echobook.application.book.BookDeletionService(books, assets, storage);
+  }
+
+  @Bean
+  public io.r0ad.echobook.application.book.BookExportService bookExportService(
+      BookService books,
+      BookRepository bookRepository,
+      io.r0ad.echobook.domain.story.StoryRepository stories,
+      io.r0ad.echobook.domain.memory.MemoryRepository memories,
+      io.r0ad.echobook.domain.draft.DraftRepository drafts,
+      io.r0ad.echobook.domain.outline.OutlineRepository outlines,
+      Clock clock) {
+    return new io.r0ad.echobook.application.book.BookExportService(
+        books, bookRepository, stories, memories, drafts, outlines, clock);
+  }
+
+  @Bean
+  public io.r0ad.echobook.application.book.BookArchiveService bookArchiveService(
+      io.r0ad.echobook.application.book.BookExportService exports,
+      AssetService assets,
+      AssetStorage storage) {
+    return new io.r0ad.echobook.application.book.BookArchiveService(exports, assets, storage);
+  }
+
+  @Bean
+  public io.r0ad.echobook.application.book.BookLifecycleService bookLifecycleService(
+      BookRepository books,
+      io.r0ad.echobook.application.book.BookDeletionService deletion,
+      Clock clock) {
+    return new io.r0ad.echobook.application.book.BookLifecycleService(books, deletion, clock);
   }
 
   @Bean

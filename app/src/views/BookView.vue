@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../api/client'
 import type { Asset, Book, Story } from '../api/types'
 import PageHeader from '../components/PageHeader.vue'
@@ -36,6 +36,7 @@ const content = ref('')
 const loading = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
+const exporting = ref(false)
 const error = ref('')
 const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
 const pendingCount = ref(0)
@@ -49,6 +50,7 @@ let loadGeneration = 0
 
 const count = computed(() => content.value.replace(/\s/g, '').length)
 const canSave = computed(() => count.value >= 20 && !saving.value)
+const isOwner = computed(() => book.value?.role === 'owner')
 
 function releasePhoto(photo: PhotoItem) {
   if (photo.objectUrl) {
@@ -344,6 +346,47 @@ watch(content, (value) => {
   draftSaved.value = value.length > 0
 })
 
+async function trashBook() {
+  if (!book.value) return
+  try {
+    await ElMessageBox.confirm(
+      `《${book.value.title}》会移入回收站，家人暂时看不到它。30 天内可由你在书架恢复，到期后才会永久清除讲述、照片、记忆和成稿。`,
+      '移到回收站',
+      { type: 'warning', confirmButtonText: '移到回收站', cancelButtonText: '再想想' },
+    )
+  } catch {
+    return
+  }
+  error.value = ''
+  try {
+    await api.trashBook(bookId.value)
+    ElMessage.success('已移到回收站，30 天内可以恢复')
+    await router.push('/')
+  } catch (e) {
+    error.value = (e as Error).message
+  }
+}
+
+async function exportArchive() {
+  if (!book.value || exporting.value) return
+  exporting.value = true
+  error.value = ''
+  try {
+    const archive = await api.exportArchive(bookId.value)
+    const url = URL.createObjectURL(archive)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `echobook-${book.value.title}.echobook`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    ElMessage.success('档案包已导出，包含照片与文稿')
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    exporting.value = false
+  }
+}
+
 onMounted(async () => {
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', onOffline)
@@ -382,6 +425,8 @@ onBeforeUnmount(() => {
           <el-button @click="router.push(`/books/${bookId}/conversation`)">去追问</el-button>
           <el-button type="primary" @click="router.push(`/books/${bookId}/outline`)">整理成书</el-button>
           <el-button data-testid="open-members" @click="router.push(`/books/${bookId}/members`)">一起写</el-button>
+          <el-button data-testid="export-book" :loading="exporting" title="下载包含照片原件与文字文稿的档案包" @click="exportArchive">导出档案包</el-button>
+          <el-button v-if="isOwner" type="danger" plain data-testid="trash-book" @click="trashBook">移到回收站</el-button>
         </template>
       </PageHeader>
 

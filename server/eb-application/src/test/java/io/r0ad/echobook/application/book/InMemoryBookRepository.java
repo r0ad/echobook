@@ -14,11 +14,13 @@ import io.r0ad.echobook.domain.book.BookMember;
 import io.r0ad.echobook.domain.book.BookRepository;
 import io.r0ad.echobook.domain.book.BookStatus;
 import io.r0ad.echobook.domain.book.MemberRole;
+import io.r0ad.echobook.domain.book.TrashedBook;
 
 public class InMemoryBookRepository implements BookRepository {
 
   private final Map<String, Book> books = new LinkedHashMap<>();
   private final List<BookMember> members = new ArrayList<>();
+  private final Map<String, Instant> trashed = new LinkedHashMap<>();
 
   @Override
   public void save(Book book) {
@@ -45,12 +47,15 @@ public class InMemoryBookRepository implements BookRepository {
 
   @Override
   public boolean isMember(String bookId, String userId) {
-    return members.stream()
+    return !trashed.containsKey(bookId) && members.stream()
         .anyMatch(m -> m.bookId().equals(bookId) && m.userId().equals(userId));
   }
 
   @Override
   public Optional<MemberRole> roleOf(String bookId, String userId) {
+    if (trashed.containsKey(bookId)) {
+      return Optional.empty();
+    }
     return members.stream()
         .filter(m -> m.bookId().equals(bookId) && m.userId().equals(userId))
         .map(BookMember::role)
@@ -76,6 +81,50 @@ public class InMemoryBookRepository implements BookRepository {
   public void removeMember(String bookId, String userId) {
     members.removeIf(m -> m.bookId().equals(bookId) && m.userId().equals(userId)
         && m.role() != MemberRole.OWNER);
+  }
+
+  @Override
+  public void deleteCascade(String bookId) {
+    books.remove(bookId);
+    trashed.remove(bookId);
+    members.removeIf(m -> m.bookId().equals(bookId));
+  }
+
+  @Override
+  public boolean markTrashed(String bookId, String trashedBy, Instant trashedAt) {
+    if (!books.containsKey(bookId) || trashed.containsKey(bookId)) {
+      return false;
+    }
+    trashed.put(bookId, trashedAt);
+    return true;
+  }
+
+  @Override
+  public boolean restore(String bookId, Instant restoredAt) {
+    return books.containsKey(bookId) && trashed.remove(bookId) != null;
+  }
+
+  @Override
+  public List<TrashedBook> findTrashedByOwner(String ownerId) {
+    return trashed.entrySet().stream()
+        .filter(e -> books.get(e.getKey()).ownerId().equals(ownerId))
+        .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
+        .map(e -> new TrashedBook(books.get(e.getKey()), e.getValue()))
+        .toList();
+  }
+
+  @Override
+  public Optional<TrashedBook> findTrashedById(String bookId) {
+    Instant at = trashed.get(bookId);
+    return at == null ? Optional.empty() : Optional.of(new TrashedBook(books.get(bookId), at));
+  }
+
+  @Override
+  public List<TrashedBook> findTrashedBefore(Instant cutoff) {
+    return trashed.entrySet().stream()
+        .filter(e -> !e.getValue().isAfter(cutoff))
+        .map(e -> new TrashedBook(books.get(e.getKey()), e.getValue()))
+        .toList();
   }
 
   public Book seed(String title, String ownerId) {

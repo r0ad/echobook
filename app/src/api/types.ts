@@ -4,6 +4,7 @@ export interface Book {
   subtitle: string
   dedication: string
   status: string
+  role?: 'owner' | 'collaborator' | 'storyteller' | 'reader'
   createdAt: string
   updatedAt: string
 }
@@ -24,6 +25,11 @@ export interface BookInviteCreated {
   bookId: string
   role: MemberRole
   expiresAt: string
+}
+
+export interface TrashedBook extends Book {
+  trashedAt: string
+  purgeAt: string
 }
 
 export interface Story {

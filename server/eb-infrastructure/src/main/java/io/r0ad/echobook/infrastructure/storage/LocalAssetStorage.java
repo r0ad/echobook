@@ -48,6 +48,16 @@ public class LocalAssetStorage implements AssetStorage {
     return Files.exists(resolve(storageKey));
   }
 
+  @Override
+  public void delete(String storageKey) {
+    Path target = resolve(storageKey);
+    try {
+      Files.deleteIfExists(target);
+    } catch (IOException e) {
+      throw new UncheckedIOException("删除文件失败", e);
+    }
+  }
+
   private Path resolve(String key) {
     Path target = root.resolve(key).normalize();
     if (!target.startsWith(root)) {
