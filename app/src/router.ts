@@ -6,6 +6,11 @@ export const router = createRouter({
   routes: [
     { path: '/login', name: 'login', component: () => import('./views/LoginView.vue') },
     { path: '/', name: 'books', component: () => import('./views/BooksView.vue') },
+    {
+      path: '/account/activity',
+      name: 'account-activity',
+      component: () => import('./views/AuditLogView.vue'),
+    },
     { path: '/books/:bookId', name: 'book', component: () => import('./views/BookView.vue') },
     {
       path: '/books/:bookId/conversation',

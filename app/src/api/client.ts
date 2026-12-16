@@ -1,6 +1,7 @@
 import type {
   MetaInfo,
   Asset,
+  AuditLogEntry,
   AuthSession,
   AuthUser,
   Book,
@@ -175,6 +176,9 @@ export const api = {
   logout: () => request<void>('/api/v1/auth/logout', { method: 'POST' }),
 
   me: () => request<AuthUser>('/api/v1/auth/me'),
+
+  listAuditLogs: (limit = 50) =>
+    request<AuditLogEntry[]>(`/api/v1/audit-logs?limit=${encodeURIComponent(limit)}`),
 
   listBooks: () => request<Book[]>('/api/v1/books'),
 

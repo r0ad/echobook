@@ -184,3 +184,35 @@ describe('draft revision and final selection api', () => {
     expect(calls[0].body).toBeUndefined()
   })
 })
+
+describe('account audit log api', () => {
+  it('reads only the current account history with a bounded limit and bearer token', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === 'echobook.token' ? 'tok-audit' : null),
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    })
+    const calls: { url: string; method: string; headers: Headers }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), method: init?.method ?? 'GET', headers: new Headers(init?.headers) })
+      return new Response(
+        JSON.stringify({
+          code: '0',
+          message: 'ok',
+          data: [{ id: 1, action: 'auth.login_succeeded', target: 'user:u1', detail: {}, createdAt: '2026-12-16T07:30:00Z' }],
+          requestId: 'r1',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    }) as typeof fetch
+
+    const { api } = await import('./client')
+    const logs = await api.listAuditLogs(20)
+
+    expect(logs).toHaveLength(1)
+    expect(logs[0].action).toBe('auth.login_succeeded')
+    expect(calls[0].method).toBe('GET')
+    expect(calls[0].url).toContain('/api/v1/audit-logs?limit=20')
+    expect(calls[0].headers.get('Authorization')).toBe('Bearer tok-audit')
+  })
+})
