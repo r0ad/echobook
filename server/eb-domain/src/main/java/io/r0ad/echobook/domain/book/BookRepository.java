@@ -16,4 +16,8 @@ public interface BookRepository {
   boolean isMember(String bookId, String userId);
 
   Optional<MemberRole> roleOf(String bookId, String userId);
+
+  default void deleteCascade(String bookId) {
+    throw new UnsupportedOperationException("deleteCascade");
+  }
 }

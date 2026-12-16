@@ -61,6 +61,14 @@ public class ApplicationConfig {
   }
 
   @Bean
+  public io.r0ad.echobook.application.book.BookDeletionService bookDeletionService(
+      BookRepository books,
+      io.r0ad.echobook.domain.asset.AssetRepository assets,
+      io.r0ad.echobook.domain.asset.AssetStorage storage) {
+    return new io.r0ad.echobook.application.book.BookDeletionService(books, assets, storage);
+  }
+
+  @Bean
   public StoryService storyService(StoryRepository stories, BookService books, Clock clock) {
     return new StoryService(stories, books, clock);
   }

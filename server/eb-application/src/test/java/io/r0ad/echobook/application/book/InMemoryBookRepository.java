@@ -57,6 +57,12 @@ public class InMemoryBookRepository implements BookRepository {
         .findFirst();
   }
 
+  @Override
+  public void deleteCascade(String bookId) {
+    books.remove(bookId);
+    members.removeIf(m -> m.bookId().equals(bookId));
+  }
+
   public Book seed(String title, String ownerId) {
     Instant now = Instant.parse("2026-11-25T02:00:00Z");
     String id = UUID.randomUUID().toString();
