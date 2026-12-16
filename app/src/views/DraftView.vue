@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { ApiError, api } from '../api/client'
-import type { Draft, DraftVersion, FinalStatus, ParagraphRevision, Story } from '../api/types'
+import type { Draft, DraftFact, DraftVersion, FinalStatus, ParagraphRevision, Story } from '../api/types'
 import {
   isDraftSelected,
   needsPendingAcknowledgement,
   toRevisePayload,
 } from '../lib/finalSelection'
+import { factStatusLabel, factStatusTagType, factTypeLabel, pendingFacts } from '../lib/draftFacts'
 import EmptyState from '../components/EmptyState.vue'
 import PageHeader from '../components/PageHeader.vue'
 
@@ -31,12 +32,14 @@ const editParagraphs = ref<ParagraphRevision[]>([])
 const editError = ref('')
 const editConflict = ref(false)
 const saving = ref(false)
+const resolvingFactKey = ref('')
 const error = ref('')
 let loadSeq = 0
 let selectSeq = 0
 
 const selectedStory = computed(() => stories.value.find((item) => item.id === storyId.value))
 const pendingCount = computed(() => draft.value?.paragraphs.filter((item) => item.needsConfirmation).length ?? 0)
+const pendingFactCount = computed(() => (draft.value ? pendingFacts(draft.value) : 0))
 const draftConfirmed = computed(() => isDraftSelected(final.value, draft.value?.id))
 const originalConfirmed = computed(() => Boolean(final.value?.confirmed && final.value.source === 'ORIGINAL'))
 const unavailableDraftFinal = computed(() => Boolean(final.value && !final.value.confirmed && final.value.source === 'DRAFT'))
@@ -63,7 +66,11 @@ const draftNotSelectedHint = computed(() => {
   return '这份草稿尚未入书，做成书时会暂按讲述原话排版。'
 })
 const canConfirmDraft = computed(
-  () => Boolean(draft.value) && !confirmingDraft.value && (!requiresAcknowledgement.value || ackPending.value),
+  () =>
+    Boolean(draft.value) &&
+    !confirmingDraft.value &&
+    pendingFactCount.value === 0 &&
+    (!requiresAcknowledgement.value || ackPending.value),
 )
 
 function formatTime(value: string | null): string {
@@ -217,6 +224,70 @@ async function reloadDraft() {
   await refreshForStory()
 }
 
+async function resolveFact(
+  action: 'confirm' | 'correct' | 'remove',
+  fact: DraftFact,
+) {
+  if (!draft.value || !isLatestDraft.value || resolvingFactKey.value) return
+  let correctedText: string | undefined
+  if (action === 'correct') {
+    try {
+      const { value } = await ElMessageBox.prompt(
+        '按讲述原话修改这句事实，不要补入原话里没有的信息。保存后会生成新版本并重新核对。',
+        '更正事实',
+        {
+          inputValue: fact.value,
+          confirmButtonText: '保存更正',
+          cancelButtonText: '取消',
+          inputValidator: (input: string) => (input && input.trim() ? true : '请输入更正后的内容'),
+        },
+      )
+      correctedText = value.trim()
+    } catch {
+      return
+    }
+  } else if (action === 'remove') {
+    try {
+      await ElMessageBox.confirm(
+        '会删去这一事实所在的整段，并生成新版本。其他段落不会改动，旧版本仍保留。',
+        '删去段落',
+        { confirmButtonText: '删去段落', cancelButtonText: '取消', type: 'warning' },
+      )
+    } catch {
+      return
+    }
+  }
+  const sid = storyId.value
+  resolvingFactKey.value = `${fact.id}:${action}`
+  error.value = ''
+  try {
+    const revised = await api.resolveDraftFact(draft.value.id, {
+      factId: fact.id,
+      action,
+      correctedText,
+      baseVersion: draft.value.version,
+    })
+    if (sid !== storyId.value) return
+    draft.value = revised
+    ackPending.value = false
+    versions.value = [revised, ...versions.value.filter((item) => item.id !== revised.id)].sort(
+      (a, b) => b.version - a.version,
+    )
+    const messages = { confirm: '已确认这条事实', correct: '已更正并生成新版本', remove: '已删去段落并生成新版本' }
+    ElMessage.success(messages[action])
+    try {
+      const loadedVersions = await api.listDrafts(sid)
+      if (sid === storyId.value) versions.value = loadedVersions
+    } catch {
+      if (sid === storyId.value) ElMessage.warning('新版本已保存，版本列表暂未刷新')
+    }
+  } catch (e) {
+    if (sid === storyId.value) error.value = (e as Error).message
+  } finally {
+    resolvingFactKey.value = ''
+  }
+}
+
 async function confirmDraft() {
   if (!draft.value || confirmingDraft.value) return
   if (requiresAcknowledgement.value && !ackPending.value) return
@@ -338,6 +409,9 @@ onMounted(async () => {
             <p v-if="pendingCount" class="muted" style="margin-top: 12px">
               {{ pendingCount }} 段含未确认内容，已标 <span class="pending-tag">[待确认]</span>
             </p>
+            <p v-if="pendingFactCount" class="muted" data-testid="pending-fact-count">
+              {{ pendingFactCount }} 条事实等你核对后才能确认入书
+            </p>
           </aside>
 
           <article class="card">
@@ -416,6 +490,16 @@ onMounted(async () => {
                 </div>
               </div>
               <h2 class="draft-title" data-testid="draft-title">{{ draft.title }}</h2>
+              <el-alert
+                v-if="pendingFactCount"
+                type="warning"
+                :closable="false"
+                show-icon
+                data-testid="pending-facts-banner"
+                :title="`这一版有 ${pendingFactCount} 条事实需要你逐条核对`"
+                description="原话里找不到依据或有冲突的地方不会写进书。请逐条确认、更正，或删去对应段落。"
+                style="margin-bottom: 16px"
+              />
               <div
                 v-for="paragraph in draft.paragraphs"
                 :key="paragraph.orderNo"
@@ -424,8 +508,65 @@ onMounted(async () => {
               >
                 <p>{{ paragraph.text }}</p>
                 <div class="draft-quote" data-testid="draft-quote">出处：{{ paragraph.sourceQuote }}</div>
+                <div v-if="paragraph.facts?.length" class="draft-facts" data-testid="draft-facts">
+                  <div
+                    v-for="fact in paragraph.facts"
+                    :key="fact.id"
+                    class="draft-fact-row"
+                    data-testid="draft-fact"
+                  >
+                    <div>
+                      <el-tag size="small" :type="factStatusTagType(fact.status)" effect="light">
+                        {{ factTypeLabel(fact.type) }} · {{ fact.value }}
+                      </el-tag>
+                      <span class="muted" style="margin-left: 8px">{{ factStatusLabel(fact.status) }}</span>
+                      <span v-if="fact.evidence" class="muted" style="margin-left: 8px">
+                        原话依据：{{ fact.evidence }}
+                      </span>
+                    </div>
+                    <div v-if="fact.resolution === 'PENDING'" class="draft-fact-actions">
+                      <el-button
+                        size="small"
+                        type="primary"
+                        plain
+                        data-testid="fact-confirm"
+                        :loading="resolvingFactKey === `${fact.id}:confirm`"
+                        :disabled="!isLatestDraft || (!!resolvingFactKey && resolvingFactKey !== `${fact.id}:confirm`)"
+                        @click="resolveFact('confirm', fact)"
+                      >
+                        原话无误，确认
+                      </el-button>
+                      <el-button
+                        size="small"
+                        data-testid="fact-correct"
+                        :loading="resolvingFactKey === `${fact.id}:correct`"
+                        :disabled="!isLatestDraft || !!resolvingFactKey"
+                        @click="resolveFact('correct', fact)"
+                      >
+                        更正
+                      </el-button>
+                      <el-button
+                        size="small"
+                        type="danger"
+                        plain
+                        data-testid="fact-remove"
+                        :loading="resolvingFactKey === `${fact.id}:remove`"
+                        :disabled="!isLatestDraft || !!resolvingFactKey"
+                        @click="resolveFact('remove', fact)"
+                      >
+                        删去这段
+                      </el-button>
+                    </div>
+                    <el-tag v-else size="small" type="success" effect="plain">
+                      {{ fact.resolution === 'CONFIRMED' ? '已确认' : fact.resolution === 'CORRECTED' ? '已更正' : '已删去' }}
+                    </el-tag>
+                  </div>
+                </div>
               </div>
               <div class="draft-confirm-box">
+                <p v-if="pendingFactCount" class="muted" data-testid="facts-block-confirm-note">
+                  还有 {{ pendingFactCount }} 条事实未核对，核对完成后才能确认入书。
+                </p>
                 <label v-if="requiresAcknowledgement" class="draft-ack">
                   <input v-model="ackPending" type="checkbox" data-testid="ack-pending-confirmations" />
                   <span>已对照原话核对这一版</span>

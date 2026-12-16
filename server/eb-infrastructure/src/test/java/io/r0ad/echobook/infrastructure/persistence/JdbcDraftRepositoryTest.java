@@ -4,10 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.r0ad.echobook.domain.draft.Draft;
+import io.r0ad.echobook.domain.draft.DraftFact;
 import io.r0ad.echobook.domain.draft.DraftParagraph;
 import io.r0ad.echobook.domain.draft.DraftRepository;
 import io.r0ad.echobook.domain.draft.DraftStatus;
 import io.r0ad.echobook.domain.draft.DraftWithParagraphs;
+import io.r0ad.echobook.domain.draft.FactResolution;
+import io.r0ad.echobook.domain.draft.FactStatus;
+import io.r0ad.echobook.domain.draft.FactType;
+import io.r0ad.echobook.domain.draft.VerificationStatus;
 import java.time.Instant;
 import java.util.List;
 import javax.sql.DataSource;
@@ -129,6 +134,42 @@ class JdbcDraftRepositoryTest {
 
     assertThat(repository.findById("d-tx")).isEmpty();
     assertThat(countParagraphs("d-tx")).isZero();
+  }
+
+  @Test
+  void savesAndReadsFactsWithVerificationAndResolutionState() {
+    DraftFact fact =
+        new DraftFact(
+            "f1",
+            "d1",
+            "p1",
+            1,
+            FactType.NUMBER,
+            "两个",
+            FactStatus.SUPPORTED,
+            "父亲买了两个肉包子。",
+            FactResolution.CONFIRMED,
+            "u1",
+            NOW);
+    DraftParagraph withFact =
+        DraftParagraph.of(
+            "p1",
+            "d1",
+            1,
+            "父亲买了两个肉包子。",
+            "父亲买了两个肉包子。",
+            false,
+            NOW,
+            VerificationStatus.VERIFIED,
+            List.of(fact));
+    repository.save(draft("d1", "s1", 1, "父亲买包子"), List.of(withFact));
+
+    DraftParagraph found = repository.findById("d1").orElseThrow().paragraphs().get(0);
+
+    assertThat(found.verificationStatus()).isEqualTo(VerificationStatus.VERIFIED);
+    assertThat(found.facts()).containsExactly(fact);
+    assertThat(repository.findById("d1").orElseThrow().pendingFacts()).isZero();
+    assertThat(repository.findById("d1").orElseThrow().checkedFacts()).isEqualTo(1);
   }
 
   private static int countParagraphs(String draftId) {

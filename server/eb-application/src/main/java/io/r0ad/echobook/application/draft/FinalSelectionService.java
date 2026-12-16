@@ -81,6 +81,11 @@ public class FinalSelectionService {
           || selected.paragraphs().isEmpty()) {
         throw new BusinessException(ErrorCode.NOT_FOUND, "成稿不存在");
       }
+      if (selected.pendingFacts() > 0) {
+        throw new BusinessException(
+            ErrorCode.FACT_UNVERIFIED_PENDING,
+            "这一版还有 " + selected.pendingFacts() + " 条未核对事实，请逐条确认、更正或删去对应段落后再确认入书");
+      }
     }
 
     while (true) {
@@ -166,6 +171,11 @@ public class FinalSelectionService {
         || !draft.storyId().equals(story.id())
         || selected.paragraphs().isEmpty()) {
       throw draftUnavailable();
+    }
+    if (selected.pendingFacts() > 0) {
+      throw new BusinessException(
+          ErrorCode.FACT_UNVERIFIED_PENDING,
+          "已确认的成稿还有 " + selected.pendingFacts() + " 条未核对事实，请核对后重新确认最终稿");
     }
     List<String> paragraphs =
         selected.paragraphs().stream()

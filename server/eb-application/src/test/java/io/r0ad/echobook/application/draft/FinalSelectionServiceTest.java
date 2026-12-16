@@ -12,12 +12,17 @@ import io.r0ad.echobook.domain.book.BookMember;
 import io.r0ad.echobook.domain.book.BookStatus;
 import io.r0ad.echobook.domain.book.MemberRole;
 import io.r0ad.echobook.domain.draft.Draft;
+import io.r0ad.echobook.domain.draft.DraftFact;
 import io.r0ad.echobook.domain.draft.DraftParagraph;
 import io.r0ad.echobook.domain.draft.DraftStatus;
+import io.r0ad.echobook.domain.draft.FactResolution;
+import io.r0ad.echobook.domain.draft.FactStatus;
+import io.r0ad.echobook.domain.draft.FactType;
 import io.r0ad.echobook.domain.draft.FinalSource;
 import io.r0ad.echobook.domain.draft.FinalStatus;
 import io.r0ad.echobook.domain.draft.StoryConfirmation;
 import io.r0ad.echobook.domain.draft.StoryConfirmationRepository;
+import io.r0ad.echobook.domain.draft.VerificationStatus;
 import io.r0ad.echobook.domain.story.Story;
 import io.r0ad.echobook.domain.story.StoryStatus;
 import java.time.Clock;
@@ -489,6 +494,97 @@ class FinalSelectionServiceTest {
     assertThat(resolved.paragraphs()).containsExactly("第一段。", "第二段。");
     assertThatThrownBy(() -> resolved.paragraphs().add("外部追加"))
         .isInstanceOf(UnsupportedOperationException.class);
+  }
+
+  @Test
+  void confirmDraftRejectsPendingFactsWithoutAppendingConfirmation() {
+    seedPendingFactDraft("d-pending", 4);
+
+    assertRejected(
+        () -> service.confirm("u1", "b1", "s1", "DRAFT", "d-pending"),
+        ErrorCode.FACT_UNVERIFIED_PENDING);
+    assertThat(confirmations.findLatestByStory("s1")).isEmpty();
+    assertThat(confirmations.findLatestByBookId("b1")).isEmpty();
+  }
+
+  @Test
+  void previewResolutionRejectsAlreadyConfirmedDraftWithPendingFacts() {
+    seedPendingFactDraft("d-pending", 4);
+    confirmations.appendIfAbsent(
+        new StoryConfirmation(
+            "c-pending",
+            "b1",
+            "s1",
+            1,
+            FinalSource.DRAFT,
+            "d-pending",
+            "u1",
+            NOW.minusSeconds(30)));
+
+    assertRejected(
+        () -> service.resolveForPreview(stories.findById("s1").orElseThrow()),
+        ErrorCode.FACT_UNVERIFIED_PENDING);
+  }
+
+  @Test
+  void confirmDraftWithOnlyConfirmedFactsSucceeds() {
+    DraftParagraph checked =
+        DraftParagraph.of(
+            "p-checked",
+            "d-checked",
+            1,
+            "父亲买了两个肉包子。",
+            "父亲买了两个肉包子。",
+            false,
+            NOW.minusSeconds(60),
+            VerificationStatus.VERIFIED,
+            List.of(
+                new DraftFact(
+                    "f-checked",
+                    "d-checked",
+                    "p-checked",
+                    1,
+                    FactType.NUMBER,
+                    "两个",
+                    FactStatus.SUPPORTED,
+                    "父亲买了两个肉包子。",
+                    FactResolution.CONFIRMED,
+                    "u1",
+                    NOW.minusSeconds(30))));
+    seedDraft("d-checked", "b1", "s1", 5, "核对过的成稿", List.of(checked));
+
+    FinalStatus status = service.confirm("u1", "b1", "s1", "DRAFT", "d-checked");
+
+    assertThat(status.confirmed()).isTrue();
+    assertThat(status.draftId()).isEqualTo("d-checked");
+    assertThat(confirmations.findLatestByStory("s1")).isPresent();
+  }
+
+  private void seedPendingFactDraft(String draftId, int version) {
+    DraftParagraph pending =
+        DraftParagraph.of(
+            draftId + "-p1",
+            draftId,
+            1,
+            "父亲买了两个肉包子。",
+            "父亲买了两个肉包子。",
+            false,
+            NOW.minusSeconds(60),
+            VerificationStatus.UNVERIFIED,
+            List.of(
+                new DraftFact(
+                    draftId + "-f1",
+                    draftId,
+                    draftId + "-p1",
+                    1,
+                    FactType.NUMBER,
+                    "两个",
+                    FactStatus.SUPPORTED,
+                    "父亲买了两个肉包子。",
+                    FactResolution.PENDING,
+                    null,
+                    null)));
+    seedDraft(draftId, "b1", "s1", version, "待核对成稿", List.of(pending));
   }
 
   private void seedDraft(

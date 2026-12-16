@@ -6,6 +6,7 @@ import io.r0ad.echobook.domain.book.Book;
 import io.r0ad.echobook.domain.conversation.Conversation;
 import io.r0ad.echobook.domain.conversation.Message;
 import io.r0ad.echobook.domain.draft.Draft;
+import io.r0ad.echobook.domain.draft.DraftFact;
 import io.r0ad.echobook.domain.draft.DraftParagraph;
 import io.r0ad.echobook.domain.draft.DraftWithParagraphs;
 import io.r0ad.echobook.domain.draft.FinalStatus;
@@ -164,14 +165,48 @@ public final class Views {
   }
 
   public record DraftParagraphView(
-      int orderNo, String text, String sourceQuote, boolean needsConfirmation) {
+      int orderNo,
+      String text,
+      String sourceQuote,
+      boolean needsConfirmation,
+      String verificationStatus,
+      List<DraftFactView> facts) {
 
     public static DraftParagraphView of(DraftParagraph paragraph) {
       return new DraftParagraphView(
           paragraph.orderNo(),
           paragraph.text(),
           paragraph.sourceQuote(),
-          paragraph.needsConfirmation());
+          paragraph.needsConfirmation(),
+          paragraph.verificationStatus().name(),
+          paragraph.facts().stream().map(DraftFactView::of).toList());
+    }
+  }
+
+  public record DraftFactView(
+      String id,
+      String paragraphId,
+      int orderNo,
+      String type,
+      String value,
+      String status,
+      String evidence,
+      String resolution,
+      String resolvedBy,
+      Instant resolvedAt) {
+
+    public static DraftFactView of(DraftFact fact) {
+      return new DraftFactView(
+          fact.id(),
+          fact.paragraphId(),
+          fact.orderNo(),
+          fact.type().name(),
+          fact.value(),
+          fact.status().name(),
+          fact.evidence(),
+          fact.resolution().name(),
+          fact.resolvedBy(),
+          fact.resolvedAt());
     }
   }
 
@@ -183,7 +218,9 @@ public final class Views {
       String status,
       String generatedBy,
       Instant createdAt,
-      List<DraftParagraphView> paragraphs) {
+      List<DraftParagraphView> paragraphs,
+      int pendingFacts,
+      int checkedFacts) {
 
     public static DraftView of(DraftWithParagraphs value) {
       return new DraftView(
@@ -194,7 +231,29 @@ public final class Views {
           value.draft().status().name(),
           value.draft().generatedBy(),
           value.draft().createdAt(),
-          value.paragraphs().stream().map(DraftParagraphView::of).toList());
+          value.paragraphs().stream().map(DraftParagraphView::of).toList(),
+          value.pendingFacts(),
+          value.checkedFacts());
+    }
+  }
+
+  public record DraftFactsView(
+      String draftId,
+      int version,
+      int pendingFacts,
+      int checkedFacts,
+      List<DraftFactView> facts) {
+
+    public static DraftFactsView of(DraftWithParagraphs value) {
+      return new DraftFactsView(
+          value.draft().id(),
+          value.draft().version(),
+          value.pendingFacts(),
+          value.checkedFacts(),
+          value.paragraphs().stream()
+              .flatMap(paragraph -> paragraph.facts().stream())
+              .map(DraftFactView::of)
+              .toList());
     }
   }
 
