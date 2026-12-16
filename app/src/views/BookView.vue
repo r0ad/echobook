@@ -224,6 +224,7 @@ onBeforeUnmount(() => {
         <template #actions>
           <el-button @click="router.push(`/books/${bookId}/conversation`)">去追问</el-button>
           <el-button type="primary" @click="router.push(`/books/${bookId}/outline`)">整理成书</el-button>
+          <el-button data-testid="open-members" @click="router.push(`/books/${bookId}/members`)">一起写</el-button>
         </template>
       </PageHeader>
 
