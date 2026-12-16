@@ -37,7 +37,7 @@ public class GuestCaptureController {
     GuestCaptureService.CreatedInvite created = service.create(bookId, user.id());
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(ApiResponse.ok(new CreatedInviteView(
-            created.token(), created.bookId(), created.expiresAt().toString())));
+            created.id(), created.token(), created.bookId(), created.expiresAt().toString())));
   }
 
   @GetMapping("/books/{bookId}/capture-invites")
@@ -76,7 +76,7 @@ public class GuestCaptureController {
   public record GuestStoryRequest(String content) {
   }
 
-  public record CreatedInviteView(String token, String bookId, String expiresAt) {
+  public record CreatedInviteView(String id, String token, String bookId, String expiresAt) {
   }
 
   private static InviteSummaryView summaryView(GuestCaptureInviteSummary summary) {

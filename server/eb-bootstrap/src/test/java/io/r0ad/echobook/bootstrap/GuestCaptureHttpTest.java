@@ -128,10 +128,14 @@ class GuestCaptureHttpTest {
         .param("book", bookId).param("user", memberId)
         .param("now", Timestamp.from(Instant.now())).update();
     String base = "/api/v1/books/" + bookId + "/capture-invites";
-    String tokenA = post(base, "", 201, owner).at("/data/token").asText();
-    String tokenB = post(base, "", 201, owner).at("/data/token").asText();
+    JsonNode createdA = post(base, "", 201, owner).at("/data");
+    JsonNode createdB = post(base, "", 201, owner).at("/data");
+    String tokenA = createdA.at("/token").asText();
+    String tokenB = createdB.at("/token").asText();
     String inviteA = inviteIdFor(tokenA);
     String inviteB = inviteIdFor(tokenB);
+    assertThat(createdA.at("/id").asText()).isEqualTo(inviteA);
+    assertThat(createdB.at("/id").asText()).isEqualTo(inviteB);
 
     assertThat(send("GET", base, null, null).statusCode()).isEqualTo(401);
     assertThat(send("DELETE", base + "/" + inviteA, null, null).statusCode()).isEqualTo(401);

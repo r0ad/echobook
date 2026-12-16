@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildCaptureLink,
+  formatInviteExpiry,
   guestCanSubmit,
   guestCharacterCount,
   guestLengthHint,
@@ -22,5 +23,10 @@ describe('免登录讲述轻入口', () => {
     expect(buildCaptureLink('abc_123', 'https://echo.example', '/family/')).toBe(
       'https://echo.example/family/#/capture/abc_123',
     )
+  })
+
+  it('格式化邀请失效时间，无法解析时给出明确占位', () => {
+    expect(formatInviteExpiry('2026-12-16T08:00:00Z')).toContain('12月16日')
+    expect(formatInviteExpiry('not-a-date')).toBe('时间未知')
   })
 })

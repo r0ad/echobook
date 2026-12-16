@@ -21,3 +21,11 @@ export function guestCanSubmit(text: string, submitting = false): boolean {
 export function buildCaptureLink(token: string, origin: string, pathname: string): string {
   return `${origin}${pathname}#/capture/${encodeURIComponent(token)}`
 }
+
+export function formatInviteExpiry(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '时间未知'
+  const hour = String(date.getHours()).padStart(2, '0')
+  const minute = String(date.getMinutes()).padStart(2, '0')
+  return `${date.getMonth() + 1}月${date.getDate()}日 ${hour}:${minute}`
+}

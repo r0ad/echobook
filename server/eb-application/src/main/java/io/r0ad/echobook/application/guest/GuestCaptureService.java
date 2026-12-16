@@ -59,7 +59,7 @@ public class GuestCaptureService {
     GuestCaptureInvite invite = new GuestCaptureInvite(
         UUID.randomUUID().toString(), bookId, hash(token), actorId, now, expiresAt);
     invites.save(invite);
-    return new CreatedInvite(token, bookId, expiresAt);
+    return new CreatedInvite(invite.id(), token, bookId, expiresAt);
   }
 
   public PublicInvite resolve(String token) {
@@ -131,7 +131,7 @@ public class GuestCaptureService {
     }
   }
 
-  public record CreatedInvite(String token, String bookId, Instant expiresAt) {
+  public record CreatedInvite(String id, String token, String bookId, Instant expiresAt) {
   }
 
   public record PublicInvite(String bookTitle, Instant expiresAt) {

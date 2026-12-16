@@ -160,9 +160,20 @@ export interface MetaInfo {
 }
 
 export interface CreatedCaptureInvite {
+  id: string
   token: string
   bookId: string
   expiresAt: string
+}
+
+export interface ActiveCaptureInvite {
+  id: string
+  createdAt: string
+  expiresAt: string
+}
+
+export interface ActiveCaptureInviteList {
+  items: ActiveCaptureInvite[]
 }
 
 export interface PublicCaptureInvite {

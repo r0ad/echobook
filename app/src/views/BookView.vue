@@ -4,8 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '../api/client'
 import { useAuthStore } from '../stores/auth'
-import { buildCaptureLink } from '../lib/guestCapture'
-import type { Asset, Book, Story } from '../api/types'
+import { buildCaptureLink, formatInviteExpiry } from '../lib/guestCapture'
+import type { ActiveCaptureInvite, Asset, Book, Story } from '../api/types'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
 
@@ -40,6 +40,12 @@ const inviteExpiresAt = ref('')
 const inviteError = ref('')
 const copyHint = ref('')
 const inviteLinkInput = ref<HTMLInputElement | null>(null)
+const generatedInviteId = ref('')
+const activeInvites = ref<ActiveCaptureInvite[]>([])
+const invitesLoading = ref(false)
+const inviteListError = ref('')
+const revokingInviteId = ref('')
+let inviteListGeneration = 0
 
 const count = computed(() => content.value.replace(/\s/g, '').length)
 const canSave = computed(() => count.value >= 20 && !saving.value)
@@ -116,6 +122,7 @@ async function load() {
     if (disposed || generation !== loadGeneration) return
     book.value = loadedBook
     stories.value = loadedStories
+    if (isOwner.value) void loadInvites()
   } catch (e) {
     if (disposed || generation !== loadGeneration) return
     error.value = (e as Error).message
@@ -221,12 +228,64 @@ async function createInvite() {
   copyHint.value = ''
   try {
     const created = await api.createCaptureInvite(bookId.value)
+    if (disposed) return
     inviteLink.value = buildCaptureLink(created.token, window.location.origin, window.location.pathname)
-    inviteExpiresAt.value = new Date(created.expiresAt).toLocaleString('zh-CN')
+    inviteExpiresAt.value = formatInviteExpiry(created.expiresAt)
+    generatedInviteId.value = created.id
+    await loadInvites()
   } catch (e) {
+    if (disposed) return
     inviteError.value = (e as Error).message || '讲述邀请暂时无法生成，请稍后再试。'
   } finally {
     creatingInvite.value = false
+  }
+}
+
+async function loadInvites() {
+  const generation = ++inviteListGeneration
+  if (!isOwner.value) {
+    activeInvites.value = []
+    invitesLoading.value = false
+    inviteListError.value = ''
+    return
+  }
+  invitesLoading.value = true
+  inviteListError.value = ''
+  try {
+    const result = await api.listCaptureInvites(bookId.value)
+    if (disposed || generation !== inviteListGeneration) return
+    activeInvites.value = Array.isArray(result.items) ? result.items : []
+  } catch {
+    if (disposed || generation !== inviteListGeneration) return
+    inviteListError.value = '有效邀请暂时无法加载，请稍后重试。'
+  } finally {
+    if (!disposed && generation === inviteListGeneration) invitesLoading.value = false
+  }
+}
+
+async function revokeInvite(invite: ActiveCaptureInvite) {
+  if (revokingInviteId.value) return
+  const expiry = formatInviteExpiry(invite.expiresAt)
+  if (!window.confirm(`撤销后，这条链接将立即失效。确认撤销有效期至 ${expiry} 的邀请吗？`)) return
+  revokingInviteId.value = invite.id
+  inviteError.value = ''
+  try {
+    await api.revokeCaptureInvite(bookId.value, invite.id)
+    if (disposed) return
+    activeInvites.value = activeInvites.value.filter((item) => item.id !== invite.id)
+    if (generatedInviteId.value === invite.id) {
+      inviteLink.value = ''
+      inviteExpiresAt.value = ''
+      generatedInviteId.value = ''
+      copyHint.value = ''
+    }
+    ElMessage.success('邀请已撤销，链接已失效')
+  } catch (e) {
+    if (disposed) return
+    inviteError.value = (e as Error).message || '邀请暂时无法撤销，请稍后再试。'
+    await loadInvites()
+  } finally {
+    if (revokingInviteId.value === invite.id) revokingInviteId.value = ''
   }
 }
 
@@ -250,6 +309,7 @@ onMounted(load)
 onBeforeUnmount(() => {
   disposed = true
   loadGeneration += 1
+  inviteListGeneration += 1
   releasePhotos()
 })
 </script>
@@ -359,6 +419,45 @@ onBeforeUnmount(() => {
               <p class="muted">有效期至 {{ inviteExpiresAt }}。请把链接直接发给家人；离开本页后不会再次显示。</p>
               <el-button type="primary" data-testid="copy-capture-invite" @click="copyInvite">复制链接</el-button>
               <p v-if="copyHint" class="muted" role="status" data-testid="capture-invite-copy-hint">{{ copyHint }}</p>
+            </div>
+            <div data-testid="capture-invite-manager" style="margin-top: 14px">
+              <p v-if="invitesLoading" class="muted" role="status" data-testid="capture-invites-loading">正在加载有效邀请…</p>
+              <el-alert
+                v-else-if="inviteListError"
+                class="invite-error"
+                data-testid="capture-invites-error"
+                type="warning"
+                :title="inviteListError"
+                :closable="false"
+                show-icon
+              />
+              <template v-else>
+                <p v-if="activeInvites.length === 0" class="muted" data-testid="capture-invites-empty">当前没有有效邀请。</p>
+                <template v-else>
+                  <p class="card-hint" data-testid="active-capture-invites">有效邀请（{{ activeInvites.length }}）</p>
+                  <ul style="list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px">
+                    <li
+                      v-for="invite in activeInvites"
+                      :key="invite.id"
+                      :data-testid="`active-capture-invite-${invite.id}`"
+                      style="display: flex; align-items: center; justify-content: space-between; gap: 8px"
+                    >
+                      <span class="muted">有效期至 {{ formatInviteExpiry(invite.expiresAt) }}</span>
+                      <el-button
+                        size="small"
+                        text
+                        type="danger"
+                        :data-testid="`revoke-capture-invite-${invite.id}`"
+                        :loading="revokingInviteId === invite.id"
+                        :disabled="Boolean(revokingInviteId) && revokingInviteId !== invite.id"
+                        @click="revokeInvite(invite)"
+                      >
+                        撤销
+                      </el-button>
+                    </li>
+                  </ul>
+                </template>
+              </template>
             </div>
           </div>
 

@@ -184,3 +184,50 @@ describe('draft revision and final selection api', () => {
     expect(calls[0].body).toBeUndefined()
   })
 })
+
+describe('guest invitation management api', () => {
+  it('lists active invitations with GET and keeps credentials attached', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === 'echobook.token' ? 'tok-owner' : null),
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    })
+    const calls: { url: string; method: string; authorization: string | null }[] = []
+    const items = [{ id: 'invite-1', createdAt: '2026-12-16T08:00:00Z', expiresAt: '2027-01-15T08:00:00Z' }]
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(input),
+        method: init?.method ?? 'GET',
+        authorization: new Headers(init?.headers).get('Authorization'),
+      })
+      return new Response(JSON.stringify({ code: '0', message: 'ok', data: { items }, requestId: 'r1' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    const result = await api.listCaptureInvites('book 1')
+
+    expect(result.items).toEqual(items)
+    expect(calls[0]).toMatchObject({
+      method: 'GET',
+      authorization: 'Bearer tok-owner',
+    })
+    expect(calls[0].url).toContain('/api/v1/books/book 1/capture-invites')
+  })
+
+  it('revokes an invitation with DELETE and accepts an empty 204 response', async () => {
+    const calls: { url: string; method: string }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), method: init?.method ?? 'GET' })
+      return new Response(null, { status: 204 })
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    await expect(api.revokeCaptureInvite('book 1', 'invite/2')).resolves.toBeUndefined()
+
+    expect(calls[0]).toMatchObject({ method: 'DELETE' })
+    expect(calls[0].url).toContain('/api/v1/books/book 1/capture-invites/invite%2F2')
+  })
+})
