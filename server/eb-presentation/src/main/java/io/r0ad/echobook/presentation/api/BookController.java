@@ -14,6 +14,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import java.nio.charset.StandardCharsets;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,14 +29,17 @@ public class BookController {
 
   private final BookService books;
   private final io.r0ad.echobook.application.book.BookDeletionService deletion;
+  private final io.r0ad.echobook.application.book.BookExportService exportService;
   private final CurrentUserResolver currentUser;
 
   public BookController(
       BookService books,
       io.r0ad.echobook.application.book.BookDeletionService deletion,
+      io.r0ad.echobook.application.book.BookExportService exportService,
       CurrentUserResolver currentUser) {
     this.books = books;
     this.deletion = deletion;
+    this.exportService = exportService;
     this.currentUser = currentUser;
   }
 
@@ -61,5 +69,21 @@ public class BookController {
     User user = currentUser.resolve(request);
     deletion.purge(bookId, user.id());
     return ApiResponse.ok(null);
+  }
+
+  @GetMapping("/{bookId}/export")
+  public ResponseEntity<io.r0ad.echobook.application.book.BookExport> exportArchive(
+      @PathVariable String bookId, HttpServletRequest request) {
+    User user = currentUser.resolve(request);
+    var archive = exportService.export(bookId, user.id());
+    return ResponseEntity.ok()
+        .contentType(MediaType.APPLICATION_JSON)
+        .header(
+            HttpHeaders.CONTENT_DISPOSITION,
+            ContentDisposition.attachment()
+                .filename("echobook-" + bookId + ".json", StandardCharsets.UTF_8)
+                .build()
+                .toString())
+        .body(archive);
   }
 }

@@ -228,6 +228,23 @@ async function purgeBook() {
   }
 }
 
+async function exportArchive() {
+  if (!book.value) return
+  error.value = ''
+  try {
+    const archive = await api.exportBook(bookId.value)
+    const url = URL.createObjectURL(archive)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `echobook-${book.value.title}.json`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    ElMessage.success('档案已导出为 JSON 文件')
+  } catch (e) {
+    error.value = (e as Error).message
+  }
+}
+
 onMounted(load)
 onBeforeUnmount(() => {
   disposed = true
@@ -245,6 +262,7 @@ onBeforeUnmount(() => {
         <template #actions>
           <el-button @click="router.push(`/books/${bookId}/conversation`)">去追问</el-button>
           <el-button type="primary" @click="router.push(`/books/${bookId}/outline`)">整理成书</el-button>
+          <el-button data-testid="export-book" @click="exportArchive">导出档案</el-button>
           <el-button type="danger" plain data-testid="purge-book" @click="purgeBook">永久删除</el-button>
         </template>
       </PageHeader>

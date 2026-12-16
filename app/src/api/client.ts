@@ -188,6 +188,17 @@ export const api = {
 
   deleteBook: (bookId: string) => request<void>(`/api/v1/books/${bookId}`, { method: 'DELETE' }),
 
+  exportBook: async (bookId: string): Promise<Blob> => {
+    const response = await fetch(`${apiBaseUrl()}/api/v1/books/${bookId}/export`, {
+      headers: authHeaders(),
+    })
+    if (!response.ok) {
+      if (response.status === 401) handleUnauthorized()
+      throw await parseError(response)
+    }
+    return response.blob()
+  },
+
   listStories: (bookId: string) => request<Story[]>(`/api/v1/books/${bookId}/stories`),
 
   addStory: (bookId: string, content: string) =>

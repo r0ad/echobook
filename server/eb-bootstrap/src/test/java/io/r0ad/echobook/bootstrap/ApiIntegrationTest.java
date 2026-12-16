@@ -230,6 +230,42 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void memberExportsPortableArchiveAndStrangerGetsNotFound() throws Exception {
+    String bookId = createBook("档案导出测试");
+    MvcResult storyResult = mockMvc
+        .perform(
+            post("/api/v1/books/" + bookId + "/stories")
+                .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(java.util.Map.of(
+                    "content", "一九七六年的夏天，我在村口第一次看见火车，那天很热，铁轨亮得晃眼。"))))
+        .andExpect(status().isCreated())
+        .andReturn();
+    String storyId = objectMapper.readTree(storyResult.getResponse().getContentAsString())
+        .path("data").path("id").asText();
+
+    mockMvc
+        .perform(get("/api/v1/books/" + bookId + "/export")
+            .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Content-Disposition",
+            org.hamcrest.Matchers.containsString("echobook-" + bookId + ".json")))
+        .andExpect(jsonPath("$.formatVersion").value(1))
+        .andExpect(jsonPath("$.exportedAt").isNotEmpty())
+        .andExpect(jsonPath("$.book.title").value("档案导出测试"))
+        .andExpect(jsonPath("$.stories.length()").value(1))
+        .andExpect(jsonPath("$.stories[0].id").value(storyId))
+        .andExpect(jsonPath("$.memories").isArray())
+        .andExpect(jsonPath("$.draftsByStory").isMap());
+
+    String stranger = "stranger-" + UUID.randomUUID() + "@example.com";
+    users.save(new User(UUID.randomUUID().toString(), stranger, "陌生人", Instant.now()));
+    mockMvc
+        .perform(get("/api/v1/books/" + bookId + "/export").header("X-Demo-User", stranger))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
   void ownerPermanentDeleteRemovesEveryBookRowAndUploadedFile() throws Exception {
     String bookId = createBook("永久删除集成测试");
     JsonNode asset = uploadAsset(bookId, "keep-me-not.png", png(2, 2));

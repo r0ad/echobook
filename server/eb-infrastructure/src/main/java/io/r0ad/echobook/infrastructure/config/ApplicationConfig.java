@@ -69,6 +69,19 @@ public class ApplicationConfig {
   }
 
   @Bean
+  public io.r0ad.echobook.application.book.BookExportService bookExportService(
+      BookService books,
+      BookRepository bookRepository,
+      io.r0ad.echobook.domain.story.StoryRepository stories,
+      io.r0ad.echobook.domain.memory.MemoryRepository memories,
+      io.r0ad.echobook.domain.draft.DraftRepository drafts,
+      io.r0ad.echobook.domain.outline.OutlineRepository outlines,
+      Clock clock) {
+    return new io.r0ad.echobook.application.book.BookExportService(
+        books, bookRepository, stories, memories, drafts, outlines, clock);
+  }
+
+  @Bean
   public StoryService storyService(StoryRepository stories, BookService books, Clock clock) {
     return new StoryService(stories, books, clock);
   }
