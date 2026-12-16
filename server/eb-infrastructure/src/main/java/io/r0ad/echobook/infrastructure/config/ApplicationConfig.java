@@ -44,9 +44,11 @@ import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.client.RestClient;
 
 @Configuration
+@EnableScheduling
 @EnableConfigurationProperties({AiProperties.class, AuthProperties.class})
 public class ApplicationConfig {
 
@@ -79,6 +81,14 @@ public class ApplicationConfig {
       Clock clock) {
     return new io.r0ad.echobook.application.book.BookExportService(
         books, bookRepository, stories, memories, drafts, outlines, clock);
+  }
+
+  @Bean
+  public io.r0ad.echobook.application.book.BookLifecycleService bookLifecycleService(
+      BookRepository books,
+      io.r0ad.echobook.application.book.BookDeletionService deletion,
+      Clock clock) {
+    return new io.r0ad.echobook.application.book.BookLifecycleService(books, deletion, clock);
   }
 
   @Bean

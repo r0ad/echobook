@@ -30,16 +30,19 @@ public class BookController {
 
   private final BookService books;
   private final io.r0ad.echobook.application.book.BookDeletionService deletion;
+  private final io.r0ad.echobook.application.book.BookLifecycleService lifecycle;
   private final io.r0ad.echobook.application.book.BookExportService exportService;
   private final CurrentUserResolver currentUser;
 
   public BookController(
       BookService books,
       io.r0ad.echobook.application.book.BookDeletionService deletion,
+      io.r0ad.echobook.application.book.BookLifecycleService lifecycle,
       io.r0ad.echobook.application.book.BookExportService exportService,
       CurrentUserResolver currentUser) {
     this.books = books;
     this.deletion = deletion;
+    this.lifecycle = lifecycle;
     this.exportService = exportService;
     this.currentUser = currentUser;
   }
@@ -74,6 +77,28 @@ public class BookController {
   public ApiResponse<Void> purge(@PathVariable String bookId, HttpServletRequest request) {
     User user = currentUser.resolve(request);
     deletion.purge(bookId, user.id());
+    return ApiResponse.ok(null);
+  }
+
+  @GetMapping("/trash")
+  public ApiResponse<List<Views.TrashedBookView>> listTrash(HttpServletRequest request) {
+    User user = currentUser.resolve(request);
+    return ApiResponse.ok(lifecycle.listTrash(user.id()).stream()
+        .map(Views.TrashedBookView::of)
+        .toList());
+  }
+
+  @PostMapping("/{bookId}:trash")
+  public ApiResponse<Views.TrashedBookView> trash(
+      @PathVariable String bookId, HttpServletRequest request) {
+    User user = currentUser.resolve(request);
+    return ApiResponse.ok(Views.TrashedBookView.of(lifecycle.trash(bookId, user.id())));
+  }
+
+  @PostMapping("/{bookId}:restore")
+  public ApiResponse<Void> restore(@PathVariable String bookId, HttpServletRequest request) {
+    User user = currentUser.resolve(request);
+    lifecycle.restore(bookId, user.id());
     return ApiResponse.ok(null);
   }
 

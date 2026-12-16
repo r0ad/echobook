@@ -15,6 +15,7 @@ import type {
   PreviewResult,
   ReviseDraftPayload,
   Story,
+  TrashedBook,
 } from './types'
 
 import { API_BASE_STORAGE_KEY, DESKTOP_DEFAULT_API_BASE, resolveApiBase } from '../lib/endpoint'
@@ -187,6 +188,14 @@ export const api = {
   getBook: (bookId: string) => request<Book>(`/api/v1/books/${bookId}`),
 
   deleteBook: (bookId: string) => request<void>(`/api/v1/books/${bookId}`, { method: 'DELETE' }),
+
+  listTrashedBooks: () => request<TrashedBook[]>('/api/v1/books/trash'),
+
+  trashBook: (bookId: string) =>
+    request<TrashedBook>(`/api/v1/books/${bookId}:trash`, { method: 'POST' }),
+
+  restoreBook: (bookId: string) =>
+    request<void>(`/api/v1/books/${bookId}:restore`, { method: 'POST' }),
 
   exportBook: async (bookId: string): Promise<Blob> => {
     const response = await fetch(`${apiBaseUrl()}/api/v1/books/${bookId}/export`, {

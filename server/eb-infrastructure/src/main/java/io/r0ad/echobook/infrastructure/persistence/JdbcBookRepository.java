@@ -5,6 +5,8 @@ import io.r0ad.echobook.domain.book.BookMember;
 import io.r0ad.echobook.domain.book.BookRepository;
 import io.r0ad.echobook.domain.book.BookStatus;
 import io.r0ad.echobook.domain.book.MemberRole;
+import io.r0ad.echobook.domain.book.TrashedBook;
+import java.time.Instant;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -53,7 +55,7 @@ public class JdbcBookRepository implements BookRepository {
     return jdbc.sql("""
             SELECT b.* FROM eb_book b
             JOIN eb_book_member m ON m.book_id = b.id
-            WHERE m.user_id = :userId
+            WHERE m.user_id = :userId AND b.trashed_at IS NULL
             ORDER BY b.updated_at DESC
             """)
         .param("userId", userId)
@@ -77,7 +79,9 @@ public class JdbcBookRepository implements BookRepository {
   @Override
   public boolean isMember(String bookId, String userId) {
     Integer count = jdbc.sql("""
-            SELECT COUNT(*) FROM eb_book_member WHERE book_id = :bookId AND user_id = :userId
+            SELECT COUNT(*) FROM eb_book_member m
+            JOIN eb_book b ON b.id = m.book_id
+            WHERE m.book_id = :bookId AND m.user_id = :userId AND b.trashed_at IS NULL
             """)
         .param("bookId", bookId)
         .param("userId", userId)
@@ -89,13 +93,70 @@ public class JdbcBookRepository implements BookRepository {
   @Override
   public Optional<MemberRole> roleOf(String bookId, String userId) {
     return jdbc.sql("""
-            SELECT role FROM eb_book_member WHERE book_id = :bookId AND user_id = :userId
+            SELECT m.role FROM eb_book_member m
+            JOIN eb_book b ON b.id = m.book_id
+            WHERE m.book_id = :bookId AND m.user_id = :userId AND b.trashed_at IS NULL
             """)
         .param("bookId", bookId)
         .param("userId", userId)
         .query(String.class)
         .optional()
         .map(MemberRole::valueOf);
+  }
+
+  @Override
+  public boolean markTrashed(String bookId, String trashedBy, Instant trashedAt) {
+    return jdbc.sql("""
+            UPDATE eb_book SET trashed_at = :trashedAt, trashed_by = :trashedBy, updated_at = :trashedAt
+            WHERE id = :id AND trashed_at IS NULL
+            """)
+        .param("trashedAt", Timestamp.from(trashedAt))
+        .param("trashedBy", trashedBy)
+        .param("id", bookId)
+        .update() == 1;
+  }
+
+  @Override
+  public boolean restore(String bookId, Instant restoredAt) {
+    return jdbc.sql("""
+            UPDATE eb_book SET trashed_at = NULL, trashed_by = NULL, updated_at = :restoredAt
+            WHERE id = :id AND trashed_at IS NOT NULL
+            """)
+        .param("restoredAt", Timestamp.from(restoredAt))
+        .param("id", bookId)
+        .update() == 1;
+  }
+
+  @Override
+  public List<TrashedBook> findTrashedByOwner(String ownerId) {
+    return jdbc.sql("""
+            SELECT * FROM eb_book
+            WHERE owner_id = :ownerId AND trashed_at IS NOT NULL
+            ORDER BY trashed_at DESC
+            """)
+        .param("ownerId", ownerId)
+        .query((rs, rowNum) -> mapTrashed(rs))
+        .list();
+  }
+
+  @Override
+  public Optional<TrashedBook> findTrashedById(String bookId) {
+    return jdbc.sql("SELECT * FROM eb_book WHERE id = :id AND trashed_at IS NOT NULL")
+        .param("id", bookId)
+        .query((rs, rowNum) -> mapTrashed(rs))
+        .optional();
+  }
+
+  @Override
+  public List<TrashedBook> findTrashedBefore(Instant cutoff) {
+    return jdbc.sql("""
+            SELECT * FROM eb_book
+            WHERE trashed_at IS NOT NULL AND trashed_at <= :cutoff
+            ORDER BY trashed_at ASC
+            """)
+        .param("cutoff", Timestamp.from(cutoff))
+        .query((rs, rowNum) -> mapTrashed(rs))
+        .list();
   }
 
   @Override
@@ -128,5 +189,9 @@ public class JdbcBookRepository implements BookRepository {
         BookStatus.valueOf(rs.getString("status")),
         rs.getTimestamp("created_at").toInstant(),
         rs.getTimestamp("updated_at").toInstant());
+  }
+
+  private static TrashedBook mapTrashed(ResultSet rs) throws SQLException {
+    return new TrashedBook(map(rs), rs.getTimestamp("trashed_at").toInstant());
   }
 }

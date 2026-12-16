@@ -208,21 +208,21 @@ function when(iso: string) {
   return new Date(iso).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-async function purgeBook() {
+async function trashBook() {
   if (!book.value) return
   try {
     await ElMessageBox.confirm(
-      `删除《${book.value.title}》后，讲述、照片、记忆和成稿都会永久清除，无法恢复。确定继续吗？`,
-      '永久删除这本书',
-      { type: 'warning', confirmButtonText: '永久删除', cancelButtonText: '再想想' },
+      `《${book.value.title}》会移入回收站，家人暂时看不到它。30 天内可由你在书架恢复，到期后才会永久清除讲述、照片、记忆和成稿。`,
+      '移到回收站',
+      { type: 'warning', confirmButtonText: '移到回收站', cancelButtonText: '再想想' },
     )
   } catch {
     return
   }
   error.value = ''
   try {
-    await api.deleteBook(bookId.value)
-    ElMessage.success('这本书已永久删除')
+    await api.trashBook(bookId.value)
+    ElMessage.success('已移到回收站，30 天内可以恢复')
     await router.push('/')
   } catch (e) {
     error.value = (e as Error).message
@@ -264,7 +264,7 @@ onBeforeUnmount(() => {
           <el-button @click="router.push(`/books/${bookId}/conversation`)">去追问</el-button>
           <el-button type="primary" @click="router.push(`/books/${bookId}/outline`)">整理成书</el-button>
           <el-button data-testid="export-book" @click="exportArchive">导出档案</el-button>
-          <el-button v-if="isOwner" type="danger" plain data-testid="purge-book" @click="purgeBook">永久删除</el-button>
+          <el-button v-if="isOwner" type="danger" plain data-testid="trash-book" @click="trashBook">移到回收站</el-button>
         </template>
       </PageHeader>
 

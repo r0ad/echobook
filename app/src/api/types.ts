@@ -9,6 +9,11 @@ export interface Book {
   updatedAt: string
 }
 
+export interface TrashedBook extends Book {
+  trashedAt: string
+  purgeAt: string
+}
+
 export interface Story {
   id: string
   bookId: string

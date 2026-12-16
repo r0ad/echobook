@@ -42,6 +42,35 @@ public final class Views {
     }
   }
 
+  public record TrashedBookView(
+      String id,
+      String title,
+      String subtitle,
+      String dedication,
+      String status,
+      String role,
+      String createdAt,
+      String updatedAt,
+      String trashedAt,
+      String purgeAt) {
+    public static TrashedBookView of(io.r0ad.echobook.domain.book.TrashedBook trashed) {
+      Book book = trashed.book();
+      return new TrashedBookView(
+          book.id(),
+          book.title(),
+          book.subtitle(),
+          book.dedication(),
+          book.status().name().toLowerCase(),
+          MemberRole.OWNER.name().toLowerCase(),
+          book.createdAt().toString(),
+          book.updatedAt().toString(),
+          trashed.trashedAt().toString(),
+          trashed.trashedAt()
+              .plus(io.r0ad.echobook.application.book.BookLifecycleService.RETENTION)
+              .toString());
+    }
+  }
+
   public record StoryView(
       String id,
       String bookId,

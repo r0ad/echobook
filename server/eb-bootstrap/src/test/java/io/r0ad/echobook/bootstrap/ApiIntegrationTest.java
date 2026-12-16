@@ -38,6 +38,7 @@ class ApiIntegrationTest {
   @Autowired private ObjectMapper objectMapper;
   @Autowired private UserRepository users;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private io.r0ad.echobook.application.book.BookLifecycleService lifecycle;
 
   @Test
   void metaReturnsEnvelopeAndEchoesRequestId() throws Exception {
@@ -263,6 +264,94 @@ class ApiIntegrationTest {
     mockMvc
         .perform(get("/api/v1/books/" + bookId + "/export").header("X-Demo-User", stranger))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void retentionPurgeRemovesOnlyExpiredTrashedBooks() throws Exception {
+    String expiredId = createBook("到期清除回收站测试");
+    String activeId = createBook("仍在书架测试");
+    mockMvc
+        .perform(post("/api/v1/books/" + expiredId + ":trash")
+            .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk());
+    jdbc.update(
+        "UPDATE eb_book SET trashed_at = DATEADD('DAY', -31, CURRENT_TIMESTAMP) WHERE id = ?",
+        expiredId);
+
+    assertThat(lifecycle.purgeExpired()).isPositive();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM eb_book WHERE id = ?", Integer.class, expiredId))
+        .isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM eb_book WHERE id = ?", Integer.class, activeId))
+        .isEqualTo(1);
+    // 测试收尾，避免给其他用例留下额外书籍。
+    mockMvc
+        .perform(delete("/api/v1/books/" + activeId).header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void ownerTrashesRestoresAndTrashesBookAgainThroughHttp() throws Exception {
+    String bookId = createBook("回收站集成测试");
+    mockMvc
+        .perform(
+            post("/api/v1/books/" + bookId + "/stories")
+                .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(java.util.Map.of(
+                    "content", "院子里的柿子树每年秋天都挂满果子，奶奶会把最红的留给我。"))))
+        .andExpect(status().isCreated());
+
+    mockMvc
+        .perform(post("/api/v1/books/" + bookId + ":trash")
+            .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.title").value("回收站集成测试"))
+        .andExpect(jsonPath("$.data.trashedAt").isNotEmpty())
+        .andExpect(jsonPath("$.data.purgeAt").isNotEmpty());
+
+    mockMvc
+        .perform(get("/api/v1/books/" + bookId).header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get("/api/v1/books").header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[?(@.id=='" + bookId + "')]").doesNotExist());
+    mockMvc
+        .perform(get("/api/v1/books/" + bookId + "/export")
+            .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get("/api/v1/books/trash").header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[?(@.id=='" + bookId + "')].title")
+            .value(org.hamcrest.Matchers.hasItem("回收站集成测试")));
+
+    mockMvc
+        .perform(post("/api/v1/books/" + bookId + ":restore")
+            .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/v1/books/" + bookId).header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.title").value("回收站集成测试"))
+        .andExpect(jsonPath("$.data.role").value("owner"));
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM eb_story WHERE book_id = ?", Integer.class, bookId))
+        .isEqualTo(1);
+    mockMvc
+        .perform(get("/api/v1/books/trash").header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[?(@.id=='" + bookId + "')]").doesNotExist());
+
+    // 清理：再进回收站，随后由所有者永久清除。
+    mockMvc
+        .perform(post("/api/v1/books/" + bookId + ":trash")
+            .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(delete("/api/v1/books/" + bookId).header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk());
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM eb_book WHERE id = ?", Integer.class, bookId))
+        .isZero();
   }
 
   @Test
