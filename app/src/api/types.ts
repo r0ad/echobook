@@ -8,6 +8,24 @@ export interface Book {
   updatedAt: string
 }
 
+export type MemberRole = 'OWNER' | 'COLLABORATOR' | 'STORYTELLER' | 'READER'
+
+export interface BookMember {
+  bookId: string
+  userId: string
+  email: string | null
+  displayName: string | null
+  role: MemberRole
+  createdAt: string
+}
+
+export interface BookInviteCreated {
+  token: string
+  bookId: string
+  role: MemberRole
+  expiresAt: string
+}
+
 export interface Story {
   id: string
   bookId: string

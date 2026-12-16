@@ -63,7 +63,7 @@ public class DraftService {
   public DraftWithParagraphs generate(String userId, String storyId) {
     Story story = stories.findById(storyId)
         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "讲述不存在"));
-    requireMember(story.bookId(), userId);
+    io.r0ad.echobook.application.book.BookAccess.requireWriter(books, story.bookId(), userId);
     Book book = books.findById(story.bookId())
         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "书不存在"));
 
@@ -129,7 +129,7 @@ public class DraftService {
         drafts.findById(draftId)
             .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "成稿不存在"));
     Draft draft = base.draft();
-    requireMember(bookId, userId);
+    io.r0ad.echobook.application.book.BookAccess.requireWriter(books, bookId, userId);
     if (!draft.bookId().equals(bookId)) {
       throw new BusinessException(ErrorCode.NOT_FOUND, "成稿不存在");
     }

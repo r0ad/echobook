@@ -16,4 +16,16 @@ public interface BookRepository {
   boolean isMember(String bookId, String userId);
 
   Optional<MemberRole> roleOf(String bookId, String userId);
+
+  default List<BookMember> listMembers(String bookId) {
+    throw new UnsupportedOperationException("listMembers");
+  }
+
+  default void updateMemberRole(String bookId, String userId, MemberRole role) {
+    throw new UnsupportedOperationException("updateMemberRole");
+  }
+
+  default void removeMember(String bookId, String userId) {
+    throw new UnsupportedOperationException("removeMember");
+  }
 }

@@ -44,7 +44,7 @@ public class AssetService {
   public Asset upload(
       String bookId, String userId, String filename, String mime, byte[] content,
       String idempotencyKey) {
-    books.requireMember(bookId, userId);
+    books.requireWriter(bookId, userId);
     String key = idempotencyKey == null || idempotencyKey.isBlank()
         ? null : idempotencyKey.strip();
     if (key != null && key.length() > 100) {

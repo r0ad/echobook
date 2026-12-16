@@ -47,7 +47,7 @@ public class OutlineService {
   public Outline generate(String userId, String bookId) {
     var book = books.findById(bookId)
         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "书不存在"));
-    requireMember(bookId, userId);
+    io.r0ad.echobook.application.book.BookAccess.requireWriter(books, bookId, userId);
 
     List<Story> storyList = stories.findByBookId(bookId).stream()
         .sorted(Comparator.comparing(Story::createdAt).thenComparing(Story::id))

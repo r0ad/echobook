@@ -56,4 +56,55 @@ class BookServiceTest {
         .extracting(e -> ((BusinessException) e).errorCode())
         .isEqualTo(ErrorCode.NOT_FOUND);
   }
+
+  @Test
+  void onlyOwnerCanAddAndManageCollaborators() {
+    var users = new io.r0ad.echobook.domain.user.UserRepository() {
+      public java.util.Optional<io.r0ad.echobook.domain.user.User> findById(String id) {
+        return java.util.Optional.empty();
+      }
+      public java.util.Optional<io.r0ad.echobook.domain.user.User> findByEmail(String email) {
+        return "dad@example.com".equals(email)
+            ? java.util.Optional.of(new io.r0ad.echobook.domain.user.User(
+                "u2", email, "爸爸", java.time.Instant.EPOCH, null))
+            : java.util.Optional.empty();
+      }
+      public void save(io.r0ad.echobook.domain.user.User user) {}
+    };
+    BookService withUsers = new BookService(repository, users, InMemoryBookRepository.fixedClock());
+    Book book = withUsers.create("u1", "家书", null, null);
+
+    var added = withUsers.addMember(book.id(), "u1", " DAD@example.com ", io.r0ad.echobook.domain.book.MemberRole.COLLABORATOR);
+    assertThat(added.userId()).isEqualTo("u2");
+    assertThatThrownBy(() -> withUsers.addMember(
+        book.id(), "u2", "dad@example.com", io.r0ad.echobook.domain.book.MemberRole.READER))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.FORBIDDEN);
+    withUsers.changeMemberRole(book.id(), "u1", "u2", io.r0ad.echobook.domain.book.MemberRole.STORYTELLER);
+    assertThat(repository.roleOf(book.id(), "u2")).contains(io.r0ad.echobook.domain.book.MemberRole.STORYTELLER);
+    withUsers.removeMember(book.id(), "u1", "u2");
+    assertThat(repository.isMember(book.id(), "u2")).isFalse();
+    assertThatThrownBy(() -> withUsers.removeMember(book.id(), "u1", "u1"))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.FORBIDDEN);
+  }
+
+  @Test
+  void readerIsReadOnlyWhileContributorsCanWrite() {
+    Book book = repository.seed("家书", "u1");
+    var now = java.time.Instant.parse("2026-11-25T03:00:00Z");
+    repository.addMember(new io.r0ad.echobook.domain.book.BookMember(
+        book.id(), "reader", io.r0ad.echobook.domain.book.MemberRole.READER, now));
+    repository.addMember(new io.r0ad.echobook.domain.book.BookMember(
+        book.id(), "storyteller", io.r0ad.echobook.domain.book.MemberRole.STORYTELLER, now));
+
+    assertThatThrownBy(() -> service.requireWriter(book.id(), "reader"))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.FORBIDDEN);
+    service.requireWriter(book.id(), "storyteller");
+    service.requireMember(book.id(), "reader");
+  }
 }

@@ -51,7 +51,7 @@ public class FinalSelectionService {
    */
   public FinalStatus confirm(
       String userId, String bookId, String storyId, String source, String draftId) {
-    requireMember(bookId, userId);
+    io.r0ad.echobook.application.book.BookAccess.requireWriter(books, bookId, userId);
     Story story =
         stories
             .findById(storyId)

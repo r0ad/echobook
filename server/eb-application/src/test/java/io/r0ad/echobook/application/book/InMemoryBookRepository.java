@@ -57,6 +57,27 @@ public class InMemoryBookRepository implements BookRepository {
         .findFirst();
   }
 
+  @Override
+  public List<BookMember> listMembers(String bookId) {
+    return members.stream().filter(m -> m.bookId().equals(bookId)).toList();
+  }
+
+  @Override
+  public void updateMemberRole(String bookId, String userId, MemberRole role) {
+    for (int i = 0; i < members.size(); i++) {
+      BookMember m = members.get(i);
+      if (m.bookId().equals(bookId) && m.userId().equals(userId) && m.role() != MemberRole.OWNER) {
+        members.set(i, new BookMember(bookId, userId, role, m.createdAt()));
+      }
+    }
+  }
+
+  @Override
+  public void removeMember(String bookId, String userId) {
+    members.removeIf(m -> m.bookId().equals(bookId) && m.userId().equals(userId)
+        && m.role() != MemberRole.OWNER);
+  }
+
   public Book seed(String title, String ownerId) {
     Instant now = Instant.parse("2026-11-25T02:00:00Z");
     String id = UUID.randomUUID().toString();

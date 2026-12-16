@@ -29,7 +29,7 @@ public class StoryService {
 
   public Story add(
       String bookId, String userId, String content, StoryStatus status, String idempotencyKey) {
-    books.requireMember(bookId, userId);
+    books.requireWriter(bookId, userId);
     String key = idempotencyKey == null || idempotencyKey.isBlank()
         ? null : idempotencyKey.strip();
     if (key != null && key.length() > 100) {

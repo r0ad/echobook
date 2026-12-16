@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -212,6 +214,88 @@ class ApiIntegrationTest {
                 .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
         .andExpect(status().isPayloadTooLarge())
         .andExpect(jsonPath("$.code").value("EB-41301"));
+  }
+
+  @Test
+  void ownerAddsReaderThenPromotesToStoryteller() throws Exception {
+    String otherEmail = "family-" + UUID.randomUUID() + "@echobook.local";
+    users.save(new User(UUID.randomUUID().toString(), otherEmail, "Family", Instant.now(), null));
+    String bookId = createBook("Family Stories");
+    String addJson = "{\"email\":\"" + otherEmail + "\",\"role\":\"READER\"}";
+
+    MvcResult added = mockMvc.perform(post("/api/v1/books/" + bookId + "/members")
+            .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL)
+            .contentType(MediaType.APPLICATION_JSON).content(addJson))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.data.role").value("READER"))
+        .andReturn();
+    String memberId = objectMapper.readTree(added.getResponse().getContentAsString())
+        .path("data").path("userId").asText();
+
+    mockMvc.perform(post("/api/v1/books/" + bookId + "/stories")
+            .header("X-Demo-User", otherEmail)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(java.util.Map.of("content", "A reader must not be allowed to add a story."))))
+        .andExpect(status().isForbidden());
+
+    mockMvc.perform(put("/api/v1/books/" + bookId + "/members/" + memberId)
+            .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"STORYTELLER\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.role").value("STORYTELLER"));
+
+    mockMvc.perform(post("/api/v1/books/" + bookId + "/stories")
+            .header("X-Demo-User", otherEmail)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(java.util.Map.of("content", "A storyteller can now add a family story."))))
+        .andExpect(status().isCreated());
+
+    mockMvc.perform(delete("/api/v1/books/" + bookId + "/members/" + memberId)
+            .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void ownerInviteIsSingleUseAndGrantsInvitedRole() throws Exception {
+    String bookId = createBook("Invite Family Book");
+    MvcResult inviteResult = mockMvc.perform(post("/api/v1/books/" + bookId + "/invites")
+            .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"role\":\"STORYTELLER\",\"expiresInHours\":24}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.data.role").value("STORYTELLER"))
+        .andExpect(jsonPath("$.data.expiresAt").isNotEmpty())
+        .andReturn();
+    String token = objectMapper.readTree(inviteResult.getResponse().getContentAsString())
+        .path("data").path("token").asText();
+
+    String firstEmail = "invitee-" + UUID.randomUUID() + "@echobook.local";
+    String secondEmail = "late-" + UUID.randomUUID() + "@echobook.local";
+    users.save(new User(UUID.randomUUID().toString(), firstEmail, "Invitee", Instant.now(), null));
+    users.save(new User(UUID.randomUUID().toString(), secondEmail, "Late", Instant.now(), null));
+
+    mockMvc.perform(post("/api/v1/invites/" + token + "/accept")
+            .header("X-Demo-User", firstEmail))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.bookId").value(bookId));
+    mockMvc.perform(get("/api/v1/books/" + bookId).header("X-Demo-User", firstEmail))
+        .andExpect(status().isOk());
+    mockMvc.perform(post("/api/v1/books/" + bookId + "/stories")
+            .header("X-Demo-User", firstEmail)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(java.util.Map.of(
+                "content", "An invited storyteller can add a family memory."))))
+        .andExpect(status().isCreated());
+    mockMvc.perform(post("/api/v1/books/" + bookId + "/invites")
+            .header("X-Demo-User", firstEmail)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"role\":\"READER\"}"))
+        .andExpect(status().isForbidden());
+    mockMvc.perform(post("/api/v1/invites/" + token + "/accept")
+            .header("X-Demo-User", secondEmail))
+        .andExpect(status().isNotFound());
+    mockMvc.perform(get("/api/v1/books/" + bookId).header("X-Demo-User", secondEmail))
+        .andExpect(status().isNotFound());
   }
 
   @Test

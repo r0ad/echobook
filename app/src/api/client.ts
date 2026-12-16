@@ -187,6 +187,32 @@ export const api = {
 
   getBook: (bookId: string) => request<Book>(`/api/v1/books/${bookId}`),
 
+  listMembers: (bookId: string) => request<import('./types').BookMember[]>(`/api/v1/books/${bookId}/members`),
+
+  addMember: (bookId: string, email: string, role: import('./types').MemberRole) =>
+    request<import('./types').BookMember>(`/api/v1/books/${bookId}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ email, role }),
+    }),
+
+  changeMemberRole: (bookId: string, userId: string, role: import('./types').MemberRole) =>
+    request<import('./types').BookMember>(`/api/v1/books/${bookId}/members/${userId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ role }),
+    }),
+
+  removeMember: (bookId: string, userId: string) =>
+    request<void>(`/api/v1/books/${bookId}/members/${userId}`, { method: 'DELETE' }),
+
+  createInvite: (bookId: string, role: import('./types').MemberRole, expiresInHours = 72) =>
+    request<import('./types').BookInviteCreated>(`/api/v1/books/${bookId}/invites`, {
+      method: 'POST',
+      body: JSON.stringify({ role, expiresInHours }),
+    }),
+
+  acceptInvite: (token: string) =>
+    request<{ bookId: string }>(`/api/v1/invites/${encodeURIComponent(token)}/accept`, { method: 'POST' }),
+
   listStories: (bookId: string) => request<Story[]>(`/api/v1/books/${bookId}/stories`),
 
   addStory: (bookId: string, content: string, idempotencyKey?: string) =>
