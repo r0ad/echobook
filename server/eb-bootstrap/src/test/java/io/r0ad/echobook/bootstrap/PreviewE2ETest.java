@@ -158,15 +158,21 @@ class PreviewE2ETest {
     assertThat(v2DraftId).isNotEqualTo(v1DraftId);
     assertThat(revised.at("/data/title").asText()).isEqualTo("田埂上的童年");
 
+    JsonNode reviewed = acknowledgePendingFacts(v2DraftId);
+    String reviewedDraftId = reviewed.at("/id").asText();
+    int reviewedVersion = reviewed.at("/version").asInt();
+    assertThat(reviewed.at("/pendingFacts").asInt()).isZero();
+    assertThat(reviewed.at("/paragraphs").toString()).contains("直到今天还记得那阵风");
+
     JsonNode confirmV2 =
         putJson(
             "/api/v1/books/" + bookId + "/stories/" + storyId + "/final",
-            "{\"source\":\"DRAFT\",\"draftId\":\"" + v2DraftId + "\"}",
+            "{\"source\":\"DRAFT\",\"draftId\":\"" + reviewedDraftId + "\"}",
             200);
     assertThat(confirmV2.at("/data/confirmed").asBoolean()).isTrue();
     assertThat(confirmV2.at("/data/source").asText()).isEqualTo("DRAFT");
-    assertThat(confirmV2.at("/data/draftId").asText()).isEqualTo(v2DraftId);
-    assertThat(confirmV2.at("/data/draftVersion").asInt()).isEqualTo(2);
+    assertThat(confirmV2.at("/data/draftId").asText()).isEqualTo(reviewedDraftId);
+    assertThat(confirmV2.at("/data/draftVersion").asInt()).isEqualTo(reviewedVersion);
     assertThat(confirmV2.at("/data/revision").asInt()).isEqualTo(1);
 
     JsonNode finalsAfterConfirm =
@@ -202,17 +208,17 @@ class PreviewE2ETest {
     JsonNode reconfirmV2 =
         putJson(
             "/api/v1/books/" + bookId + "/stories/" + storyId + "/final",
-            "{\"source\":\"DRAFT\",\"draftId\":\"" + v2DraftId + "\"}",
+            "{\"source\":\"DRAFT\",\"draftId\":\"" + reviewedDraftId + "\"}",
             200);
     assertThat(reconfirmV2.at("/data/revision").asInt()).isEqualTo(3);
     assertThat(confirmationCount(bookId)).isEqualTo(3);
     assertThat(confirmationMaxRevision(bookId)).isEqualTo(3);
 
     jdbc.sql("DELETE FROM eb_draft_paragraph WHERE draft_id = :draftId")
-        .param("draftId", v2DraftId)
+        .param("draftId", reviewedDraftId)
         .update();
     jdbc.sql("DELETE FROM eb_draft WHERE id = :draftId")
-        .param("draftId", v2DraftId)
+        .param("draftId", reviewedDraftId)
         .update();
     HttpResponse<byte[]> unavailable = postPdf(bookId);
     String unavailableType = unavailable.headers().firstValue("Content-Type").orElse("");
@@ -302,6 +308,29 @@ class PreviewE2ETest {
 
   private JsonNode postJson(String path, String body, int expectedStatus) throws Exception {
     return sendJson("POST", path, body, expectedStatus);
+  }
+
+  private JsonNode acknowledgePendingFacts(String draftId) throws Exception {
+    JsonNode facts = getJson("/api/v1/drafts/" + draftId + "/facts", 200).at("/data");
+    while (facts.at("/pendingFacts").asInt() > 0) {
+      String factId = null;
+      for (JsonNode fact : facts.at("/facts")) {
+        if ("PENDING".equals(fact.at("/resolution").asText())) {
+          factId = fact.at("/id").asText();
+          break;
+        }
+      }
+      assertThat(factId).isNotNull();
+      JsonNode resolved =
+          postJson(
+                  "/api/v1/drafts/" + facts.at("/draftId").asText() + ":resolve-fact",
+                  "{\"factId\":\"" + factId + "\",\"action\":\"confirm\",\"baseVersion\":"
+                      + facts.at("/version").asInt() + "}",
+                  200)
+              .at("/data");
+      facts = getJson("/api/v1/drafts/" + resolved.at("/id").asText() + "/facts", 200).at("/data");
+    }
+    return getJson("/api/v1/drafts/" + facts.at("/draftId").asText(), 200).at("/data");
   }
 
   private JsonNode putJson(String path, String body, int expectedStatus) throws Exception {

@@ -12,12 +12,15 @@ import io.r0ad.echobook.domain.book.BookMember;
 import io.r0ad.echobook.domain.book.BookStatus;
 import io.r0ad.echobook.domain.book.MemberRole;
 import io.r0ad.echobook.domain.draft.Draft;
+import io.r0ad.echobook.domain.draft.DraftFact;
 import io.r0ad.echobook.domain.draft.DraftGenerator;
 import io.r0ad.echobook.domain.draft.DraftParagraph;
 import io.r0ad.echobook.domain.draft.DraftStatus;
 import io.r0ad.echobook.domain.draft.DraftWithParagraphs;
+import io.r0ad.echobook.domain.draft.FactResolution;
 import io.r0ad.echobook.domain.draft.GeneratedDraft;
 import io.r0ad.echobook.domain.draft.GeneratedParagraph;
+import io.r0ad.echobook.domain.draft.VerificationStatus;
 import io.r0ad.echobook.domain.story.Story;
 import io.r0ad.echobook.domain.story.StoryStatus;
 import java.time.Clock;
@@ -498,6 +501,190 @@ class DraftServiceTest {
         .extracting(e -> ((BusinessException) e).errorCode())
         .isEqualTo(ErrorCode.NOT_FOUND);
     assertThat(drafts.listByStory("s1")).extracting(Draft::version).containsExactly(1);
+  }
+
+  @Test
+  void generatedDraftCarriesPendingFactsWithEvidence() {
+    DraftWithParagraphs result = service.generate("u1", "s1");
+
+    assertThat(result.pendingFacts()).isPositive();
+    assertThat(result.checkedFacts()).isZero();
+    assertThat(result.paragraphs())
+        .allSatisfy(
+            paragraph -> {
+              assertThat(paragraph.facts())
+                  .allSatisfy(
+                      fact -> {
+                        assertThat(fact.resolution()).isEqualTo(FactResolution.PENDING);
+                        assertThat(fact.draftId()).isEqualTo(result.draft().id());
+                        assertThat(fact.paragraphId()).isEqualTo(paragraph.id());
+                        assertThat(fact.evidence()).isNotBlank();
+                      });
+              if (paragraph.facts().isEmpty()) {
+                assertThat(paragraph.verificationStatus())
+                    .isEqualTo(VerificationStatus.VERIFIED);
+              } else {
+                assertThat(paragraph.verificationStatus())
+                    .isEqualTo(VerificationStatus.UNVERIFIED);
+              }
+            });
+    assertThat(result.paragraphs()).anySatisfy(paragraph -> assertThat(paragraph.facts()).isNotEmpty());
+    assertThat(result.paragraphs().stream().flatMap(p -> p.facts().stream()))
+        .extracting(DraftFact::value)
+        .contains("两个");
+  }
+
+  @Test
+  void confirmFactAppendsVersionAndLeavesOldVersionUntouched() {
+    DraftWithParagraphs generated = service.generate("u1", "s1");
+    DraftFact target = generated.paragraphs().get(0).facts().get(0);
+    int before = generated.pendingFacts();
+
+    DraftWithParagraphs confirmed =
+        service.resolveFact(
+            "u1", generated.draft().id(), target.id(), "confirm", null, generated.draft().version());
+
+    assertThat(confirmed.draft().version()).isEqualTo(generated.draft().version() + 1);
+    assertThat(confirmed.draft().title()).isEqualTo(generated.draft().title());
+    assertThat(confirmed.draft().generatedBy()).isEqualTo("manual");
+    assertThat(confirmed.pendingFacts()).isEqualTo(before - 1);
+    assertThat(confirmed.checkedFacts()).isEqualTo(1);
+    DraftFact resolved = confirmed.paragraphs().get(0).facts().get(0);
+    assertThat(resolved.id()).isNotEqualTo(target.id());
+    assertThat(resolved.resolution()).isEqualTo(FactResolution.CONFIRMED);
+    assertThat(resolved.resolvedBy()).isEqualTo("u1");
+    assertThat(resolved.resolvedAt()).isEqualTo(NOW);
+    assertThat(service.get("u1", generated.draft().id())).isEqualTo(generated);
+    assertThat(generated.paragraphs().get(0).facts().get(0).resolution())
+        .isEqualTo(FactResolution.PENDING);
+  }
+
+  @Test
+  void correctingFactRechecksEditedParagraphAndMarksItPending() {
+    DraftWithParagraphs generated = service.generate("u1", "s1");
+    DraftParagraph original = generated.paragraphs().get(0);
+    DraftFact target = original.facts().get(0);
+
+    DraftWithParagraphs corrected =
+        service.resolveFact(
+            "u1",
+            generated.draft().id(),
+            target.id(),
+            "correct",
+            "后来我跟着父亲去了外地。",
+            generated.draft().version());
+
+    assertThat(corrected.draft().version()).isEqualTo(generated.draft().version() + 1);
+    DraftParagraph changed = corrected.paragraphs().get(0);
+    assertThat(changed.text()).isEqualTo("后来我跟着父亲去了外地。[待确认]");
+    assertThat(changed.needsConfirmation()).isTrue();
+    assertThat(changed.verificationStatus()).isEqualTo(VerificationStatus.UNVERIFIED);
+    assertThat(changed.facts())
+        .allSatisfy(
+            fact -> {
+              assertThat(fact.resolution()).isEqualTo(FactResolution.PENDING);
+              assertThat(fact.status()).isEqualTo(io.r0ad.echobook.domain.draft.FactStatus.UNSUPPORTED);
+            });
+    assertThat(service.get("u1", generated.draft().id()).paragraphs().get(0).text())
+        .isEqualTo(original.text());
+  }
+
+  @Test
+  void removingFactRemovesItsParagraphAndRejectsRemovingLastParagraph() {
+    DraftWithParagraphs generated = service.generate("u1", "s1");
+    assertThat(generated.paragraphs()).hasSizeGreaterThan(1);
+    DraftFact target = generated.paragraphs().get(0).facts().get(0);
+
+    DraftWithParagraphs removed =
+        service.resolveFact(
+            "u1", generated.draft().id(), target.id(), "remove", null, generated.draft().version());
+    assertThat(removed.paragraphs())
+        .noneMatch(paragraph -> paragraph.text().equals(generated.paragraphs().get(0).text()));
+    assertThat(removed.paragraphs()).hasSize(generated.paragraphs().size() - 1);
+    assertThat(service.get("u1", generated.draft().id())).isEqualTo(generated);
+
+    DraftParagraph factParagraph =
+        removed.paragraphs().stream()
+            .filter(paragraph -> !paragraph.facts().isEmpty())
+            .findFirst()
+            .orElseThrow();
+    DraftWithParagraphs single =
+        service.revise(
+            "u1",
+            "b1",
+            removed.draft().id(),
+            removed.draft().version(),
+            removed.draft().title(),
+            List.of(
+                new ParagraphRevision(
+                    factParagraph.text(), factParagraph.sourceQuote())));
+    String onlyId = single.paragraphs().get(0).facts().get(0).id();
+    assertThatThrownBy(
+            () -> service.resolveFact("u1", single.draft().id(), onlyId, "remove", null, single.draft().version()))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_FAILED);
+  }
+
+  @Test
+  void resolveFactRejectsStaleBaseInvalidActionAndNonMemberWithoutWriting() {
+    DraftWithParagraphs generated = service.generate("u1", "s1");
+    DraftFact target = generated.paragraphs().get(0).facts().get(0);
+    int versions = drafts.listByStory("s1").size();
+
+    assertThatThrownBy(
+            () ->
+                service.resolveFact(
+                    "u1", generated.draft().id(), target.id(), "confirm", null, 99))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.DRAFT_VERSION_CONFLICT);
+    assertThatThrownBy(
+            () ->
+                service.resolveFact(
+                    "u1", generated.draft().id(), target.id(), "archive", null, 1))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_FAILED);
+    assertThatThrownBy(
+            () ->
+                service.resolveFact(
+                    "outsider", generated.draft().id(), target.id(), "confirm", null, 1))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+    assertThat(drafts.listByStory("s1")).hasSize(versions);
+  }
+
+  @Test
+  void confirmingEveryFactMarksParagraphVerified() {
+    DraftWithParagraphs current = service.generate("u1", "s1");
+    while (current.pendingFacts() > 0) {
+      DraftFact target =
+          current.paragraphs().stream()
+              .flatMap(paragraph -> paragraph.facts().stream())
+              .filter(fact -> fact.resolution() == FactResolution.PENDING)
+              .findFirst()
+              .orElseThrow();
+      current =
+          service.resolveFact(
+              "u1", current.draft().id(), target.id(), "confirm", null, current.draft().version());
+    }
+
+    assertThat(current.checkedFacts()).isPositive();
+    assertThat(current.paragraphs())
+        .allSatisfy(
+            paragraph ->
+                assertThat(paragraph.verificationStatus())
+                    .isEqualTo(VerificationStatus.VERIFIED));
+  }
+
+  private static String originalTextOf(DraftWithParagraphs draft, int index) {
+    return draft.paragraphs().get(index).text();
+  }
+
+  private static String originalQuoteOf(DraftWithParagraphs draft, int index) {
+    return draft.paragraphs().get(index).sourceQuote();
   }
 
   private void seedDraft(String draftId, int version, List<DraftParagraph> paragraphs) {

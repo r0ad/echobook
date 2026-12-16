@@ -8,6 +8,7 @@ import type {
   ConversationDetail,
   ConversationTurn,
   Draft,
+  DraftFacts,
   DraftVersion,
   FinalStatus,
   Memory,
@@ -276,6 +277,22 @@ export const api = {
 
   reviseDraft: (bookId: string, draftId: string, payload: ReviseDraftPayload) =>
     request<Draft>(`/api/v1/books/${bookId}/drafts/${draftId}:revise`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getDraftFacts: (draftId: string) => request<DraftFacts>(`/api/v1/drafts/${draftId}/facts`),
+
+  resolveDraftFact: (
+    draftId: string,
+    payload: {
+      factId: string
+      action: 'confirm' | 'correct' | 'remove'
+      correctedText?: string
+      baseVersion: number
+    },
+  ) =>
+    request<Draft>(`/api/v1/drafts/${draftId}:resolve-fact`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

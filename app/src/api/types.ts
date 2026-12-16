@@ -71,11 +71,31 @@ export interface Memory {
   updatedAt: string
 }
 
+export type FactType = 'NUMBER' | 'DATE' | 'NAME' | 'PLACE' | 'RELATION' | 'ORG' | 'EVENT' | 'OTHER'
+export type FactStatus = 'SUPPORTED' | 'UNVERIFIED' | 'CONTRADICTED' | 'UNKNOWN'
+export type FactResolution = 'PENDING' | 'CONFIRMED' | 'CORRECTED' | 'REMOVED'
+export type VerificationStatus = 'VERIFIED' | 'NEEDS_CONFIRMATION' | 'UNVERIFIED'
+
+export interface DraftFact {
+  id: string
+  paragraphId: string
+  orderNo: number
+  type: FactType
+  value: string
+  status: FactStatus
+  evidence: string | null
+  resolution: FactResolution
+  resolvedBy: string | null
+  resolvedAt: string | null
+}
+
 export interface DraftParagraph {
   orderNo: number
   text: string
   sourceQuote: string
   needsConfirmation: boolean
+  verificationStatus?: VerificationStatus
+  facts?: DraftFact[]
 }
 
 export interface Draft {
@@ -87,6 +107,8 @@ export interface Draft {
   generatedBy: string
   createdAt: string
   paragraphs: DraftParagraph[]
+  pendingFacts?: number
+  checkedFacts?: number
 }
 
 export interface DraftVersion {
@@ -118,6 +140,14 @@ export interface ReviseDraftPayload {
   baseVersion: number
   title: string
   paragraphs: ParagraphRevision[]
+}
+
+export interface DraftFacts {
+  draftId: string
+  version: number
+  pendingFacts: number
+  checkedFacts: number
+  facts: DraftFact[]
 }
 
 export interface OutlineChapter {
