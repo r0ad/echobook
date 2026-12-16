@@ -3,6 +3,7 @@ export interface Book {
   title: string
   subtitle: string
   dedication: string
+  ownerId: string
   status: string
   role?: 'owner' | 'collaborator' | 'storyteller' | 'reader'
   createdAt: string
@@ -231,4 +232,32 @@ export interface MetaInfo {
   app: string
   version: string
   ai?: { mode: 'llm' | 'stub'; model: string }
+}
+
+export interface CreatedCaptureInvite {
+  id: string
+  token: string
+  bookId: string
+  expiresAt: string
+}
+
+export interface ActiveCaptureInvite {
+  id: string
+  createdAt: string
+  expiresAt: string
+}
+
+export interface ActiveCaptureInviteList {
+  items: ActiveCaptureInvite[]
+}
+
+export interface PublicCaptureInvite {
+  bookTitle: string
+  expiresAt: string
+}
+
+export interface GuestStoryReceipt {
+  id: string
+  wordCount: number
+  createdAt: string
 }

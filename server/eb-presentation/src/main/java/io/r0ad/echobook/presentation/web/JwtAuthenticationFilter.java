@@ -54,7 +54,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
     return "OPTIONS".equalsIgnoreCase(request.getMethod())
-        || PUBLIC_PATHS.contains(request.getRequestURI());
+        || PUBLIC_PATHS.contains(request.getRequestURI())
+        || request.getRequestURI().startsWith("/api/v1/public/capture-invites/");
   }
 
   @Override

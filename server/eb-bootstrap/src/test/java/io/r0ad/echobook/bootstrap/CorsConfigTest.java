@@ -86,4 +86,16 @@ class CorsConfigTest {
                 .andExpect(header().string("Access-Control-Allow-Methods",
                         org.hamcrest.Matchers.containsString("DELETE")));
     }
+
+    @Test
+    void preflightAllowsDeleteForRevokingInvitesFromTheWebApp() throws Exception {
+        mockMvc.perform(options("/api/v1/books/book-1/capture-invites/invite-1")
+                        .header("Origin", "http://127.0.0.1:5173")
+                        .header("Access-Control-Request-Method", "DELETE")
+                        .header("Access-Control-Request-Headers", "authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://127.0.0.1:5173"))
+                .andExpect(header().string("Access-Control-Allow-Methods",
+                        org.hamcrest.Matchers.containsString("DELETE")));
+    }
 }

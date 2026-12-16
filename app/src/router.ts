@@ -5,6 +5,7 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/login', name: 'login', component: () => import('./views/LoginView.vue') },
+    { path: '/capture/:token', name: 'capture', component: () => import('./views/GuestCaptureView.vue') },
     { path: '/', name: 'books', component: () => import('./views/BooksView.vue') },
     {
       path: '/account/activity',
@@ -47,6 +48,7 @@ router.beforeEach((to) => {
   if (to.name === 'login') {
     return auth.isAuthenticated ? { name: 'books' } : true
   }
+  if (to.name === 'capture') return true
   if (!auth.isAuthenticated) {
     return { name: 'login', query: { next: to.fullPath } }
   }

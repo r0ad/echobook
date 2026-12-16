@@ -3,9 +3,11 @@ import type {
   MetaInfo,
   Asset,
   AuditLogEntry,
+  ActiveCaptureInviteList,
   AuthSession,
   AuthUser,
   Book,
+  CreatedCaptureInvite,
   Conversation,
   ConversationDetail,
   ConversationTurn,
@@ -13,9 +15,11 @@ import type {
   DraftFacts,
   DraftVersion,
   FinalStatus,
+  GuestStoryReceipt,
   Memory,
   Outline,
   PreviewResult,
+  PublicCaptureInvite,
   ReviseDraftPayload,
   Story,
   TrashedBook,
@@ -160,6 +164,24 @@ async function request<T>(
     if (response.status === 401 && !isAuthEndpoint(path)) handleUnauthorized()
     throw await parseError(response)
   }
+  if (response.status === 204) return undefined as T
+  const body = (await response.json()) as Envelope<T>
+  if (body.code !== '0') {
+    throw new ApiError(body.message, body.code, response.status, body.requestId)
+  }
+  return body.data
+}
+
+/** Public invitation calls never attach stale credentials or trigger the login redirect. */
+async function publicRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init.headers as Record<string, string> | undefined),
+    },
+  })
+  if (!response.ok) throw await parseError(response)
   const body = (await response.json()) as Envelope<T>
   if (body.code !== '0') {
     throw new ApiError(body.message, body.code, response.status, body.requestId)
@@ -277,6 +299,27 @@ export const api = {
       headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify({ content }),
     }),
+
+  createCaptureInvite: (bookId: string) =>
+    request<CreatedCaptureInvite>(`/api/v1/books/${bookId}/capture-invites`, { method: 'POST' }),
+
+  listCaptureInvites: (bookId: string) =>
+    request<ActiveCaptureInviteList>(`/api/v1/books/${bookId}/capture-invites`),
+
+  revokeCaptureInvite: (bookId: string, inviteId: string) =>
+    request<void>(
+      `/api/v1/books/${bookId}/capture-invites/${encodeURIComponent(inviteId)}`,
+      { method: 'DELETE' },
+    ),
+
+  getCaptureInvite: (token: string) =>
+    publicRequest<PublicCaptureInvite>(`/api/v1/public/capture-invites/${encodeURIComponent(token)}`),
+
+  submitGuestStory: (token: string, content: string) =>
+    publicRequest<GuestStoryReceipt>(
+      `/api/v1/public/capture-invites/${encodeURIComponent(token)}/stories`,
+      { method: 'POST', body: JSON.stringify({ content }) },
+    ),
 
   uploadAsset: async (bookId: string, file: File, idempotencyKey?: string): Promise<Asset> => {
     const form = new FormData()
