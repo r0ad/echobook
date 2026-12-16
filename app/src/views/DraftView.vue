@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { ApiError, api } from '../api/client'
-import type { Draft, DraftVersion, FinalStatus, ParagraphRevision, Story } from '../api/types'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ApiError, api, apiBaseUrl } from '../api/client'
+import type { Draft, DraftFact, DraftVersion, FinalStatus, ParagraphRevision, ShareLinkSummary, Story } from '../api/types'
+import { resolveShareUrl } from '../lib/shareLink'
 import {
   isDraftSelected,
   needsPendingAcknowledgement,
   toRevisePayload,
 } from '../lib/finalSelection'
+import { factStatusLabel, factStatusTagType, factTypeLabel, pendingFacts } from '../lib/draftFacts'
 import EmptyState from '../components/EmptyState.vue'
 import PageHeader from '../components/PageHeader.vue'
 
@@ -31,12 +33,19 @@ const editParagraphs = ref<ParagraphRevision[]>([])
 const editError = ref('')
 const editConflict = ref(false)
 const saving = ref(false)
+const resolvingFactKey = ref('')
+const sharing = ref(false)
+const shareUrl = ref('')
+const shareExpiresAt = ref('')
+const shareId = ref('')
+const shareLinks = ref<ShareLinkSummary[]>([])
 const error = ref('')
 let loadSeq = 0
 let selectSeq = 0
 
 const selectedStory = computed(() => stories.value.find((item) => item.id === storyId.value))
 const pendingCount = computed(() => draft.value?.paragraphs.filter((item) => item.needsConfirmation).length ?? 0)
+const pendingFactCount = computed(() => (draft.value ? pendingFacts(draft.value) : 0))
 const draftConfirmed = computed(() => isDraftSelected(final.value, draft.value?.id))
 const originalConfirmed = computed(() => Boolean(final.value?.confirmed && final.value.source === 'ORIGINAL'))
 const unavailableDraftFinal = computed(() => Boolean(final.value && !final.value.confirmed && final.value.source === 'DRAFT'))
@@ -63,13 +72,83 @@ const draftNotSelectedHint = computed(() => {
   return '这份草稿尚未入书，做成书时会暂按讲述原话排版。'
 })
 const canConfirmDraft = computed(
-  () => Boolean(draft.value) && !confirmingDraft.value && (!requiresAcknowledgement.value || ackPending.value),
+  () =>
+    Boolean(draft.value) &&
+    !confirmingDraft.value &&
+    pendingFactCount.value === 0 &&
+    (!requiresAcknowledgement.value || ackPending.value),
 )
 
 function formatTime(value: string | null): string {
   if (!value) return ''
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
+}
+
+async function createShareLink() {
+  if (!draft.value || sharing.value) return
+  sharing.value = true
+  error.value = ''
+  try {
+    const created = await api.createShareLink(bookId.value, draft.value.id)
+    shareId.value = created.id
+    shareUrl.value = resolveShareUrl(created.url, apiBaseUrl(), window.location.origin)
+    shareExpiresAt.value = formatTime(created.expiresAt)
+    await loadShareLinks()
+    try {
+      await navigator.clipboard.writeText(shareUrl.value)
+      ElMessage.success('只读分享链接已生成并复制，7 天内有效')
+    } catch {
+      ElMessage.success('只读分享链接已生成，7 天内有效')
+    }
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    sharing.value = false
+  }
+}
+
+async function revokeShareLink() {
+  if (!shareId.value || !window.confirm('撤销后，已发出的这条只读链接将立即失效。确定撤销？')) return
+  try {
+    await api.revokeShareLink(bookId.value, shareId.value)
+    shareId.value = ''
+    shareUrl.value = ''
+    shareExpiresAt.value = ''
+    await loadShareLinks()
+    ElMessage.success('分享链接已撤销')
+  } catch (e) {
+    ElMessage.error((e as Error).message || '撤销失败')
+  }
+}
+
+async function loadShareLinks() {
+  try {
+    shareLinks.value = await api.listShareLinks(bookId.value)
+  } catch {
+    shareLinks.value = []
+  }
+}
+
+async function revokeShareById(id: string) {
+  if (!window.confirm('撤销后，这条只读链接将立即失效。确定撤销？')) return
+  try {
+    await api.revokeShareLink(bookId.value, id)
+    if (shareId.value === id) {
+      shareId.value = ''
+      shareUrl.value = ''
+      shareExpiresAt.value = ''
+    }
+    await loadShareLinks()
+    ElMessage.success('分享链接已撤销')
+  } catch (e) {
+    ElMessage.error((e as Error).message || '撤销失败')
+  }
+}
+
+function shareStatus(item: ShareLinkSummary) {
+  if (item.revokedAt) return '已撤销'
+  return new Date(item.expiresAt).getTime() <= Date.now() ? '已过期' : '有效'
 }
 
 function clearEditState() {
@@ -217,6 +296,70 @@ async function reloadDraft() {
   await refreshForStory()
 }
 
+async function resolveFact(
+  action: 'confirm' | 'correct' | 'remove',
+  fact: DraftFact,
+) {
+  if (!draft.value || !isLatestDraft.value || resolvingFactKey.value) return
+  let correctedText: string | undefined
+  if (action === 'correct') {
+    try {
+      const { value } = await ElMessageBox.prompt(
+        '按讲述原话修改这句事实，不要补入原话里没有的信息。保存后会生成新版本并重新核对。',
+        '更正事实',
+        {
+          inputValue: fact.value,
+          confirmButtonText: '保存更正',
+          cancelButtonText: '取消',
+          inputValidator: (input: string) => (input && input.trim() ? true : '请输入更正后的内容'),
+        },
+      )
+      correctedText = value.trim()
+    } catch {
+      return
+    }
+  } else if (action === 'remove') {
+    try {
+      await ElMessageBox.confirm(
+        '会删去这一事实所在的整段，并生成新版本。其他段落不会改动，旧版本仍保留。',
+        '删去段落',
+        { confirmButtonText: '删去段落', cancelButtonText: '取消', type: 'warning' },
+      )
+    } catch {
+      return
+    }
+  }
+  const sid = storyId.value
+  resolvingFactKey.value = `${fact.id}:${action}`
+  error.value = ''
+  try {
+    const revised = await api.resolveDraftFact(draft.value.id, {
+      factId: fact.id,
+      action,
+      correctedText,
+      baseVersion: draft.value.version,
+    })
+    if (sid !== storyId.value) return
+    draft.value = revised
+    ackPending.value = false
+    versions.value = [revised, ...versions.value.filter((item) => item.id !== revised.id)].sort(
+      (a, b) => b.version - a.version,
+    )
+    const messages = { confirm: '已确认这条事实', correct: '已更正并生成新版本', remove: '已删去段落并生成新版本' }
+    ElMessage.success(messages[action])
+    try {
+      const loadedVersions = await api.listDrafts(sid)
+      if (sid === storyId.value) versions.value = loadedVersions
+    } catch {
+      if (sid === storyId.value) ElMessage.warning('新版本已保存，版本列表暂未刷新')
+    }
+  } catch (e) {
+    if (sid === storyId.value) error.value = (e as Error).message
+  } finally {
+    resolvingFactKey.value = ''
+  }
+}
+
 async function confirmDraft() {
   if (!draft.value || confirmingDraft.value) return
   if (requiresAcknowledgement.value && !ackPending.value) return
@@ -266,6 +409,7 @@ onMounted(async () => {
     stories.value = await api.listStories(bookId.value)
     if (!storyId.value && stories.value.length) storyId.value = stories.value[0].id
     if (storyId.value) await refreshForStory()
+    await loadShareLinks()
   } catch (e) {
     error.value = (e as Error).message
   }
@@ -337,6 +481,9 @@ onMounted(async () => {
             </div>
             <p v-if="pendingCount" class="muted" style="margin-top: 12px">
               {{ pendingCount }} 段含未确认内容，已标 <span class="pending-tag">[待确认]</span>
+            </p>
+            <p v-if="pendingFactCount" class="muted" data-testid="pending-fact-count">
+              {{ pendingFactCount }} 条事实等你核对后才能确认入书
             </p>
           </aside>
 
@@ -416,6 +563,16 @@ onMounted(async () => {
                 </div>
               </div>
               <h2 class="draft-title" data-testid="draft-title">{{ draft.title }}</h2>
+              <el-alert
+                v-if="pendingFactCount"
+                type="warning"
+                :closable="false"
+                show-icon
+                data-testid="pending-facts-banner"
+                :title="`这一版有 ${pendingFactCount} 条事实需要你逐条核对`"
+                description="原话里找不到依据或有冲突的地方不会写进书。请逐条确认、更正，或删去对应段落。"
+                style="margin-bottom: 16px"
+              />
               <div
                 v-for="paragraph in draft.paragraphs"
                 :key="paragraph.orderNo"
@@ -424,8 +581,65 @@ onMounted(async () => {
               >
                 <p>{{ paragraph.text }}</p>
                 <div class="draft-quote" data-testid="draft-quote">出处：{{ paragraph.sourceQuote }}</div>
+                <div v-if="paragraph.facts?.length" class="draft-facts" data-testid="draft-facts">
+                  <div
+                    v-for="fact in paragraph.facts"
+                    :key="fact.id"
+                    class="draft-fact-row"
+                    data-testid="draft-fact"
+                  >
+                    <div>
+                      <el-tag size="small" :type="factStatusTagType(fact.status)" effect="light">
+                        {{ factTypeLabel(fact.type) }} · {{ fact.value }}
+                      </el-tag>
+                      <span class="muted" style="margin-left: 8px">{{ factStatusLabel(fact.status) }}</span>
+                      <span v-if="fact.evidence" class="muted" style="margin-left: 8px">
+                        原话依据：{{ fact.evidence }}
+                      </span>
+                    </div>
+                    <div v-if="fact.resolution === 'PENDING'" class="draft-fact-actions">
+                      <el-button
+                        size="small"
+                        type="primary"
+                        plain
+                        data-testid="fact-confirm"
+                        :loading="resolvingFactKey === `${fact.id}:confirm`"
+                        :disabled="!isLatestDraft || (!!resolvingFactKey && resolvingFactKey !== `${fact.id}:confirm`)"
+                        @click="resolveFact('confirm', fact)"
+                      >
+                        原话无误，确认
+                      </el-button>
+                      <el-button
+                        size="small"
+                        data-testid="fact-correct"
+                        :loading="resolvingFactKey === `${fact.id}:correct`"
+                        :disabled="!isLatestDraft || !!resolvingFactKey"
+                        @click="resolveFact('correct', fact)"
+                      >
+                        更正
+                      </el-button>
+                      <el-button
+                        size="small"
+                        type="danger"
+                        plain
+                        data-testid="fact-remove"
+                        :loading="resolvingFactKey === `${fact.id}:remove`"
+                        :disabled="!isLatestDraft || !!resolvingFactKey"
+                        @click="resolveFact('remove', fact)"
+                      >
+                        删去这段
+                      </el-button>
+                    </div>
+                    <el-tag v-else size="small" type="success" effect="plain">
+                      {{ fact.resolution === 'CONFIRMED' ? '已确认' : fact.resolution === 'CORRECTED' ? '已更正' : '已删去' }}
+                    </el-tag>
+                  </div>
+                </div>
               </div>
               <div class="draft-confirm-box">
+                <p v-if="pendingFactCount" class="muted" data-testid="facts-block-confirm-note">
+                  还有 {{ pendingFactCount }} 条事实未核对，核对完成后才能确认入书。
+                </p>
                 <label v-if="requiresAcknowledgement" class="draft-ack">
                   <input v-model="ackPending" type="checkbox" data-testid="ack-pending-confirmations" />
                   <span>已对照原话核对这一版</span>
@@ -445,8 +659,31 @@ onMounted(async () => {
                   :disabled="!canConfirmDraft"
                   @click="confirmDraft"
                 >
-                  确认这份草稿入书
+                确认这份草稿入书
                 </el-button>
+                <el-button
+                  data-testid="share-draft"
+                  :loading="sharing"
+                  @click="createShareLink"
+                >
+                  生成只读分享链接
+                </el-button>
+                <div v-if="shareUrl" class="muted" data-testid="share-link-result" style="margin-top: 12px">
+                  <p>只读分享链接（{{ shareExpiresAt }} 前有效，无需登录即可查看）：</p>
+                  <a :href="shareUrl" target="_blank" rel="noopener">{{ shareUrl }}</a>
+                  <div style="margin-top: 8px">
+                    <el-button size="small" data-testid="revoke-share-link" @click="revokeShareLink">撤销这条分享链接</el-button>
+                  </div>
+                </div>
+                <div v-if="shareLinks.length" data-testid="share-link-list" style="margin-top: 16px">
+                  <p class="muted">本书的分享记录（链接明文仅在生成时显示一次）：</p>
+                  <ul style="padding-left: 18px">
+                    <li v-for="item in shareLinks" :key="item.id" style="margin: 6px 0">
+                      《{{ item.draftTitle }}》· {{ shareStatus(item) }} · 有效期至 {{ formatTime(item.expiresAt) }}
+                      <el-button v-if="shareStatus(item) === '有效'" size="small" link type="danger" @click="revokeShareById(item.id)">撤销</el-button>
+                    </li>
+                  </ul>
+                </div>
               </div>
             </template>
           </article>

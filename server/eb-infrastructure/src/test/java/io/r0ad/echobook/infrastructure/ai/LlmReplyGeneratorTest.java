@@ -66,6 +66,23 @@ class LlmReplyGeneratorTest {
   }
 
   @Test
+  void includesPriorSessionSummaryInUserPrompt() {
+    java.util.concurrent.atomic.AtomicReference<String> lastUser = new java.util.concurrent.atomic.AtomicReference<>();
+    LlmReplyGenerator generator =
+        new LlmReplyGenerator(
+            properties,
+            (system, user, maxTokens) -> {
+              lastUser.set(user);
+              return "那后来呢？";
+            });
+
+    generator.generate(
+        new Prompt("我的一生", List.of("一段讲述。"), "接着讲", 0, "那年我十岁，住在城南"));
+
+    assertThat(lastUser.get()).contains("上次会话摘要").contains("那年我十岁，住在城南");
+  }
+
+  @Test
   void degradesOnBlankAnswer() {
     LlmReplyGenerator generator = new LlmReplyGenerator(properties, (system, user, maxTokens) -> "  ");
 
@@ -84,6 +101,49 @@ class LlmReplyGeneratorTest {
 
     assertThat(reply.text().length()).isLessThanOrEqualTo(2000);
     assertThat(reply.fallback()).isFalse();
+  }
+
+  @Test
+  void includesConfirmedMemoriesInUserContent() {
+    List<String> prompts = new ArrayList<>();
+    LlmReplyGenerator generator =
+        new LlmReplyGenerator(
+            properties,
+            (system, user, maxTokens) -> {
+              prompts.add(user);
+              return "后来再去过城南电影院吗？";
+            });
+
+    generator.generate(
+        new Prompt(
+            "我的一生",
+            List.of("小时候去城南电影院看电影。"),
+            "后来呢",
+            1,
+            List.of("[地点] 城南电影院 — 出处：讲述 story-1「去城南电影院看电影」")));
+
+    assertThat(prompts).hasSize(1);
+    assertThat(prompts.get(0))
+        .contains("这本书里已确认的记忆（仅作为事实，不要编造）：")
+        .contains("- [地点] 城南电影院 — 出处：讲述 story-1「去城南电影院看电影」")
+        .contains("对方刚说：后来呢");
+  }
+
+  @Test
+  void omitsMemoryBlockWhenNoConfirmedMemory() {
+    List<String> prompts = new ArrayList<>();
+    LlmReplyGenerator generator =
+        new LlmReplyGenerator(
+            properties,
+            (system, user, maxTokens) -> {
+              prompts.add(user);
+              return "后来呢？";
+            });
+
+    generator.generate(new Prompt("我的一生", List.of(), "后来呢", 1));
+
+    assertThat(prompts).hasSize(1);
+    assertThat(prompts.get(0)).doesNotContain("已确认的记忆");
   }
 
   private static AiProperties properties() {

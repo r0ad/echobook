@@ -28,6 +28,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
   private static final Set<String> PUBLIC_PATHS = Set.of(
       "/api/v1/auth/register",
       "/api/v1/auth/login",
+      "/api/v1/auth/account/restore",
       "/api/v1/meta",
       "/api/v1/meta/",
       "/actuator/health",
@@ -53,7 +54,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
     return "OPTIONS".equalsIgnoreCase(request.getMethod())
-        || PUBLIC_PATHS.contains(request.getRequestURI());
+        || PUBLIC_PATHS.contains(request.getRequestURI())
+        || request.getRequestURI().startsWith("/api/v1/public/capture-invites/")
+        || ("GET".equalsIgnoreCase(request.getMethod())
+            && request.getRequestURI().startsWith("/s/"));
   }
 
   @Override

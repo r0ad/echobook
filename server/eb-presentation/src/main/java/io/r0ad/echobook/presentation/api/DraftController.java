@@ -40,6 +40,30 @@ public class DraftController {
     return ApiResponse.ok(Views.DraftView.of(drafts.get(userId, draftId)));
   }
 
+  @GetMapping("/drafts/{draftId}/facts")
+  public ApiResponse<Views.DraftFactsView> facts(
+      @PathVariable String draftId, HttpServletRequest request) {
+    String userId = currentUser.resolve(request).id();
+    return ApiResponse.ok(Views.DraftFactsView.of(drafts.get(userId, draftId)));
+  }
+
+  @PostMapping("/drafts/{draftId}:resolve-fact")
+  public ApiResponse<Views.DraftView> resolveFact(
+      @PathVariable String draftId,
+      @RequestBody(required = false) ResolveFactRequest body,
+      HttpServletRequest request) {
+    String userId = currentUser.resolve(request).id();
+    DraftWithParagraphs resolved =
+        drafts.resolveFact(
+            userId,
+            draftId,
+            body == null ? null : body.factId(),
+            body == null ? null : body.action(),
+            body == null ? null : body.correctedText(),
+            body == null ? null : body.baseVersion());
+    return ApiResponse.ok(Views.DraftView.of(resolved));
+  }
+
   @GetMapping("/stories/{storyId}/drafts")
   public ApiResponse<List<Views.DraftVersionView>> versions(
       @PathVariable String storyId, HttpServletRequest request) {
@@ -80,4 +104,7 @@ public class DraftController {
       Integer baseVersion, String title, List<ParagraphRequest> paragraphs) {}
 
   public record ParagraphRequest(String text, String sourceQuote) {}
+
+  public record ResolveFactRequest(
+      String factId, String action, String correctedText, Integer baseVersion) {}
 }

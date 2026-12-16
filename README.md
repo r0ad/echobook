@@ -43,14 +43,14 @@ cd echobook/app && pnpm install && pnpm dev
 
 > 零密钥、零 GPU、零 Docker 也能跑；语音用系统输入法听写。
 
-Docker 自托管：`cp .env.example .env` 后 `docker compose --env-file .env -f deploy/docker-compose.yml up -d --build`（目前起后端与依赖；前端用 `pnpm dev` 或自行托管 `app/dist`）。
+Docker 自托管最小闭环：`cp .env.example .env`、填写数据库密码与 JWT 密钥后，运行 `docker compose --env-file .env -f deploy/docker-compose.yml up -d --build`。默认只构建并启动 MySQL、后端与 Nginx（托管前端静态文件并反代 API），照片保存在 `uploads` 卷；尚未接入的缓存、对象存储、媒体/AI/印刷 worker 不随默认栈启动。详见 [自托管说明](deploy/README.md)。
 
 ## 现在到哪了
 
 **v0.1.0 公开预览**：主链路已经能跑通，但不是完成品。
 
-- ✅ 服务端 295 个测试、注册登录、书/讲述/照片（成员专属列表、带鉴权取图与刷新恢复）、SSE 追问、记忆、引用优先成稿、人工修订与待确认、按讲述确认最终稿（成稿/原话）、12 主题目录、按最终稿生成 PDF 预览
-- ✅ 桌面/Web 八页界面 + 390px 移动端；成稿三标签、修订编辑与预览来源汇总；真实 LLM 接入（DeepSeek `deepseek-v4-flash` 实测，失败自动回退）
+- ✅ 服务端注册登录、账号注销与 30 天冷静期恢复（到期级联清理账号相关数据与照片）、书/讲述/照片（成员专属列表、带鉴权取图与刷新恢复）、SSE 追问、记忆、引用优先成稿、人工修订与待确认、成稿事实逐条核对（确认/更正/删段，未核对不得确认入书或预览）、按讲述确认最终稿（成稿/原话）、12 主题目录、按最终稿生成 PDF 预览
+- ✅ 桌面/Web 八页界面 + 390px 移动端；成稿三标签、修订编辑、逐条事实核对与预览来源汇总；真实 LLM 接入（DeepSeek `deepseek-v4-flash` 实测，失败自动回退）
 - ✅ Windows 安装包（未签名）、Android debug APK（模拟器实测）；Android release 仅自签，iOS 需 macOS
 - 🚧 家庭协作、档案导出、二维码扫码播放、一键自托管验收、运营后台
 - ⏸ P2：原生录音、正式签名/上架

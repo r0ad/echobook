@@ -22,9 +22,14 @@ public class JdbcStoryRepository implements StoryRepository {
 
   @Override
   public void save(Story story) {
+    save(story, null);
+  }
+
+  @Override
+  public void save(Story story, String idempotencyKey) {
     jdbc.sql("""
-            INSERT INTO eb_story (id, book_id, author_id, content, status, word_count, created_at, updated_at)
-            VALUES (:id, :bookId, :authorId, :content, :status, :wordCount, :createdAt, :updatedAt)
+            INSERT INTO eb_story (id, book_id, author_id, content, status, word_count, created_at, updated_at, idempotency_key)
+            VALUES (:id, :bookId, :authorId, :content, :status, :wordCount, :createdAt, :updatedAt, :idempotencyKey)
             """)
         .param("id", story.id())
         .param("bookId", story.bookId())
@@ -34,7 +39,22 @@ public class JdbcStoryRepository implements StoryRepository {
         .param("wordCount", story.wordCount())
         .param("createdAt", Timestamp.from(story.createdAt()))
         .param("updatedAt", Timestamp.from(story.updatedAt()))
+        .param("idempotencyKey", idempotencyKey)
         .update();
+  }
+
+  @Override
+  public Optional<Story> findByIdempotencyKey(
+      String bookId, String authorId, String idempotencyKey) {
+    return jdbc.sql("""
+            SELECT * FROM eb_story
+            WHERE book_id = :bookId AND author_id = :authorId AND idempotency_key = :key
+            """)
+        .param("bookId", bookId)
+        .param("authorId", authorId)
+        .param("key", idempotencyKey)
+        .query((rs, rowNum) -> map(rs))
+        .optional();
   }
 
   @Override

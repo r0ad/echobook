@@ -2,11 +2,13 @@
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { ApiError } from '../api/client'
 import { useAuthStore } from '../stores/auth'
 
 const mode = ref<'login' | 'register'>('login')
 const form = reactive({ email: '', password: '', displayName: '' })
 const submitting = ref(false)
+const pendingDeletion = ref(false)
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
@@ -17,15 +19,29 @@ async function submit() {
   if (submitting.value) return
   submitting.value = true
   try {
-    if (mode.value === 'login') {
-      await auth.login(form.email.trim(), form.password)
+    if (pendingDeletion.value) {
+      await auth.restoreAccount(form.email.trim(), form.password)
+      ElMessage.success('账号已恢复，欢迎回来')
     } else {
-      await auth.register(form.email.trim(), form.password, form.displayName.trim())
+      if (mode.value === 'login') {
+        await auth.login(form.email.trim(), form.password)
+      } else {
+        await auth.register(form.email.trim(), form.password, form.displayName.trim())
+      }
     }
     const next = typeof route.query.next === 'string' ? route.query.next : '/'
     await router.replace(next)
   } catch (err) {
-    ElMessage.error((err as Error).message || '操作失败，请稍后再试')
+    if (
+      mode.value === 'login' &&
+      !pendingDeletion.value &&
+      err instanceof ApiError &&
+      err.code === 'EB-40302'
+    ) {
+      pendingDeletion.value = true
+    } else {
+      ElMessage.error((err as Error).message || '操作失败，请稍后再试')
+    }
   } finally {
     submitting.value = false
   }
@@ -35,6 +51,12 @@ function useDemo() {
   form.email = 'demo@echobook.local'
   form.password = 'demo1234'
   mode.value = 'login'
+  pendingDeletion.value = false
+}
+
+function switchMode(next: 'login' | 'register') {
+  mode.value = next
+  pendingDeletion.value = false
 }
 </script>
 
@@ -60,13 +82,25 @@ function useDemo() {
 
     <main class="auth-panel">
       <section class="auth-card">
-        <h1>{{ mode === 'login' ? '回来继续写' : '从一个名字开始' }}</h1>
-        <p class="auth-sub">{{ mode === 'login' ? '登录后，回到自己的书架。' : '注册后，先替家人建一本书。' }}</p>
+        <h1>{{ pendingDeletion ? '这个账号正在注销冷静期' : mode === 'login' ? '回来继续写' : '从一个名字开始' }}</h1>
+        <p class="auth-sub">{{ pendingDeletion ? '30 天内仍可撤销注销，找回你的书架。' : mode === 'login' ? '登录后，回到自己的书架。' : '注册后，先替家人建一本书。' }}</p>
 
         <div class="auth-tabs">
-          <button :class="{ active: mode === 'login' }" @click="mode = 'login'">登录</button>
-          <button :class="{ active: mode === 'register' }" @click="mode = 'register'">注册</button>
+          <button :class="{ active: mode === 'login' && !pendingDeletion }" @click="switchMode('login')">登录</button>
+          <button :class="{ active: mode === 'register' }" @click="switchMode('register')">注册</button>
         </div>
+
+        <el-alert
+          v-if="pendingDeletion"
+          data-testid="pending-deletion-notice"
+          class="auth-pending"
+          style="margin-bottom: 16px"
+          type="warning"
+          :closable="false"
+          show-icon
+          title="账号已申请注销"
+          description="输入原邮箱和密码即可撤销注销并恢复账号。冷静期结束后，账号、书籍、讲述、记忆、成稿和照片将被永久清理，无法恢复。"
+        />
 
         <el-form label-position="top" @submit.prevent="submit">
           <el-form-item v-if="mode === 'register'" label="怎么称呼你">
@@ -85,8 +119,15 @@ function useDemo() {
               @keyup.enter="submit"
             />
           </el-form-item>
-          <el-button class="auth-submit" type="primary" size="large" :loading="submitting" @click="submit">
-            {{ mode === 'login' ? '登录' : '注册并开始' }}
+          <el-button
+            class="auth-submit"
+            data-testid="auth-submit"
+            :type="pendingDeletion ? 'warning' : 'primary'"
+            size="large"
+            :loading="submitting"
+            @click="submit"
+          >
+            {{ pendingDeletion ? '撤销注销并恢复账号' : mode === 'login' ? '登录' : '注册并开始' }}
           </el-button>
         </el-form>
 

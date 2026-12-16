@@ -1,20 +1,30 @@
 import type {
+  AccountDeletion,
   MetaInfo,
   Asset,
+  AuditLogEntry,
+  ActiveCaptureInviteList,
   AuthSession,
   AuthUser,
   Book,
+  CreatedCaptureInvite,
   Conversation,
   ConversationDetail,
   ConversationTurn,
   Draft,
+  DraftFacts,
   DraftVersion,
   FinalStatus,
+  GuestStoryReceipt,
   Memory,
   Outline,
   PreviewResult,
+  PublicCaptureInvite,
+  ShareLink,
+  ShareLinkSummary,
   ReviseDraftPayload,
   Story,
+  TrashedBook,
 } from './types'
 
 import { API_BASE_STORAGE_KEY, DESKTOP_DEFAULT_API_BASE, resolveApiBase } from '../lib/endpoint'
@@ -139,18 +149,41 @@ async function parseError(response: Response): Promise<ApiError> {
   return new ApiError(message, code, response.status, requestId)
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  includeAuth = true,
+): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(init.headers as Record<string, string> | undefined),
+  }
   const response = await fetch(`${apiBaseUrl()}${path}`, {
     ...init,
-    headers: authHeaders({
-      'Content-Type': 'application/json',
-      ...(init.headers as Record<string, string> | undefined),
-    }),
+    headers: includeAuth ? authHeaders(headers) : headers,
   })
   if (!response.ok) {
     if (response.status === 401 && !isAuthEndpoint(path)) handleUnauthorized()
     throw await parseError(response)
   }
+  if (response.status === 204) return undefined as T
+  const body = (await response.json()) as Envelope<T>
+  if (body.code !== '0') {
+    throw new ApiError(body.message, body.code, response.status, body.requestId)
+  }
+  return body.data
+}
+
+/** Public invitation calls never attach stale credentials or trigger the login redirect. */
+async function publicRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init.headers as Record<string, string> | undefined),
+    },
+  })
+  if (!response.ok) throw await parseError(response)
   const body = (await response.json()) as Envelope<T>
   if (body.code !== '0') {
     throw new ApiError(body.message, body.code, response.status, body.requestId)
@@ -176,6 +209,21 @@ export const api = {
 
   me: () => request<AuthUser>('/api/v1/auth/me'),
 
+  deleteAccount: (password: string) =>
+    request<AccountDeletion>('/api/v1/auth/account', {
+      method: 'DELETE',
+      body: JSON.stringify({ password }),
+    }),
+
+  restoreAccount: (email: string, password: string) =>
+    request<AuthSession>(
+      '/api/v1/auth/account/restore',
+      { method: 'POST', body: JSON.stringify({ email, password }) },
+      false,
+    ),
+  listAuditLogs: (limit = 50) =>
+    request<AuditLogEntry[]>(`/api/v1/audit-logs?limit=${encodeURIComponent(limit)}`),
+
   listBooks: () => request<Book[]>('/api/v1/books'),
 
   createBook: (title: string, subtitle = '', dedication = '') =>
@@ -186,20 +234,103 @@ export const api = {
 
   getBook: (bookId: string) => request<Book>(`/api/v1/books/${bookId}`),
 
+  listMembers: (bookId: string) => request<import('./types').BookMember[]>(`/api/v1/books/${bookId}/members`),
+
+  addMember: (bookId: string, email: string, role: import('./types').MemberRole) =>
+    request<import('./types').BookMember>(`/api/v1/books/${bookId}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ email, role }),
+    }),
+
+  changeMemberRole: (bookId: string, userId: string, role: import('./types').MemberRole) =>
+    request<import('./types').BookMember>(`/api/v1/books/${bookId}/members/${userId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ role }),
+    }),
+
+  removeMember: (bookId: string, userId: string) =>
+    request<void>(`/api/v1/books/${bookId}/members/${userId}`, { method: 'DELETE' }),
+
+  createInvite: (bookId: string, role: import('./types').MemberRole, expiresInHours = 72) =>
+    request<import('./types').BookInviteCreated>(`/api/v1/books/${bookId}/invites`, {
+      method: 'POST',
+      body: JSON.stringify({ role, expiresInHours }),
+    }),
+
+  acceptInvite: (token: string) =>
+    request<{ bookId: string }>(`/api/v1/invites/${encodeURIComponent(token)}/accept`, { method: 'POST' }),
+
+  deleteBook: (bookId: string) => request<void>(`/api/v1/books/${bookId}`, { method: 'DELETE' }),
+
+  listTrashedBooks: () => request<TrashedBook[]>('/api/v1/books/trash'),
+
+  trashBook: (bookId: string) =>
+    request<TrashedBook>(`/api/v1/books/${bookId}:trash`, { method: 'POST' }),
+
+  restoreBook: (bookId: string) =>
+    request<void>(`/api/v1/books/${bookId}:restore`, { method: 'POST' }),
+
+  exportBook: async (bookId: string): Promise<Blob> => {
+    const response = await fetch(`${apiBaseUrl()}/api/v1/books/${bookId}/export`, {
+      headers: authHeaders(),
+    })
+    if (!response.ok) {
+      if (response.status === 401) handleUnauthorized()
+      throw await parseError(response)
+    }
+    return response.blob()
+  },
+
+  exportArchive: async (bookId: string): Promise<Blob> => {
+    const response = await fetch(
+      `${apiBaseUrl()}/api/v1/books/${encodeURIComponent(bookId)}/archive`,
+      { headers: authHeaders() },
+    )
+    if (!response.ok) {
+      if (response.status === 401) handleUnauthorized()
+      throw await parseError(response)
+    }
+    return response.blob()
+  },
+
   listStories: (bookId: string) => request<Story[]>(`/api/v1/books/${bookId}/stories`),
 
-  addStory: (bookId: string, content: string) =>
+  addStory: (bookId: string, content: string, idempotencyKey?: string) =>
     request<Story>(`/api/v1/books/${bookId}/stories`, {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify({ content }),
     }),
 
-  uploadAsset: async (bookId: string, file: File): Promise<Asset> => {
+  createCaptureInvite: (bookId: string) =>
+    request<CreatedCaptureInvite>(`/api/v1/books/${bookId}/capture-invites`, { method: 'POST' }),
+
+  listCaptureInvites: (bookId: string) =>
+    request<ActiveCaptureInviteList>(`/api/v1/books/${bookId}/capture-invites`),
+
+  revokeCaptureInvite: (bookId: string, inviteId: string) =>
+    request<void>(
+      `/api/v1/books/${bookId}/capture-invites/${encodeURIComponent(inviteId)}`,
+      { method: 'DELETE' },
+    ),
+
+  getCaptureInvite: (token: string) =>
+    publicRequest<PublicCaptureInvite>(`/api/v1/public/capture-invites/${encodeURIComponent(token)}`),
+
+  submitGuestStory: (token: string, content: string) =>
+    publicRequest<GuestStoryReceipt>(
+      `/api/v1/public/capture-invites/${encodeURIComponent(token)}/stories`,
+      { method: 'POST', body: JSON.stringify({ content }) },
+    ),
+
+  uploadAsset: async (bookId: string, file: File, idempotencyKey?: string): Promise<Asset> => {
     const form = new FormData()
     form.append('file', file)
     const response = await fetch(`${apiBaseUrl()}/api/v1/books/${bookId}/assets`, {
       method: 'POST',
-      headers: authHeaders(),
+      headers: idempotencyKey
+        ? { ...authHeaders(), 'Idempotency-Key': idempotencyKey }
+        : authHeaders(),
       body: form,
     })
     if (!response.ok) throw await parseError(response)
@@ -267,6 +398,12 @@ export const api = {
   dismissMemory: (memoryId: string) =>
     request<Memory>(`/api/v1/memories/${memoryId}:dismiss`, { method: 'POST' }),
 
+  listMemoryConflicts: (bookId: string) =>
+    request<import('./types').MemoryConflictGroup[]>(`/api/v1/books/${bookId}/memory-conflicts`),
+
+  resolveMemoryConflict: (memoryId: string) =>
+    request<Memory>(`/api/v1/memories/${memoryId}:resolve-conflict`, { method: 'POST' }),
+
   generateDraft: (storyId: string) =>
     request<Draft>(`/api/v1/stories/${storyId}:generate-draft`, { method: 'POST' }),
 
@@ -276,6 +413,22 @@ export const api = {
 
   reviseDraft: (bookId: string, draftId: string, payload: ReviseDraftPayload) =>
     request<Draft>(`/api/v1/books/${bookId}/drafts/${draftId}:revise`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getDraftFacts: (draftId: string) => request<DraftFacts>(`/api/v1/drafts/${draftId}/facts`),
+
+  resolveDraftFact: (
+    draftId: string,
+    payload: {
+      factId: string
+      action: 'confirm' | 'correct' | 'remove'
+      correctedText?: string
+      baseVersion: number
+    },
+  ) =>
+    request<Draft>(`/api/v1/drafts/${draftId}:resolve-fact`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -292,8 +445,29 @@ export const api = {
 
   listFinals: (bookId: string) => request<FinalStatus[]>(`/api/v1/books/${bookId}/finals`),
 
+  createShareLink: (bookId: string, draftId: string) =>
+    request<ShareLink>(`/api/v1/books/${bookId}/drafts/${draftId}/share-links`, {
+      method: 'POST',
+    }),
+  revokeShareLink: (bookId: string, id: string) =>
+    request<void>(`/api/v1/books/${bookId}/share-links/${id}`, {
+      method: 'DELETE',
+    }),
+  listShareLinks: (bookId: string) =>
+    request<ShareLinkSummary[]>(`/api/v1/books/${bookId}/share-links`),
+
   generateOutline: (bookId: string) =>
     request<Outline>(`/api/v1/books/${bookId}/outline:generate`, { method: 'POST' }),
+
+  reviseOutline: (
+    bookId: string,
+    chapters: { theme: string; title: string; storyIds: string[] }[],
+    baseVersion?: number,
+  ) =>
+    request<Outline>(`/api/v1/books/${bookId}/outline`, {
+      method: 'PUT',
+      body: JSON.stringify({ ...(baseVersion === undefined ? {} : { baseVersion }), chapters }),
+    }),
 
   getOutline: (bookId: string, version?: number) =>
     request<Outline>(`/api/v1/books/${bookId}/outline${version ? `?version=${version}` : ''}`),

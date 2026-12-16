@@ -3,9 +3,34 @@ export interface Book {
   title: string
   subtitle: string
   dedication: string
+  ownerId: string
   status: string
+  role?: 'owner' | 'collaborator' | 'storyteller' | 'reader'
   createdAt: string
   updatedAt: string
+}
+
+export type MemberRole = 'OWNER' | 'COLLABORATOR' | 'STORYTELLER' | 'READER'
+
+export interface BookMember {
+  bookId: string
+  userId: string
+  email: string | null
+  displayName: string | null
+  role: MemberRole
+  createdAt: string
+}
+
+export interface BookInviteCreated {
+  token: string
+  bookId: string
+  role: MemberRole
+  expiresAt: string
+}
+
+export interface TrashedBook extends Book {
+  trashedAt: string
+  purgeAt: string
 }
 
 export interface Story {
@@ -34,6 +59,7 @@ export interface Conversation {
   storytellerId: string
   state: string
   lastTurnId: string | null
+  summary?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -70,11 +96,31 @@ export interface Memory {
   updatedAt: string
 }
 
+export type FactType = 'NUMBER' | 'DATE' | 'NAME' | 'PLACE' | 'RELATION' | 'ORG' | 'EVENT' | 'OTHER'
+export type FactStatus = 'SUPPORTED' | 'UNVERIFIED' | 'CONTRADICTED' | 'UNKNOWN'
+export type FactResolution = 'PENDING' | 'CONFIRMED' | 'CORRECTED' | 'REMOVED'
+export type VerificationStatus = 'VERIFIED' | 'NEEDS_CONFIRMATION' | 'UNVERIFIED'
+
+export interface DraftFact {
+  id: string
+  paragraphId: string
+  orderNo: number
+  type: FactType
+  value: string
+  status: FactStatus
+  evidence: string | null
+  resolution: FactResolution
+  resolvedBy: string | null
+  resolvedAt: string | null
+}
+
 export interface DraftParagraph {
   orderNo: number
   text: string
   sourceQuote: string
   needsConfirmation: boolean
+  verificationStatus?: VerificationStatus
+  facts?: DraftFact[]
 }
 
 export interface Draft {
@@ -86,6 +132,8 @@ export interface Draft {
   generatedBy: string
   createdAt: string
   paragraphs: DraftParagraph[]
+  pendingFacts?: number
+  checkedFacts?: number
 }
 
 export interface DraftVersion {
@@ -96,6 +144,21 @@ export interface DraftVersion {
 }
 
 export type FinalSource = 'ORIGINAL' | 'DRAFT'
+
+export interface ShareLink {
+  id: string
+  url: string
+  expiresAt: string
+}
+
+export interface ShareLinkSummary {
+  id: string
+  draftId: string
+  draftTitle: string
+  createdAt: string
+  expiresAt: string
+  revokedAt: string | null
+}
 
 export interface FinalStatus {
   storyId: string
@@ -119,6 +182,14 @@ export interface ReviseDraftPayload {
   paragraphs: ParagraphRevision[]
 }
 
+export interface DraftFacts {
+  draftId: string
+  version: number
+  pendingFacts: number
+  checkedFacts: number
+  facts: DraftFact[]
+}
+
 export interface OutlineChapter {
   theme: string
   title: string
@@ -133,6 +204,12 @@ export interface Outline {
   totalStories: number
   chapters: OutlineChapter[]
   gaps: string[]
+}
+
+export interface MemoryConflictGroup {
+  type: string
+  normalizedValue: string
+  memories: Memory[]
 }
 
 export interface PreviewResult {
@@ -152,8 +229,50 @@ export interface AuthSession {
   user: AuthUser
 }
 
+export interface AccountDeletion {
+  status: 'PENDING_DELETION'
+  deletionRequestedAt: string
+  deletionDueAt: string
+}
+
+export interface AuditLogEntry {
+  id: number
+  action: string
+  target: string
+  detail: Record<string, string>
+  createdAt: string
+}
+
 export interface MetaInfo {
   app: string
   version: string
   ai?: { mode: 'llm' | 'stub'; model: string }
+}
+
+export interface CreatedCaptureInvite {
+  id: string
+  token: string
+  bookId: string
+  expiresAt: string
+}
+
+export interface ActiveCaptureInvite {
+  id: string
+  createdAt: string
+  expiresAt: string
+}
+
+export interface ActiveCaptureInviteList {
+  items: ActiveCaptureInvite[]
+}
+
+export interface PublicCaptureInvite {
+  bookTitle: string
+  expiresAt: string
+}
+
+export interface GuestStoryReceipt {
+  id: string
+  wordCount: number
+  createdAt: string
 }

@@ -5,14 +5,21 @@ import io.r0ad.echobook.common.ErrorCode;
 import io.r0ad.echobook.domain.book.Book;
 import io.r0ad.echobook.domain.book.BookRepository;
 import io.r0ad.echobook.domain.draft.Draft;
+import io.r0ad.echobook.domain.draft.DraftFact;
 import io.r0ad.echobook.domain.draft.DraftGenerator;
 import io.r0ad.echobook.domain.draft.DraftParagraph;
 import io.r0ad.echobook.domain.draft.DraftRepository;
 import io.r0ad.echobook.domain.draft.DraftStatus;
 import io.r0ad.echobook.domain.draft.DraftWithParagraphs;
+import io.r0ad.echobook.domain.draft.ExtractedFact;
+import io.r0ad.echobook.domain.draft.FactChecker;
+import io.r0ad.echobook.domain.draft.FactResolution;
+import io.r0ad.echobook.domain.draft.FactStatus;
+import io.r0ad.echobook.domain.draft.FactType;
 import io.r0ad.echobook.domain.draft.GenerateDraftInput;
 import io.r0ad.echobook.domain.draft.GeneratedDraft;
 import io.r0ad.echobook.domain.draft.GeneratedParagraph;
+import io.r0ad.echobook.domain.draft.VerificationStatus;
 import io.r0ad.echobook.domain.story.Story;
 import io.r0ad.echobook.domain.story.StoryRepository;
 import java.time.Clock;
@@ -22,10 +29,17 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
 public class DraftService {
+
+  public enum FactAction {
+    CONFIRM,
+    CORRECT,
+    REMOVE
+  }
 
   private final BookRepository books;
   private final StoryRepository stories;
@@ -49,7 +63,7 @@ public class DraftService {
   public DraftWithParagraphs generate(String userId, String storyId) {
     Story story = stories.findById(storyId)
         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "讲述不存在"));
-    requireMember(story.bookId(), userId);
+    io.r0ad.echobook.application.book.BookAccess.requireWriter(books, story.bookId(), userId);
     Book book = books.findById(story.bookId())
         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "书不存在"));
 
@@ -64,14 +78,15 @@ public class DraftService {
         continue;
       }
       paragraphs.add(
-          DraftParagraph.of(
+          newCheckedParagraph(
               UUID.randomUUID().toString(),
               draftId,
               orderNo++,
               paragraph.text(),
               paragraph.sourceQuote(),
               paragraph.needsConfirmation(),
-              now));
+              now,
+              story.content()));
     }
     if (paragraphs.isEmpty()) {
       throw new BusinessException(
@@ -114,7 +129,7 @@ public class DraftService {
         drafts.findById(draftId)
             .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "成稿不存在"));
     Draft draft = base.draft();
-    requireMember(bookId, userId);
+    io.r0ad.echobook.application.book.BookAccess.requireWriter(books, bookId, userId);
     if (!draft.bookId().equals(bookId)) {
       throw new BusinessException(ErrorCode.NOT_FOUND, "成稿不存在");
     }
@@ -150,21 +165,243 @@ public class DraftService {
     List<DraftParagraph> revisedParagraphs = new ArrayList<>();
     int orderNo = 1;
     for (ValidatedParagraph paragraph : validated) {
-      revisedParagraphs.add(
-          DraftParagraph.of(
-              UUID.randomUUID().toString(),
-              revisedDraftId,
-              orderNo++,
-              paragraph.text(),
-              paragraph.sourceQuote(),
-              paragraph.needsConfirmation(),
-              now));
+      String newParagraphId = UUID.randomUUID().toString();
+      if (paragraph.source() != null) {
+        DraftParagraph source = paragraph.source();
+        List<DraftFact> copied = copyFacts(source.facts(), revisedDraftId, newParagraphId);
+        VerificationStatus status = statusFor(copied, source.verificationStatus());
+        revisedParagraphs.add(
+            DraftParagraph.of(
+                newParagraphId,
+                revisedDraftId,
+                orderNo++,
+                paragraph.text(),
+                paragraph.sourceQuote(),
+                paragraph.needsConfirmation(),
+                now,
+                status,
+                copied));
+      } else {
+        revisedParagraphs.add(
+            newCheckedParagraph(
+                newParagraphId,
+                revisedDraftId,
+                orderNo++,
+                paragraph.text(),
+                paragraph.sourceQuote(),
+                paragraph.needsConfirmation(),
+                now,
+                story.content()));
+      }
     }
     if (!drafts.trySave(revised, revisedParagraphs)) {
       throw new BusinessException(
           ErrorCode.DRAFT_VERSION_CONFLICT, "成稿已有更新版本，请重新载入");
     }
     return new DraftWithParagraphs(revised, revisedParagraphs);
+  }
+
+  /**
+   * 逐条处置事实。confirm 只把该事实标记为作者已核对并追加新版本；correct/remove
+   * 复用修订校验链路生成新版本，新正文或新段落仍需逐条核对。
+   */
+  public DraftWithParagraphs resolveFact(
+      String userId,
+      String draftId,
+      String factId,
+      String action,
+      String correctedText,
+      Integer baseVersion) {
+    DraftWithParagraphs base =
+        drafts.findById(draftId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "成稿不存在"));
+    Draft draft = base.draft();
+    requireMember(draft.bookId(), userId);
+    if (baseVersion == null) {
+      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "基准版本不能为空");
+    }
+    if (baseVersion != draft.version()) {
+      throw new BusinessException(
+          ErrorCode.DRAFT_VERSION_CONFLICT, "成稿已有更新版本，请重新载入");
+    }
+    FactAction parsed = parseAction(action);
+    String normalizedFactId = factId == null ? "" : factId.strip();
+    if (normalizedFactId.isEmpty()) {
+      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "事实标识不能为空");
+    }
+    DraftFact target = null;
+    DraftParagraph targetParagraph = null;
+    for (DraftParagraph paragraph : base.paragraphs()) {
+      for (DraftFact fact : paragraph.facts()) {
+        if (fact.id().equals(normalizedFactId)) {
+          target = fact;
+          targetParagraph = paragraph;
+        }
+      }
+    }
+    if (target == null || targetParagraph == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND, "事实不存在");
+    }
+    if (target.resolution() != FactResolution.PENDING) {
+      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "该事实已处理，请刷新成稿");
+    }
+    if (parsed == FactAction.CONFIRM) {
+      return confirmFact(userId, base, target, baseVersion);
+    }
+    List<ParagraphRevision> revisions = new ArrayList<>();
+    for (DraftParagraph paragraph : base.paragraphs()) {
+      if (parsed == FactAction.REMOVE && paragraph.id().equals(targetParagraph.id())) {
+        continue;
+      }
+      if (parsed == FactAction.CORRECT && paragraph.id().equals(targetParagraph.id())) {
+        revisions.add(new ParagraphRevision(correctedText, paragraph.sourceQuote()));
+      } else {
+        revisions.add(new ParagraphRevision(paragraph.text(), paragraph.sourceQuote()));
+      }
+    }
+    if (parsed == FactAction.CORRECT && (correctedText == null || correctedText.isBlank())) {
+      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "更正后的正文不能为空");
+    }
+    return revise(userId, draft.bookId(), draftId, baseVersion, draft.title(), revisions);
+  }
+
+  private DraftWithParagraphs confirmFact(
+      String userId,
+      DraftWithParagraphs base,
+      DraftFact target,
+      Integer baseVersion) {
+    Draft draft = base.draft();
+    if (baseVersion != draft.version()) {
+      throw new BusinessException(
+          ErrorCode.DRAFT_VERSION_CONFLICT, "成稿已有更新版本，请重新载入");
+    }
+    Instant now = clock.instant();
+    String newDraftId = UUID.randomUUID().toString();
+    Draft revised =
+        new Draft(
+            newDraftId,
+            draft.bookId(),
+            draft.storyId(),
+            draft.version() + 1,
+            draft.title(),
+            DraftStatus.DRAFT,
+            "manual",
+            now);
+    List<DraftParagraph> newParagraphs = new ArrayList<>();
+    int orderNo = 1;
+    for (DraftParagraph paragraph : base.paragraphs()) {
+      String newParagraphId = UUID.randomUUID().toString();
+      List<DraftFact> copied = new ArrayList<>();
+      int factOrder = 1;
+      for (DraftFact fact : paragraph.facts()) {
+        String newFactId = UUID.randomUUID().toString();
+        if (fact.id().equals(target.id())) {
+          copied.add(
+              fact.confirmedBy(newFactId, newDraftId, newParagraphId, factOrder++, userId, now));
+        } else {
+          copied.add(fact.copyTo(newFactId, newDraftId, newParagraphId, factOrder++));
+        }
+      }
+      VerificationStatus status = statusFor(copied, paragraph.verificationStatus());
+      newParagraphs.add(
+          DraftParagraph.of(
+              newParagraphId,
+              newDraftId,
+              orderNo++,
+              paragraph.text(),
+              paragraph.sourceQuote(),
+              paragraph.needsConfirmation(),
+              now,
+              status,
+              copied));
+    }
+    if (!drafts.trySave(revised, newParagraphs)) {
+      throw new BusinessException(
+          ErrorCode.DRAFT_VERSION_CONFLICT, "成稿已有更新版本，请重新载入");
+    }
+    return new DraftWithParagraphs(revised, newParagraphs);
+  }
+
+  private static FactAction parseAction(String action) {
+    if (action == null || action.isBlank()) {
+      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "处置动作不能为空");
+    }
+    try {
+      return FactAction.valueOf(action.strip().toUpperCase(Locale.ROOT));
+    } catch (IllegalArgumentException error) {
+      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "处置动作不合法");
+    }
+  }
+
+  private static DraftParagraph newCheckedParagraph(
+      String paragraphId,
+      String draftId,
+      int orderNo,
+      String rawText,
+      String sourceQuote,
+      boolean needsConfirmation,
+      Instant now,
+      String storyContent) {
+    String normalized = DraftParagraph.normalizeForConfirmation(rawText, needsConfirmation);
+    List<ExtractedFact> extracted = new ArrayList<>(FactChecker.check(normalized, storyContent));
+    if (extracted.isEmpty() && needsConfirmation) {
+      boolean verbatim = FactChecker.isVerbatim(normalized, storyContent);
+      String clean = stripMark(normalized);
+      extracted.add(
+          new ExtractedFact(
+              FactType.STATEMENT,
+              clean.length() <= 80 ? clean : clean.substring(0, 80),
+              verbatim ? FactStatus.SUPPORTED : FactStatus.UNSUPPORTED,
+              verbatim ? "原文中逐字出现，仍需作者确认是否入稿" : "讲述原文中未找到整段对应表述"));
+    }
+    List<DraftFact> facts = new ArrayList<>();
+    int factOrder = 1;
+    for (ExtractedFact fact : extracted) {
+      facts.add(
+          new DraftFact(
+              UUID.randomUUID().toString(),
+              draftId,
+              paragraphId,
+              factOrder++,
+              fact.type(),
+              fact.value(),
+              fact.status(),
+              fact.evidence(),
+              FactResolution.PENDING,
+              null,
+              null));
+    }
+    VerificationStatus status =
+        facts.isEmpty() ? VerificationStatus.VERIFIED : VerificationStatus.UNVERIFIED;
+    return DraftParagraph.of(
+        paragraphId, draftId, orderNo, normalized, sourceQuote, needsConfirmation, now, status, facts);
+  }
+
+  private static List<DraftFact> copyFacts(
+      List<DraftFact> oldFacts, String newDraftId, String newParagraphId) {
+    List<DraftFact> copied = new ArrayList<>();
+    int order = 1;
+    for (DraftFact fact : oldFacts) {
+      copied.add(fact.copyTo(UUID.randomUUID().toString(), newDraftId, newParagraphId, order++));
+    }
+    return copied;
+  }
+
+  private static VerificationStatus statusFor(
+      List<DraftFact> facts, VerificationStatus oldStatus) {
+    boolean hasPending =
+        facts.stream().anyMatch(fact -> fact.resolution() == FactResolution.PENDING);
+    return hasPending ? VerificationStatus.UNVERIFIED : VerificationStatus.VERIFIED;
+  }
+
+  private static String stripMark(String text) {
+    String cleaned = text.strip();
+    while (cleaned.endsWith(DraftParagraph.CONFIRMATION_MARK)) {
+      cleaned =
+          cleaned.substring(0, cleaned.length() - DraftParagraph.CONFIRMATION_MARK.length())
+              .stripTrailing();
+    }
+    return cleaned.strip();
   }
 
   private static String validateTitle(String title) {
@@ -185,12 +422,11 @@ public class DraftService {
       throw new BusinessException(ErrorCode.VALIDATION_FAILED, "至少保留一个段落");
     }
 
-    Map<ParagraphKey, Deque<Boolean>> inheritedFlags = new HashMap<>();
+    Map<ParagraphKey, Deque<DraftParagraph>> inheritedParagraphs = new HashMap<>();
     for (DraftParagraph paragraph : baseParagraphs) {
       ParagraphKey key =
           new ParagraphKey(paragraph.text().strip(), paragraph.sourceQuote().strip());
-      inheritedFlags.computeIfAbsent(key, ignored -> new ArrayDeque<>())
-          .addLast(paragraph.needsConfirmation());
+      inheritedParagraphs.computeIfAbsent(key, ignored -> new ArrayDeque<>()).addLast(paragraph);
     }
 
     List<ValidatedParagraph> validated = new ArrayList<>();
@@ -216,8 +452,11 @@ public class DraftService {
         throw invalidParagraph(number, "出处必须逐字来自讲述原文");
       }
 
-      Deque<Boolean> flags = inheritedFlags.get(new ParagraphKey(rawText, quote));
-      boolean needsConfirmation = flags == null || flags.isEmpty() ? true : flags.pollFirst();
+      Deque<DraftParagraph> candidates =
+          inheritedParagraphs.get(new ParagraphKey(rawText, quote));
+      DraftParagraph source =
+          candidates == null || candidates.isEmpty() ? null : candidates.pollFirst();
+      boolean needsConfirmation = source == null || source.needsConfirmation();
       String normalizedText;
       try {
         normalizedText =
@@ -229,7 +468,8 @@ public class DraftService {
         throw invalidParagraph(
             number, "正文最多 " + DraftParagraph.MAX_TEXT_LENGTH + " 个字");
       }
-      validated.add(new ValidatedParagraph(normalizedText, quote, needsConfirmation));
+      validated.add(
+          new ValidatedParagraph(normalizedText, quote, needsConfirmation, source));
     }
     return validated;
   }
@@ -241,7 +481,7 @@ public class DraftService {
   private record ParagraphKey(String text, String sourceQuote) {}
 
   private record ValidatedParagraph(
-      String text, String sourceQuote, boolean needsConfirmation) {}
+      String text, String sourceQuote, boolean needsConfirmation, DraftParagraph source) {}
 
   private void requireMember(String bookId, String userId) {
     if (!books.isMember(bookId, userId)) {

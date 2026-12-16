@@ -78,6 +78,35 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
+    async deleteAccount(password: string) {
+      this.loading = true
+      this.error = ''
+      try {
+        const result = await api.deleteAccount(password)
+        this.clear()
+        return result
+      } catch (err) {
+        this.error = (err as Error).message || '注销失败'
+        throw err
+      } finally {
+        this.loading = false
+      }
+    },
+
+    async restoreAccount(email: string, password: string) {
+      this.loading = true
+      this.error = ''
+      try {
+        const session = await api.restoreAccount(email, password)
+        this.apply(session.token, session.user)
+      } catch (err) {
+        this.error = (err as Error).message || '恢复账号失败'
+        throw err
+      } finally {
+        this.loading = false
+      }
+    },
+
     clear() {
       this.token = ''
       this.user = null

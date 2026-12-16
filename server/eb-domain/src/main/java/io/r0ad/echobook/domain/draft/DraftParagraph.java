@@ -1,6 +1,7 @@
 package io.r0ad.echobook.domain.draft;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -13,7 +14,9 @@ public record DraftParagraph(
     String text,
     String sourceQuote,
     boolean needsConfirmation,
-    Instant createdAt) {
+    Instant createdAt,
+    VerificationStatus verificationStatus,
+    List<DraftFact> facts) {
 
   public static final int MAX_TEXT_LENGTH = 2000;
   public static final int MAX_QUOTE_LENGTH = 1000;
@@ -23,6 +26,8 @@ public record DraftParagraph(
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(draftId, "draftId");
     Objects.requireNonNull(createdAt, "createdAt");
+    facts = facts == null ? List.of() : List.copyOf(facts);
+    verificationStatus = verificationStatus == null ? VerificationStatus.UNVERIFIED : verificationStatus;
     text = text == null ? "" : text.strip();
     sourceQuote = sourceQuote == null ? "" : sourceQuote.strip();
     if (text.isEmpty()) {
@@ -43,6 +48,32 @@ public record DraftParagraph(
     if (needsConfirmation && !text.endsWith(CONFIRMATION_MARK)) {
       throw new IllegalArgumentException("待确认段落必须以 " + CONFIRMATION_MARK + " 结尾");
     }
+    for (DraftFact fact : facts) {
+      if (!id.equals(fact.paragraphId()) || !draftId.equals(fact.draftId())) {
+        throw new IllegalArgumentException("事实必须归属当前段落与成稿");
+      }
+    }
+  }
+
+  /** 兼容旧调用：未显式核对过的段落默认 UNVERIFIED（无需确认的旧测试构造除外由 of 决定）。 */
+  public DraftParagraph(
+      String id,
+      String draftId,
+      int orderNo,
+      String text,
+      String sourceQuote,
+      boolean needsConfirmation,
+      Instant createdAt) {
+    this(
+        id,
+        draftId,
+        orderNo,
+        text,
+        sourceQuote,
+        needsConfirmation,
+        createdAt,
+        needsConfirmation ? VerificationStatus.UNVERIFIED : VerificationStatus.VERIFIED,
+        List.of());
   }
 
   /** 方便生成器/服务构造：待确认时自动补标记。 */
@@ -54,9 +85,45 @@ public record DraftParagraph(
       String sourceQuote,
       boolean needsConfirmation,
       Instant createdAt) {
+    return of(
+        id,
+        draftId,
+        orderNo,
+        text,
+        sourceQuote,
+        needsConfirmation,
+        createdAt,
+        needsConfirmation ? VerificationStatus.UNVERIFIED : VerificationStatus.VERIFIED,
+        List.of());
+  }
+
+  /** 带事实校验结果的规范化构造入口。 */
+  public static DraftParagraph of(
+      String id,
+      String draftId,
+      int orderNo,
+      String text,
+      String sourceQuote,
+      boolean needsConfirmation,
+      Instant createdAt,
+      VerificationStatus verificationStatus,
+      List<DraftFact> facts) {
     String normalized = text == null ? "" : text.strip();
     normalized = normalizeForConfirmation(normalized, needsConfirmation);
-    return new DraftParagraph(id, draftId, orderNo, normalized, sourceQuote, needsConfirmation, createdAt);
+    return new DraftParagraph(
+        id,
+        draftId,
+        orderNo,
+        normalized,
+        sourceQuote,
+        needsConfirmation,
+        createdAt,
+        verificationStatus,
+        facts);
+  }
+
+  public long pendingFacts() {
+    return facts.stream().filter(fact -> fact.resolution() == FactResolution.PENDING).count();
   }
 
   /**

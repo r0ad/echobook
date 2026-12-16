@@ -1,37 +1,26 @@
-# 回声册 · 自托管 Compose（后端 + 依赖；前端静态托管待补）
+# 回声册 · 自托管 Compose
 #
-# 说明：
-#   1. 本文件是部署设计，镜像在 M1 之后才会发布；现在 `docker compose up` 会拉不到 app 镜像。
-#   2. 默认只起「lite」档：MySQL + Valkey + SeaweedFS + app + nginx。
-#      AI 档（FunASR + Chroma）用 --profile local-ai 打开（cloud 模式不加此 profile）。
-#   3. 所有密码从同目录 .env 读取（见根目录 .env.example）。
+# 默认只启动经过验收的最小闭环：MySQL + 后端 + Nginx（含前端静态文件）。
+# 当前版本尚无缓存、对象存储、媒体/AI/印刷后台的真实实现，因此不在这里
+# 放置只会空转或崩溃的服务占位。照片保存在命名卷 uploads 中。
 #
-# 用法：
-#   cp ../.env.example .env && vi .env
-#   docker compose --profile local-ai up -d
-#   docker compose logs -f app
+# 用法（在仓库根目录）：
+#   cp .env.example .env && 修改其中的密码与密钥
+#   docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
+#   curl http://localhost/api/v1/meta
+#
+# 生产环境应通过 HTTPS 反向代理接入，并定期备份 mysql-data 与 uploads。
 
 name: echobook
 
 x-app-env: &app-env
   SPRING_PROFILES_ACTIVE: prod
-  ECHOBOOK_DB_URL: jdbc:mysql://mysql:3306/echobook?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+  ECHOBOOK_DB_URL: "jdbc:mariadb://mysql:3306/echobook?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true"
   ECHOBOOK_DB_USER: ${ECHOBOOK_DB_USER:-echobook}
-  ECHOBOOK_DB_PASSWORD: ${ECHOBOOK_DB_PASSWORD:?set ECHOBOOK_DB_PASSWORD in .env}
-  ECHOBOOK_VALKEY_URL: redis://valkey:6379/0
-  ECHOBOOK_S3_ENDPOINT: http://seaweedfs:8333
-  ECHOBOOK_S3_BUCKET: ${ECHOBOOK_S3_BUCKET:-echobook}
-  ECHOBOOK_S3_ACCESS_KEY: ${ECHOBOOK_S3_ACCESS_KEY:?set S3_ACCESS_KEY}
-  ECHOBOOK_S3_SECRET_KEY: ${ECHOBOOK_S3_SECRET_KEY:?set S3_SECRET_KEY}
-  ECHOBOOK_JWT_SECRET: ${ECHOBOOK_JWT_SECRET:?set JWT_SECRET}
-  ECHOBOOK_LLM_BASE_URL: ${ECHOBOOK_LLM_BASE_URL:-https://api.deepseek.com/v1}
-  ECHOBOOK_LLM_API_KEY: ${ECHOBOOK_LLM_API_KEY:-}
-  ECHOBOOK_LLM_MODEL: ${ECHOBOOK_LLM_MODEL:-deepseek-chat}
-  ECHOBOOK_ASR_BASE_URL: ${ECHOBOOK_ASR_BASE_URL:-http://funasr:8000}
-  ECHOBOOK_CHROMA_URL: ${ECHOBOOK_CHROMA_URL:-http://chroma:8000}
-  ECHOBOOK_PUBLIC_BASE_URL: ${ECHOBOOK_PUBLIC_BASE_URL:-http://localhost}
-  ECHOBOOK_SHORTLINK_BASE_URL: ${ECHOBOOK_SHORTLINK_BASE_URL:-http://localhost/s}
-  ECHOBOOK_TELEMETRY_ENABLED: "false"
+  ECHOBOOK_DB_PASSWORD: ${ECHOBOOK_DB_PASSWORD:?请在 .env 设置 ECHOBOOK_DB_PASSWORD}
+  ECHOBOOK_JWT_SECRET: ${ECHOBOOK_JWT_SECRET:?请在 .env 设置 ECHOBOOK_JWT_SECRET}
+  ECHOBOOK_STORAGE_ROOT: /app/data/uploads
+  ECHOBOOK_CORS_ALLOWED_ORIGINS: ${ECHOBOOK_CORS_ALLOWED_ORIGINS:-http://localhost,https://localhost}
   TZ: Asia/Shanghai
 
 services:
@@ -45,50 +34,17 @@ services:
     environment:
       MYSQL_DATABASE: echobook
       MYSQL_USER: ${ECHOBOOK_DB_USER:-echobook}
-      MYSQL_PASSWORD: ${ECHOBOOK_DB_PASSWORD:?set ECHOBOOK_DB_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${ECHOBOOK_DB_ROOT_PASSWORD:?set ECHOBOOK_DB_ROOT_PASSWORD}
+      MYSQL_PASSWORD: ${ECHOBOOK_DB_PASSWORD:?请在 .env 设置 ECHOBOOK_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${ECHOBOOK_DB_ROOT_PASSWORD:?请在 .env 设置 ECHOBOOK_DB_ROOT_PASSWORD}
       TZ: Asia/Shanghai
-    ports:
-      - "${ECHOBOOK_DB_PORT:-3306}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${ECHOBOOK_DB_ROOT_PASSWORD}"]
-      interval: 10s
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
       timeout: 5s
-      retries: 12
-      start_period: 40s
-
-  valkey:
-    image: valkey/valkey:9.2.2-alpine
-    restart: unless-stopped
-    command: ["valkey-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
-    ports:
-      - "${ECHOBOOK_VALKEY_PORT:-6379}:6379"
-    volumes:
-      - valkey-data:/data
-    healthcheck:
-      test: ["CMD", "valkey-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 10
-
-  seaweedfs:
-    image: chrislusf/seaweedfs:4.57
-    restart: unless-stopped
-    command: >
-      server -dir=/data -s3 -s3.port=8333
-      -master.volumeSizeLimitMB=1024 -volume.max=40
-    ports:
-      - "${ECHOBOOK_S3_PORT:-8333}:8333"
-      - "${ECHOBOOK_S3_GRPC_PORT:-18888}:18888"
-    volumes:
-      - seaweed-data:/data
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9333/cluster/status"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
+      retries: 24
+      start_period: 20s
 
   app:
     image: ${ECHOBOOK_IMAGE:-ghcr.io/echobook/server:dev}
@@ -99,108 +55,31 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
-      valkey:
-        condition: service_healthy
-      seaweedfs:
-        condition: service_started
     environment: *app-env
     expose: ["8080"]
+    volumes:
+      - uploads:/app/data/uploads
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
-      interval: 15s
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 60s
-
-  media-worker:
-    image: ${ECHOBOOK_IMAGE:-ghcr.io/echobook/server:dev}
-    restart: unless-stopped
-    depends_on:
-      app:
-        condition: service_started
-    environment:
-      <<: *app-env
-      ECHOBOOK_ROLE: media
-    command: ["java", "-jar", "/app/app.jar", "--spring.profiles.active=worker-media"]
-    # FFmpeg 是 CPU 密集型：按需放宽
-    deploy:
-      resources:
-        limits:
-          cpus: "2.0"
-          memory: 2g
-
-  ai-worker:
-    image: ${ECHOBOOK_IMAGE:-ghcr.io/echobook/server:dev}
-    restart: unless-stopped
-    depends_on:
-      app:
-        condition: service_started
-    environment:
-      <<: *app-env
-      ECHOBOOK_ROLE: ai
-    command: ["java", "-jar", "/app/app.jar", "--spring.profiles.active=worker-ai"]
-    profiles: ["local-ai"]
-
-  print-worker:
-    image: ${ECHOBOOK_IMAGE:-ghcr.io/echobook/server:dev}
-    restart: unless-stopped
-    depends_on:
-      app:
-        condition: service_started
-    environment:
-      <<: *app-env
-      ECHOBOOK_ROLE: print
-    command: ["java", "-jar", "/app/app.jar", "--spring.profiles.active=worker-print"]
-    # 内嵌 Chromium 渲染 PDF，内存要大
-    shm_size: "1gb"
-    deploy:
-      resources:
-        limits:
-          cpus: "2.0"
-          memory: 3g
-    profiles: ["print"]
-
-  funasr:
-    # 目标：基于 FunASR runtime 的镜像（含 SenseVoiceSmall + VAD + 标点），当前为占位配置
-    image: ${FUNASR_IMAGE:-ghcr.io/echobook/funasr:dev}
-    restart: unless-stopped
-    command: ["funasr-server", "--host", "0.0.0.0", "--port", "8000", "--model", "SenseVoiceSmall"]
-    volumes:
-      - funasr-models:/models
-    environment:
-      TZ: Asia/Shanghai
-    profiles: ["local-ai"]
-    deploy:
-      resources:
-        limits:
-          memory: 4g
-
-  chroma:
-    image: chromadb/chroma:1.5.9
-    restart: unless-stopped
-    # Chroma 1.x 默认 persist_path=/data；卷必须挂到 /data，否则容器重建会丢数据。
-    volumes:
-      - chroma-data:/data
-    profiles: ["local-ai"]
+      retries: 18
+      start_period: 30s
 
   nginx:
-    image: nginx:1.29.8-alpine
+    image: ${ECHOBOOK_WEB_IMAGE:-ghcr.io/echobook/web:dev}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
     restart: unless-stopped
     depends_on:
       app:
-        condition: service_started
+        condition: service_healthy
     ports:
       - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
     volumes:
       - ./nginx/echobook.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./nginx/certs:/etc/nginx/certs:ro
-      - nginx-cache:/var/cache/nginx
 
 volumes:
   mysql-data:
-  valkey-data:
-  seaweed-data:
-  funasr-models:
-  chroma-data:
-  nginx-cache:
+  uploads:

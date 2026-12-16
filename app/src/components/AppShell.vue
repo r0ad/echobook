@@ -9,7 +9,7 @@ const props = defineProps<{
   connectionError?: string
 }>()
 
-const emit = defineEmits<{ (e: 'logout'): void; (e: 'server'): void }>()
+const emit = defineEmits<{ (e: 'logout'): void; (e: 'server'): void; (e: 'delete-account'): void }>()
 
 const hasBook = computed(() => Boolean(props.bookId))
 const router = useRouter()
@@ -52,7 +52,19 @@ function goTab(index: number) {
         <button class="icon-btn server-btn" type="button" title="后端地址" @click="emit('server')">
           服务器
         </button>
+        <router-link v-if="userName" class="icon-btn account-link" to="/account/activity">
+          安全记录
+        </router-link>
         <span v-if="userName" class="user-chip">{{ userName }}</span>
+        <button
+          v-if="userName"
+          class="icon-btn"
+          data-testid="open-delete-account"
+          type="button"
+          @click="emit('delete-account')"
+        >
+          注销账号
+        </button>
         <button v-if="userName" class="icon-btn" type="button" @click="emit('logout')">退出</button>
       </div>
     </header>

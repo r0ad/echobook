@@ -3,9 +3,11 @@ package io.r0ad.echobook.presentation.api;
 import io.r0ad.echobook.application.conversation.ConversationDetail;
 import io.r0ad.echobook.domain.asset.Asset;
 import io.r0ad.echobook.domain.book.Book;
+import io.r0ad.echobook.domain.book.MemberRole;
 import io.r0ad.echobook.domain.conversation.Conversation;
 import io.r0ad.echobook.domain.conversation.Message;
 import io.r0ad.echobook.domain.draft.Draft;
+import io.r0ad.echobook.domain.draft.DraftFact;
 import io.r0ad.echobook.domain.draft.DraftParagraph;
 import io.r0ad.echobook.domain.draft.DraftWithParagraphs;
 import io.r0ad.echobook.domain.draft.FinalStatus;
@@ -24,18 +26,51 @@ public final class Views {
       String title,
       String subtitle,
       String dedication,
+      String ownerId,
       String status,
+      String role,
       String createdAt,
       String updatedAt) {
-    public static BookView of(Book book) {
+    public static BookView of(Book book, MemberRole role) {
       return new BookView(
           book.id(),
           book.title(),
           book.subtitle(),
           book.dedication(),
+          book.ownerId(),
           book.status().name().toLowerCase(),
+          role.name().toLowerCase(),
           book.createdAt().toString(),
           book.updatedAt().toString());
+    }
+  }
+
+  public record TrashedBookView(
+      String id,
+      String title,
+      String subtitle,
+      String dedication,
+      String status,
+      String role,
+      String createdAt,
+      String updatedAt,
+      String trashedAt,
+      String purgeAt) {
+    public static TrashedBookView of(io.r0ad.echobook.domain.book.TrashedBook trashed) {
+      Book book = trashed.book();
+      return new TrashedBookView(
+          book.id(),
+          book.title(),
+          book.subtitle(),
+          book.dedication(),
+          book.status().name().toLowerCase(),
+          MemberRole.OWNER.name().toLowerCase(),
+          book.createdAt().toString(),
+          book.updatedAt().toString(),
+          trashed.trashedAt().toString(),
+          trashed.trashedAt()
+              .plus(io.r0ad.echobook.application.book.BookLifecycleService.RETENTION)
+              .toString());
     }
   }
 
@@ -85,6 +120,7 @@ public final class Views {
       String storytellerId,
       String state,
       String lastTurnId,
+      String summary,
       String createdAt,
       String updatedAt) {
     public static ConversationView of(Conversation conversation) {
@@ -94,6 +130,7 @@ public final class Views {
           conversation.storytellerId(),
           conversation.state().name().toLowerCase(),
           conversation.lastTurnId(),
+          conversation.summary(),
           conversation.createdAt().toString(),
           conversation.updatedAt().toString());
     }
@@ -164,14 +201,48 @@ public final class Views {
   }
 
   public record DraftParagraphView(
-      int orderNo, String text, String sourceQuote, boolean needsConfirmation) {
+      int orderNo,
+      String text,
+      String sourceQuote,
+      boolean needsConfirmation,
+      String verificationStatus,
+      List<DraftFactView> facts) {
 
     public static DraftParagraphView of(DraftParagraph paragraph) {
       return new DraftParagraphView(
           paragraph.orderNo(),
           paragraph.text(),
           paragraph.sourceQuote(),
-          paragraph.needsConfirmation());
+          paragraph.needsConfirmation(),
+          paragraph.verificationStatus().name(),
+          paragraph.facts().stream().map(DraftFactView::of).toList());
+    }
+  }
+
+  public record DraftFactView(
+      String id,
+      String paragraphId,
+      int orderNo,
+      String type,
+      String value,
+      String status,
+      String evidence,
+      String resolution,
+      String resolvedBy,
+      Instant resolvedAt) {
+
+    public static DraftFactView of(DraftFact fact) {
+      return new DraftFactView(
+          fact.id(),
+          fact.paragraphId(),
+          fact.orderNo(),
+          fact.type().name(),
+          fact.value(),
+          fact.status().name(),
+          fact.evidence(),
+          fact.resolution().name(),
+          fact.resolvedBy(),
+          fact.resolvedAt());
     }
   }
 
@@ -183,7 +254,9 @@ public final class Views {
       String status,
       String generatedBy,
       Instant createdAt,
-      List<DraftParagraphView> paragraphs) {
+      List<DraftParagraphView> paragraphs,
+      int pendingFacts,
+      int checkedFacts) {
 
     public static DraftView of(DraftWithParagraphs value) {
       return new DraftView(
@@ -194,7 +267,29 @@ public final class Views {
           value.draft().status().name(),
           value.draft().generatedBy(),
           value.draft().createdAt(),
-          value.paragraphs().stream().map(DraftParagraphView::of).toList());
+          value.paragraphs().stream().map(DraftParagraphView::of).toList(),
+          value.pendingFacts(),
+          value.checkedFacts());
+    }
+  }
+
+  public record DraftFactsView(
+      String draftId,
+      int version,
+      int pendingFacts,
+      int checkedFacts,
+      List<DraftFactView> facts) {
+
+    public static DraftFactsView of(DraftWithParagraphs value) {
+      return new DraftFactsView(
+          value.draft().id(),
+          value.draft().version(),
+          value.pendingFacts(),
+          value.checkedFacts(),
+          value.paragraphs().stream()
+              .flatMap(paragraph -> paragraph.facts().stream())
+              .map(DraftFactView::of)
+              .toList());
     }
   }
 

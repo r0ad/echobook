@@ -141,6 +141,76 @@ class MemoryServiceTest {
         .isInstanceOf(BusinessException.class);
   }
 
+  @Test
+  void detectsConflictingValuesInSameSlotAndHumanChoiceDismissesOther() {
+    MemoryService service = service(input -> List.of());
+    Memory first = memoryRepository.save(new Memory("m1", book.id(), story.id(), MemoryType.PLACE,
+        "杭州", "出生地", "我出生在杭州", MemoryStatus.CONFIRMED, NOW, NOW));
+    Memory second = memoryRepository.save(new Memory("m2", book.id(), story.id(), MemoryType.PLACE,
+        "上海", "出生地", "我出生在上海", MemoryStatus.PENDING, NOW, NOW));
+
+    var conflicts = service.conflicts("u1", book.id());
+    assertThat(conflicts).hasSize(1);
+    assertThat(conflicts.get(0).normalizedValue()).isEqualTo("出生地");
+    assertThat(conflicts.get(0).memories()).extracting(Memory::id).containsExactly("m1", "m2");
+
+    Memory winner = service.resolveConflict("u1", second.id());
+    assertThat(winner.id()).isEqualTo("m2");
+    assertThat(winner.status()).isEqualTo(MemoryStatus.CONFIRMED);
+    assertThat(memoryRepository.findById(first.id()).orElseThrow().status())
+        .isEqualTo(MemoryStatus.DISMISSED);
+    assertThat(service.conflicts("u1", book.id())).isEmpty();
+  }
+
+  @Test
+  void nonMemberCannotInspectConflicts() {
+    MemoryService service = service(input -> List.of());
+    assertThatThrownBy(() -> service.conflicts("u2", book.id()))
+        .isInstanceOf(BusinessException.class);
+  }
+
+  @Test
+  void extractsRealConflictingFatherNamesIntoConflictGroup() {
+    MemoryService service = service(new RuleBasedMemoryExtractor());
+    Story namedOne = storyService.add(book.id(), "u1", "我的父亲叫张伟，他是个温和的人，总爱笑。", StoryStatus.DRAFT);
+    Story namedTwo = storyService.add(book.id(), "u1", "我的父亲叫李明，他每天清早都去附近的公园散步，身体一直很好。", StoryStatus.DRAFT);
+    service.extract("u1", namedOne.id());
+    service.extract("u1", namedTwo.id());
+
+    var groups = service.conflicts("u1", book.id());
+    assertThat(groups).filteredOn(g -> g.normalizedValue().equals("父亲"))
+        .singleElement()
+        .satisfies(g -> assertThat(g.memories()).extracting(Memory::value).containsExactly("张伟", "李明"));
+  }
+
+  @Test
+  void extractsConflictingBirthYearsIntoConflictGroup() {
+    MemoryService service = service(new RuleBasedMemoryExtractor());
+    Story first = storyService.add(book.id(), "u1", "我出生在1958年的春天，家门口有一棵老槐树。", StoryStatus.DRAFT);
+    Story second = storyService.add(book.id(), "u1", "材料上写的是出生于1960年，这件事我一直记得。", StoryStatus.DRAFT);
+    service.extract("u1", first.id());
+    service.extract("u1", second.id());
+
+    assertThat(service.conflicts("u1", book.id()))
+        .filteredOn(g -> g.normalizedValue().equals("出生年份"))
+        .singleElement()
+        .satisfies(g -> assertThat(g.memories()).extracting(Memory::value).containsExactly("1958年", "1960年"));
+  }
+
+  @Test
+  void extractsConflictingBirthplacesIntoConflictGroup() {
+    MemoryService service = service(new RuleBasedMemoryExtractor());
+    Story first = storyService.add(book.id(), "u1", "我出生在杭州的边上，家门口有一条小河，夏天很凉快。", StoryStatus.DRAFT);
+    Story second = storyService.add(book.id(), "u1", "母亲说老家在上海的郊区，后来全家一起搬走了。", StoryStatus.DRAFT);
+    service.extract("u1", first.id());
+    service.extract("u1", second.id());
+
+    assertThat(service.conflicts("u1", book.id()))
+        .filteredOn(g -> g.normalizedValue().equals("出生地"))
+        .singleElement()
+        .satisfies(g -> assertThat(g.memories()).extracting(Memory::value).containsExactly("杭州", "上海"));
+  }
+
   private MemoryService service(MemoryExtractor extractor) {
     return new MemoryService(bookService, storyRepository, memoryRepository, extractor,
         Clock.fixed(NOW, ZoneOffset.UTC));

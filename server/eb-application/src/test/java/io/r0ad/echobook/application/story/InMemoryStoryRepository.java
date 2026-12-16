@@ -11,10 +11,25 @@ import java.util.Optional;
 public class InMemoryStoryRepository implements StoryRepository {
 
   private final Map<String, Story> stories = new LinkedHashMap<>();
+  private final Map<String, Story> byKey = new LinkedHashMap<>();
 
   @Override
   public void save(Story story) {
     stories.put(story.id(), story);
+  }
+
+  @Override
+  public void save(Story story, String idempotencyKey) {
+    save(story);
+    if (idempotencyKey != null) {
+      byKey.put(story.bookId() + "|" + story.authorId() + "|" + idempotencyKey, story);
+    }
+  }
+
+  @Override
+  public Optional<Story> findByIdempotencyKey(
+      String bookId, String authorId, String idempotencyKey) {
+    return Optional.ofNullable(byKey.get(bookId + "|" + authorId + "|" + idempotencyKey));
   }
 
   @Override

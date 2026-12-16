@@ -70,6 +70,11 @@ public class LlmReplyGenerator implements ReplyGenerator {
   static String userContent(Prompt prompt) {
     StringBuilder sb = new StringBuilder();
     sb.append("书名：").append(prompt.bookTitle()).append('\n');
+    if (!prompt.priorSummary().isBlank()) {
+      sb.append("上次会话摘要（用户原话，仅用于续接，不要复述成新事实）：")
+          .append(prompt.priorSummary())
+          .append('\n');
+    }
     if (!prompt.recentStories().isEmpty()) {
       sb.append("对方最近讲的几段（按时间倒序）：\n");
       for (String story : prompt.recentStories()) {
@@ -77,6 +82,12 @@ public class LlmReplyGenerator implements ReplyGenerator {
       }
     } else {
       sb.append("对方还没有写过完整的一段。\n");
+    }
+    if (!prompt.memoryContext().isEmpty()) {
+      sb.append("这本书里已确认的记忆（仅作为事实，不要编造）：\n");
+      for (String memory : prompt.memoryContext()) {
+        sb.append("- ").append(memory).append('\n');
+      }
     }
     sb.append("对方刚说：").append(prompt.userMessage());
     return sb.toString();

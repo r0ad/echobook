@@ -5,8 +5,16 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/login', name: 'login', component: () => import('./views/LoginView.vue') },
+    { path: '/capture/:token', name: 'capture', component: () => import('./views/GuestCaptureView.vue') },
     { path: '/', name: 'books', component: () => import('./views/BooksView.vue') },
+    {
+      path: '/account/activity',
+      name: 'account-activity',
+      component: () => import('./views/AuditLogView.vue'),
+    },
     { path: '/books/:bookId', name: 'book', component: () => import('./views/BookView.vue') },
+    { path: '/books/:bookId/members', name: 'members', component: () => import('./views/MembersView.vue') },
+    { path: '/invite/:token', name: 'invite', component: () => import('./views/InviteAcceptView.vue') },
     {
       path: '/books/:bookId/conversation',
       name: 'conversation',
@@ -40,6 +48,7 @@ router.beforeEach((to) => {
   if (to.name === 'login') {
     return auth.isAuthenticated ? { name: 'books' } : true
   }
+  if (to.name === 'capture') return true
   if (!auth.isAuthenticated) {
     return { name: 'login', query: { next: to.fullPath } }
   }

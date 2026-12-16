@@ -63,6 +63,20 @@ public class MemoryController {
     return ApiResponse.ok(Views.MemoryView.of(memories.dismiss(userId, memoryId)));
   }
 
+  @GetMapping("/books/{bookId}/memory-conflicts")
+  public ApiResponse<List<MemoryService.ConflictGroup>> conflicts(
+      @PathVariable String bookId, HttpServletRequest request) {
+    String userId = currentUser.resolve(request).id();
+    return ApiResponse.ok(memories.conflicts(userId, bookId));
+  }
+
+  @PostMapping("/memories/{memoryId}:resolve-conflict")
+  public ApiResponse<Views.MemoryView> resolveConflict(
+      @PathVariable String memoryId, HttpServletRequest request) {
+    String userId = currentUser.resolve(request).id();
+    return ApiResponse.ok(Views.MemoryView.of(memories.resolveConflict(userId, memoryId)));
+  }
+
   private static List<MemoryStatus> parseStatuses(String status) {
     if (status == null || status.isBlank()) {
       return List.of();

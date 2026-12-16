@@ -38,7 +38,24 @@ public class AssetService {
   }
 
   public Asset upload(String bookId, String userId, String filename, String mime, byte[] content) {
-    books.requireMember(bookId, userId);
+    return upload(bookId, userId, filename, mime, content, null);
+  }
+
+  public Asset upload(
+      String bookId, String userId, String filename, String mime, byte[] content,
+      String idempotencyKey) {
+    books.requireWriter(bookId, userId);
+    String key = idempotencyKey == null || idempotencyKey.isBlank()
+        ? null : idempotencyKey.strip();
+    if (key != null && key.length() > 100) {
+      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Idempotency-Key 最多 100 个字符");
+    }
+    if (key != null) {
+      var existing = assets.findByIdempotencyKey(bookId, userId, key);
+      if (existing.isPresent()) {
+        return existing.get();
+      }
+    }
     if (content == null || content.length == 0) {
       throw new BusinessException(ErrorCode.VALIDATION_FAILED, "文件为空");
     }
@@ -77,7 +94,7 @@ public class AssetService {
         image.getHeight(),
         storageKey,
         now);
-    assets.save(asset);
+    assets.save(asset, key);
     return asset;
   }
 

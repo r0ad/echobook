@@ -184,3 +184,179 @@ describe('draft revision and final selection api', () => {
     expect(calls[0].body).toBeUndefined()
   })
 })
+
+describe('portable archive download', () => {
+  it('requests the archive endpoint with the session token and returns zip bytes', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === 'echobook.token' ? 'tok-archive' : null),
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    })
+    const calls: { url: string; headers: Headers }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), headers: new Headers(init?.headers) })
+      return new Response(new Blob(['zip-bytes'], { type: 'application/zip' }), { status: 200 })
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    const blob = await api.exportArchive('book-1')
+
+    expect(await blob.text()).toBe('zip-bytes')
+    expect(calls[0].url).toMatch(/\/api\/v1\/books\/book-1\/archive$/)
+    expect(calls[0].headers.get('Authorization')).toBe('Bearer tok-archive')
+  })
+})
+
+describe('account deletion api', () => {
+  it('sends the current password with DELETE and returns the cooling-off schedule', async () => {
+    const calls: { url: string; method: string; body: unknown }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(input),
+        method: init?.method ?? 'GET',
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      })
+      return new Response(
+        JSON.stringify({
+          code: '0',
+          message: 'ok',
+          data: {
+            status: 'PENDING_DELETION',
+            deletionRequestedAt: '2026-12-16T00:00:00Z',
+            deletionDueAt: '2027-01-15T00:00:00Z',
+          },
+          requestId: 'r1',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    const result = await api.deleteAccount('password123')
+
+    expect(result).toMatchObject({
+      status: 'PENDING_DELETION',
+      deletionDueAt: '2027-01-15T00:00:00Z',
+    })
+    expect(calls[0]).toEqual({
+      url: expect.stringContaining('/api/v1/auth/account'),
+      method: 'DELETE',
+      body: { password: 'password123' },
+    })
+  })
+
+  it('restores with email and password without sending a stale bearer token', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    })
+    const calls: { url: string; method: string; body: unknown; headers: Headers }[] = []
+    const session = {
+      token: 'new-token',
+      user: { id: 'u1', email: 'demo@echobook.local', displayName: '小林' },
+    }
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(input),
+        method: init?.method ?? 'GET',
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+        headers: new Headers(init?.headers),
+      })
+      return new Response(
+        JSON.stringify({ code: '0', message: 'ok', data: session, requestId: 'r2' }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    const result = await api.restoreAccount('demo@echobook.local', 'password123')
+
+    expect(result).toEqual(session)
+    expect(calls[0]).toMatchObject({
+      url: expect.stringContaining('/api/v1/auth/account/restore'),
+      method: 'POST',
+      body: { email: 'demo@echobook.local', password: 'password123' },
+    })
+    expect(calls[0].headers.get('Authorization')).toBeNull()
+  })
+})
+
+describe('account audit log api', () => {
+  it('reads only the current account history with a bounded limit and bearer token', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === 'echobook.token' ? 'tok-audit' : null),
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    })
+    const calls: { url: string; method: string; headers: Headers }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), method: init?.method ?? 'GET', headers: new Headers(init?.headers) })
+      return new Response(
+        JSON.stringify({
+          code: '0',
+          message: 'ok',
+          data: [{ id: 1, action: 'auth.login_succeeded', target: 'user:u1', detail: {}, createdAt: '2026-12-16T07:30:00Z' }],
+          requestId: 'r1',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    }) as typeof fetch
+
+    const { api } = await import('./client')
+    const logs = await api.listAuditLogs(20)
+
+    expect(logs).toHaveLength(1)
+    expect(logs[0].action).toBe('auth.login_succeeded')
+    expect(calls[0].method).toBe('GET')
+    expect(calls[0].url).toContain('/api/v1/audit-logs?limit=20')
+    expect(calls[0].headers.get('Authorization')).toBe('Bearer tok-audit')
+  })
+})
+
+describe('guest invitation management api', () => {
+  it('lists active invitations with GET and keeps credentials attached', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === 'echobook.token' ? 'tok-owner' : null),
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    })
+    const calls: { url: string; method: string; authorization: string | null }[] = []
+    const items = [{ id: 'invite-1', createdAt: '2026-12-16T08:00:00Z', expiresAt: '2027-01-15T08:00:00Z' }]
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(input),
+        method: init?.method ?? 'GET',
+        authorization: new Headers(init?.headers).get('Authorization'),
+      })
+      return new Response(JSON.stringify({ code: '0', message: 'ok', data: { items }, requestId: 'r1' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    const result = await api.listCaptureInvites('book 1')
+
+    expect(result.items).toEqual(items)
+    expect(calls[0]).toMatchObject({
+      method: 'GET',
+      authorization: 'Bearer tok-owner',
+    })
+    expect(calls[0].url).toContain('/api/v1/books/book 1/capture-invites')
+  })
+
+  it('revokes an invitation with DELETE and accepts an empty 204 response', async () => {
+    const calls: { url: string; method: string }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), method: init?.method ?? 'GET' })
+      return new Response(null, { status: 204 })
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    await expect(api.revokeCaptureInvite('book 1', 'invite/2')).resolves.toBeUndefined()
+
+    expect(calls[0]).toMatchObject({ method: 'DELETE' })
+    expect(calls[0].url).toContain('/api/v1/books/book 1/capture-invites/invite%2F2')
+  })
+})

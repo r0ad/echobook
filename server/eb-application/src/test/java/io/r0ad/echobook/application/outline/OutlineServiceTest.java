@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -111,6 +112,172 @@ class OutlineServiceTest {
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).errorCode())
         .isEqualTo(ErrorCode.NOT_FOUND);
+  }
+
+  @Test
+  void reviseCreatesNewVersionWithRenamedAndReorderedChapters() {
+    Story child = story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    story("进厂当了工人，跟着师傅学车床，一干就是十年。");
+    Outline first = service.generate("u1", book.id());
+
+    Outline revised = service.revise("u1", book.id(), List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CAREER, "我的工厂岁月"),
+        new OutlineService.ChapterEdit(OutlineTheme.CHILDHOOD, "田埂上的童年")));
+
+    assertThat(revised.version()).isEqualTo(2);
+    assertThat(revised.chapters()).extracting(n -> n.theme())
+        .containsExactly(OutlineTheme.CAREER, OutlineTheme.CHILDHOOD);
+    assertThat(revised.chapters()).extracting(n -> n.title())
+        .containsExactly("我的工厂岁月", "田埂上的童年");
+    assertThat(revised.storyIds()).contains(child.id());
+    assertThat(revised.storyIds()).hasSize(2);
+    assertThat(outlines.find(book.id(), 1).orElseThrow().chapters().get(0).title())
+        .isNotEqualTo("我的工厂岁月");
+  }
+
+  @Test
+  void reviseRejectsMissingChapter() {
+    story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    service.generate("u1", book.id());
+
+    assertThatThrownBy(() -> service.revise("u1", book.id(), List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CAREER, "不存在"))))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_FAILED);
+  }
+
+  @Test
+  void reviseMovesStoriesAcrossChaptersAndReordersWithinThem() {
+    Story firstChildhood = story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    Story secondChildhood = story("小时候，我和姐姐在村口的小河边捉鱼，总舍不得回家。");
+    Story career = story("进厂当了工人，跟着师傅学车床，一干就是十年。");
+    Outline first = service.generate("u1", book.id());
+    List<String> originalChildhoodOrder = first.storiesOf(first.chapters().get(0).id()).stream()
+        .map(n -> n.storyId()).toList();
+    List<String> originalCareerOrder = first.storiesOf(first.chapters().get(1).id()).stream()
+        .map(n -> n.storyId()).toList();
+
+    Outline revised = service.revise("u1", book.id(), 1, List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CAREER, "我的工厂岁月",
+            List.of(secondChildhood.id(), career.id())),
+        new OutlineService.ChapterEdit(OutlineTheme.CHILDHOOD, "田埂上的童年",
+            List.of(firstChildhood.id()))));
+
+    assertThat(revised.version()).isEqualTo(2);
+    assertThat(revised.chapters()).extracting(n -> n.theme())
+        .containsExactly(OutlineTheme.CAREER, OutlineTheme.CHILDHOOD);
+    assertThat(revised.storiesOf(revised.chapters().get(0).id()))
+        .extracting(n -> n.storyId())
+        .containsExactly(secondChildhood.id(), career.id());
+    assertThat(revised.storiesOf(revised.chapters().get(1).id()))
+        .extracting(n -> n.storyId())
+        .containsExactly(firstChildhood.id());
+    assertThat(revised.storyIds())
+        .containsExactlyInAnyOrder(firstChildhood.id(), secondChildhood.id(), career.id());
+
+    Outline old = outlines.find(book.id(), first.version()).orElseThrow();
+    assertThat(old.storiesOf(old.chapters().get(0).id()))
+        .extracting(n -> n.storyId())
+        .containsExactlyElementsOf(originalChildhoodOrder);
+    assertThat(old.storiesOf(old.chapters().get(1).id()))
+        .extracting(n -> n.storyId())
+        .containsExactlyElementsOf(originalCareerOrder);
+  }
+
+  @Test
+  void reviseAllowsAChapterToBecomeEmptyWhenAllStoriesMoveAway() {
+    Story childhood = story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    Story career = story("进厂当了工人，跟着师傅学车床，一干就是十年。");
+    service.generate("u1", book.id());
+
+    Outline revised = service.revise("u1", book.id(), 1, List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CHILDHOOD, "童年", List.of(childhood.id(), career.id())),
+        new OutlineService.ChapterEdit(OutlineTheme.CAREER, "职业", List.of())));
+
+    assertThat(revised.chapters()).hasSize(2);
+    assertThat(revised.storiesOf(revised.chapters().get(0).id()))
+        .extracting(n -> n.storyId())
+        .containsExactly(childhood.id(), career.id());
+    assertThat(revised.storiesOf(revised.chapters().get(1).id())).isEmpty();
+    assertThat(revised.storyIds()).hasSize(2);
+  }
+
+  @Test
+  void reviseRejectsDuplicateStoryAcrossChapters() {
+    Story childhood = story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    story("进厂当了工人，跟着师傅学车床，一干就是十年。");
+    service.generate("u1", book.id());
+
+    assertThatThrownBy(() -> service.revise("u1", book.id(), 1, List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CHILDHOOD, "童年", List.of(childhood.id())),
+        new OutlineService.ChapterEdit(OutlineTheme.CAREER, "职业", List.of(childhood.id())))))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_FAILED);
+    assertThat(outlines.findLatest(book.id()).orElseThrow().version()).isEqualTo(1);
+  }
+
+  @Test
+  void reviseRejectsUnknownStory() {
+    story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    story("进厂当了工人，跟着师傅学车床，一干就是十年。");
+    service.generate("u1", book.id());
+
+    assertThatThrownBy(() -> service.revise("u1", book.id(), 1, List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CHILDHOOD, "童年", List.of("not-in-outline")),
+        new OutlineService.ChapterEdit(OutlineTheme.CAREER, "职业", List.of()))))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_FAILED);
+    assertThat(outlines.findLatest(book.id()).orElseThrow().version()).isEqualTo(1);
+  }
+
+  @Test
+  void reviseRejectsLayoutThatOmitsAStory() {
+    Story childhood = story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    story("进厂当了工人，跟着师傅学车床，一干就是十年。");
+    service.generate("u1", book.id());
+
+    assertThatThrownBy(() -> service.revise("u1", book.id(), 1, List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CHILDHOOD, "童年", List.of(childhood.id())),
+        new OutlineService.ChapterEdit(OutlineTheme.CAREER, "职业", List.of()))))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_FAILED);
+    assertThat(outlines.findLatest(book.id()).orElseThrow().version()).isEqualTo(1);
+  }
+
+  @Test
+  void reviseRejectsMixedStoryLayoutPresence() {
+    Story childhood = story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    story("进厂当了工人，跟着师傅学车床，一干就是十年。");
+    service.generate("u1", book.id());
+
+    assertThatThrownBy(() -> service.revise("u1", book.id(), 1, List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CHILDHOOD, "童年", List.of(childhood.id())),
+        new OutlineService.ChapterEdit(OutlineTheme.CAREER, "职业"))))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.VALIDATION_FAILED);
+    assertThat(outlines.findLatest(book.id()).orElseThrow().version()).isEqualTo(1);
+  }
+
+  @Test
+  void reviseRejectsStaleBaseVersionWithoutChangingLatest() {
+    story("小时候，我跟着玩伴在田埂上放过牛，还在河边捉过鱼。");
+    Outline first = service.generate("u1", book.id());
+    Outline second = service.revise("u1", book.id(), first.version(), List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CHILDHOOD, "第二版童年")));
+
+    assertThatThrownBy(() -> service.revise("u1", book.id(), first.version(), List.of(
+        new OutlineService.ChapterEdit(OutlineTheme.CHILDHOOD, "过期草稿"))))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.OUTLINE_VERSION_CONFLICT);
+    Outline latest = outlines.findLatest(book.id()).orElseThrow();
+    assertThat(latest.version()).isEqualTo(second.version());
+    assertThat(latest.chapters()).extracting(n -> n.title()).containsExactly("第二版童年");
   }
 
   private Story story(String content) {

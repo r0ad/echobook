@@ -2,9 +2,14 @@ package io.r0ad.echobook.infrastructure.persistence;
 
 import io.r0ad.echobook.domain.draft.Draft;
 import io.r0ad.echobook.domain.draft.DraftParagraph;
+import io.r0ad.echobook.domain.draft.DraftFact;
 import io.r0ad.echobook.domain.draft.DraftRepository;
 import io.r0ad.echobook.domain.draft.DraftStatus;
 import io.r0ad.echobook.domain.draft.DraftWithParagraphs;
+import io.r0ad.echobook.domain.draft.FactResolution;
+import io.r0ad.echobook.domain.draft.FactStatus;
+import io.r0ad.echobook.domain.draft.FactType;
+import io.r0ad.echobook.domain.draft.VerificationStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -72,8 +77,9 @@ public class JdbcDraftRepository implements DraftRepository {
       jdbc.sql(
               """
               INSERT INTO eb_draft_paragraph (id, draft_id, order_no, paragraph_text, source_quote,
-                                              needs_confirmation, created_at)
-              VALUES (:id, :draftId, :orderNo, :text, :quote, :needsConfirmation, :createdAt)
+                                              needs_confirmation, created_at, verification_status)
+              VALUES (:id, :draftId, :orderNo, :text, :quote, :needsConfirmation, :createdAt,
+                      :verificationStatus)
               """)
           .param("id", paragraph.id())
           .param("draftId", paragraph.draftId())
@@ -82,7 +88,30 @@ public class JdbcDraftRepository implements DraftRepository {
           .param("quote", paragraph.sourceQuote())
           .param("needsConfirmation", paragraph.needsConfirmation())
           .param("createdAt", Timestamp.from(paragraph.createdAt()))
+          .param("verificationStatus", paragraph.verificationStatus().name())
           .update();
+      for (DraftFact fact : paragraph.facts()) {
+        jdbc.sql(
+                """
+                INSERT INTO eb_draft_fact (id, draft_id, paragraph_id, fact_order, fact_type,
+                                           fact_value, status, evidence, resolution, resolved_by,
+                                           resolved_at)
+                VALUES (:id, :draftId, :paragraphId, :factOrder, :factType, :value, :status,
+                        :evidence, :resolution, :resolvedBy, :resolvedAt)
+                """)
+            .param("id", fact.id())
+            .param("draftId", fact.draftId())
+            .param("paragraphId", fact.paragraphId())
+            .param("factOrder", fact.orderNo())
+            .param("factType", fact.type().name())
+            .param("value", fact.value())
+            .param("status", fact.status().name())
+            .param("evidence", fact.evidence())
+            .param("resolution", fact.resolution().name())
+            .param("resolvedBy", fact.resolvedBy())
+            .param("resolvedAt", fact.resolvedAt() == null ? null : Timestamp.from(fact.resolvedAt()))
+            .update();
+      }
     }
   }
 
@@ -130,7 +159,15 @@ public class JdbcDraftRepository implements DraftRepository {
     return jdbc.sql(
             "SELECT * FROM eb_draft_paragraph WHERE draft_id = :draftId ORDER BY order_no")
         .param("draftId", draftId)
-        .query((rs, rowNum) -> mapParagraph(rs))
+        .query((rs, rowNum) -> mapParagraph(rs, factsOf(rs.getString("id"))))
+        .list();
+  }
+
+  private List<DraftFact> factsOf(String paragraphId) {
+    return jdbc.sql(
+            "SELECT * FROM eb_draft_fact WHERE paragraph_id = :paragraphId ORDER BY fact_order")
+        .param("paragraphId", paragraphId)
+        .query((rs, rowNum) -> mapFact(rs))
         .list();
   }
 
@@ -146,7 +183,8 @@ public class JdbcDraftRepository implements DraftRepository {
         rs.getTimestamp("created_at").toInstant());
   }
 
-  private static DraftParagraph mapParagraph(ResultSet rs) throws SQLException {
+  private static DraftParagraph mapParagraph(ResultSet rs, List<DraftFact> facts)
+      throws SQLException {
     return new DraftParagraph(
         rs.getString("id"),
         rs.getString("draft_id"),
@@ -154,6 +192,24 @@ public class JdbcDraftRepository implements DraftRepository {
         rs.getString("paragraph_text"),
         rs.getString("source_quote"),
         rs.getBoolean("needs_confirmation"),
-        rs.getTimestamp("created_at").toInstant());
+        rs.getTimestamp("created_at").toInstant(),
+        VerificationStatus.valueOf(rs.getString("verification_status")),
+        facts);
+  }
+
+  private static DraftFact mapFact(ResultSet rs) throws SQLException {
+    Timestamp resolvedAt = rs.getTimestamp("resolved_at");
+    return new DraftFact(
+        rs.getString("id"),
+        rs.getString("draft_id"),
+        rs.getString("paragraph_id"),
+        rs.getInt("fact_order"),
+        FactType.valueOf(rs.getString("fact_type")),
+        rs.getString("fact_value"),
+        FactStatus.valueOf(rs.getString("status")),
+        rs.getString("evidence"),
+        FactResolution.valueOf(rs.getString("resolution")),
+        rs.getString("resolved_by"),
+        resolvedAt == null ? null : resolvedAt.toInstant());
   }
 }

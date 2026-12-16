@@ -26,16 +26,23 @@ public class CurrentUserResolver {
   public User resolve(HttpServletRequest request) {
     String userId = RequestContext.currentUserId();
     if (userId != null && !userId.isBlank()) {
-      return users.findById(userId)
-          .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED, "用户不存在"));
+      return activeUser(users.findById(userId)
+          .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED, "用户不存在")));
     }
     if (demoHeaderEnabled) {
       String email = request.getHeader("X-Demo-User");
       if (email != null && !email.isBlank()) {
-        return users.findByEmail(email.strip())
-            .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED, "用户不存在"));
+        return activeUser(users.findByEmail(email.strip())
+            .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED, "用户不存在")));
       }
     }
     throw new BusinessException(ErrorCode.TOKEN_INVALID);
+  }
+
+  private static User activeUser(User user) {
+    if (!user.isActive()) {
+      throw new BusinessException(ErrorCode.TOKEN_INVALID);
+    }
+    return user;
   }
 }

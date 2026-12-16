@@ -9,6 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 确定性规则抽取：亲属词 → PERSON，地点后缀 → PLACE。
@@ -43,7 +45,9 @@ public class RuleBasedMemoryExtractor implements MemoryExtractor {
         continue;
       }
       collectRelations(quote, byKey);
+      collectBirthplace(quote, byKey);
       collectPlaces(quote, byKey);
+      collectBirthYear(quote, byKey);
     }
     return new ArrayList<>(byKey.values()).subList(0, Math.min(MAX_CANDIDATES, byKey.size()));
   }
@@ -51,9 +55,21 @@ public class RuleBasedMemoryExtractor implements MemoryExtractor {
   private void collectRelations(String sentence, Map<String, CandidateMemory> byKey) {
     for (String relation : RELATIONS) {
       if (sentence.contains(relation)) {
-        put(byKey, new CandidateMemory(MemoryType.PERSON, relation, sentence));
+        String name = matchName(sentence, relation);
+        if (name != null) {
+          put(byKey, new CandidateMemory(MemoryType.PERSON, name, relation, sentence));
+        } else {
+          put(byKey, new CandidateMemory(MemoryType.PERSON, relation, sentence));
+        }
       }
     }
+  }
+
+  /** 仅识别明确的「父亲叫/名叫张伟」句式为人物姓名，避免把「父亲是工人」误当姓名。 */
+  private static String matchName(String sentence, String relation) {
+    Matcher matcher = Pattern.compile(Pattern.quote(relation) + "(?:名叫|叫)([\\u4e00-\\u9fa5]{2,4})")
+        .matcher(sentence);
+    return matcher.find() ? matcher.group(1) : null;
   }
 
   private void collectPlaces(String sentence, Map<String, CandidateMemory> byKey) {
@@ -68,6 +84,11 @@ public class RuleBasedMemoryExtractor implements MemoryExtractor {
         if (prefix.length() >= MIN_PLACE_PREFIX) {
           String value = prefix + suffix;
           if (value.length() <= 20) {
+            CandidateMemory birthplace = byKey.get(MemoryType.PLACE + "|出生地");
+            if (birthplace != null && birthplace.value().equals(value)) {
+              from = at + suffix.length();
+              continue;
+            }
             put(byKey, new CandidateMemory(MemoryType.PLACE, value, sentence));
           }
         }
@@ -91,6 +112,30 @@ public class RuleBasedMemoryExtractor implements MemoryExtractor {
       i--;
     }
     return prefix.toString();
+  }
+
+  /** 「1958年出生 / 出生在1958年 / 出生于1958年 / 出生年份是1958年」→ 稳定槽位「出生年份」。 */
+  private void collectBirthYear(String sentence, Map<String, CandidateMemory> byKey) {
+    Matcher matcher = Pattern.compile(
+        "(?:(\\d{4})年出生|出生(?:于|在)?\\s*(\\d{4})年?|出生年份(?:是|为)\\s*(\\d{4})年?)")
+        .matcher(sentence);
+    if (matcher.find()) {
+      String year = matcher.group(1) != null ? matcher.group(1)
+          : matcher.group(2) != null ? matcher.group(2) : matcher.group(3);
+      if (year != null) {
+        put(byKey, new CandidateMemory(MemoryType.EVENT, year + "年", "出生年份", sentence));
+      }
+    }
+  }
+
+  /** 「出生在杭州 / 老家在北京」等 → 稳定槽位「出生地」，使不同讲述中的出生地冲突可被发现。 */
+  private void collectBirthplace(String sentence, Map<String, CandidateMemory> byKey) {
+    Matcher matcher = Pattern.compile(
+        "(?:出生在|出生于|出生地是|老家在|家乡在)([\\u4e00-\\u9fa5]{2,8}?)(?=的|[，。！？；]|$)")
+        .matcher(sentence);
+    if (matcher.find()) {
+      put(byKey, new CandidateMemory(MemoryType.PLACE, matcher.group(1), "出生地", sentence));
+    }
   }
 
   private static void put(Map<String, CandidateMemory> byKey, CandidateMemory candidate) {
