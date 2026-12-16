@@ -17,6 +17,8 @@ const error = ref('')
 const email = ref('')
 const newRole = ref<MemberRole>('COLLABORATOR')
 const adding = ref(false)
+const inviteLink = ref('')
+const inviting = ref(false)
 
 const roleLabels: Record<MemberRole, string> = {
   OWNER: '所有者',
@@ -93,6 +95,25 @@ async function removeMember(member: BookMember) {
   }
 }
 
+async function createInvite() {
+  inviting.value = true
+  error.value = ''
+  try {
+    const created = await api.createInvite(bookId.value, newRole.value, 72)
+    inviteLink.value = `${window.location.origin}${window.location.pathname}#/invite/${created.token}`
+    try {
+      await navigator.clipboard.writeText(inviteLink.value)
+      ElMessage.success('邀请链接已生成并复制，72 小时内有效且只能使用一次')
+    } catch {
+      ElMessage.success('邀请链接已生成，72 小时内有效且只能使用一次；请手动复制')
+    }
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    inviting.value = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -113,8 +134,12 @@ onMounted(load)
             <el-option v-for="role in roleOptions" :key="role" :label="roleLabels[role]" :value="role" />
           </el-select>
           <el-button type="primary" data-testid="add-member" :loading="adding" :disabled="!email.trim()" @click="addMember">添加成员</el-button>
+          <el-button data-testid="create-invite" :loading="inviting" @click="createInvite">生成一次性邀请链接</el-button>
         </div>
-        <p v-if="isOwner" class="muted">当前版本按已注册邮箱添加成员；邀请链接和邀请码仍在开发中。</p>
+        <div v-if="isOwner && inviteLink" class="member-add">
+          <el-input :model-value="inviteLink" data-testid="invite-link" readonly aria-label="一次性邀请链接" />
+        </div>
+        <p v-if="isOwner" class="muted">可以直接按已注册邮箱添加成员，也可以用上方选中的角色生成一次性邀请链接（72 小时内有效）。</p>
         <table class="member-table">
           <thead><tr><th>成员</th><th>角色</th><th v-if="isOwner">操作</th></tr></thead>
           <tbody>

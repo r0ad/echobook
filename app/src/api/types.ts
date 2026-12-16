@@ -19,6 +19,13 @@ export interface BookMember {
   createdAt: string
 }
 
+export interface BookInviteCreated {
+  token: string
+  bookId: string
+  role: MemberRole
+  expiresAt: string
+}
+
 export interface Story {
   id: string
   bookId: string
