@@ -66,6 +66,7 @@ public class MemoryService {
           storyId,
           candidate.type(),
           candidate.value(),
+          candidate.normalizedValue(),
           candidate.quote(),
           now));
     }

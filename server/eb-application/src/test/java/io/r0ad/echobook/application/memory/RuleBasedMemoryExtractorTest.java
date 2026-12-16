@@ -56,6 +56,18 @@ class RuleBasedMemoryExtractorTest {
   }
 
   @Test
+  void namedRelationUsesRelationAsStableSlotAndNameAsValue() {
+    List<CandidateMemory> result = extractor.extract(new ExtractionInput(
+        "我的一生", "我的父亲叫张伟。父亲是工人。"));
+
+    assertThat(result)
+        .filteredOn(c -> c.type() == MemoryType.PERSON && c.normalizedValue().equals("父亲"))
+        .singleElement()
+        .extracting(CandidateMemory::value)
+        .isEqualTo("张伟");
+  }
+
+  @Test
   void capsCandidatesAtTwenty() {
     StringBuilder content = new StringBuilder();
     for (int i = 1; i <= 25; i++) {

@@ -39,6 +39,18 @@ public record Memory(
       String value,
       String quote,
       Instant now) {
+    return candidate(id, bookId, storyId, type, value, normalizeValue(value), quote, now);
+  }
+
+  public static Memory candidate(
+      String id,
+      String bookId,
+      String storyId,
+      MemoryType type,
+      String value,
+      String normalizedValue,
+      String quote,
+      Instant now) {
     String trimmedValue = requireText(value, "value");
     String trimmedQuote = requireText(quote, "quote");
     if (trimmedValue.length() > MAX_VALUE_LENGTH) {
@@ -53,7 +65,7 @@ public record Memory(
         storyId,
         type,
         trimmedValue,
-        normalizeValue(trimmedValue),
+        requireText(normalizedValue, "normalizedValue"),
         trimmedQuote,
         MemoryStatus.PENDING,
         now,

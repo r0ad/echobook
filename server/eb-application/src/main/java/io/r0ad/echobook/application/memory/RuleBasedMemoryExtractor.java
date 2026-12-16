@@ -9,6 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 确定性规则抽取：亲属词 → PERSON，地点后缀 → PLACE。
@@ -51,9 +53,21 @@ public class RuleBasedMemoryExtractor implements MemoryExtractor {
   private void collectRelations(String sentence, Map<String, CandidateMemory> byKey) {
     for (String relation : RELATIONS) {
       if (sentence.contains(relation)) {
-        put(byKey, new CandidateMemory(MemoryType.PERSON, relation, sentence));
+        String name = matchName(sentence, relation);
+        if (name != null) {
+          put(byKey, new CandidateMemory(MemoryType.PERSON, name, relation, sentence));
+        } else {
+          put(byKey, new CandidateMemory(MemoryType.PERSON, relation, sentence));
+        }
       }
     }
+  }
+
+  /** 仅识别明确的「父亲叫/名叫张伟」句式为人物姓名，避免把「父亲是工人」误当姓名。 */
+  private static String matchName(String sentence, String relation) {
+    Matcher matcher = Pattern.compile(Pattern.quote(relation) + "(?:名叫|叫)([\\u4e00-\\u9fa5]{2,4})")
+        .matcher(sentence);
+    return matcher.find() ? matcher.group(1) : null;
   }
 
   private void collectPlaces(String sentence, Map<String, CandidateMemory> byKey) {

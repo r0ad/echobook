@@ -169,6 +169,20 @@ class MemoryServiceTest {
         .isInstanceOf(BusinessException.class);
   }
 
+  @Test
+  void extractsRealConflictingFatherNamesIntoConflictGroup() {
+    MemoryService service = service(new RuleBasedMemoryExtractor());
+    Story namedOne = storyService.add(book.id(), "u1", "我的父亲叫张伟，他是个温和的人，总爱笑。", StoryStatus.DRAFT);
+    Story namedTwo = storyService.add(book.id(), "u1", "我的父亲叫李明，他每天清早都去附近的公园散步，身体一直很好。", StoryStatus.DRAFT);
+    service.extract("u1", namedOne.id());
+    service.extract("u1", namedTwo.id());
+
+    var groups = service.conflicts("u1", book.id());
+    assertThat(groups).filteredOn(g -> g.normalizedValue().equals("父亲"))
+        .singleElement()
+        .satisfies(g -> assertThat(g.memories()).extracting(Memory::value).containsExactly("张伟", "李明"));
+  }
+
   private MemoryService service(MemoryExtractor extractor) {
     return new MemoryService(bookService, storyRepository, memoryRepository, extractor,
         Clock.fixed(NOW, ZoneOffset.UTC));
