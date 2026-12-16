@@ -7,6 +7,7 @@ import io.r0ad.echobook.application.conversation.ConversationService;
 import io.r0ad.echobook.application.draft.DraftService;
 import io.r0ad.echobook.application.draft.FinalSelectionService;
 import io.r0ad.echobook.application.draft.StubDraftGenerator;
+import io.r0ad.echobook.application.guest.GuestCaptureService;
 import io.r0ad.echobook.application.memory.MemoryService;
 import io.r0ad.echobook.application.memory.RuleBasedMemoryExtractor;
 import io.r0ad.echobook.application.outline.KeywordOutlineThemeClassifier;
@@ -24,6 +25,7 @@ import io.r0ad.echobook.domain.conversation.ReplyGenerator;
 import io.r0ad.echobook.domain.draft.DraftGenerator;
 import io.r0ad.echobook.domain.draft.DraftRepository;
 import io.r0ad.echobook.domain.draft.StoryConfirmationRepository;
+import io.r0ad.echobook.domain.guest.GuestCaptureInviteRepository;
 import io.r0ad.echobook.domain.memory.MemoryExtractor;
 import io.r0ad.echobook.domain.memory.MemoryRepository;
 import io.r0ad.echobook.domain.outline.OutlineGenerator;
@@ -63,6 +65,15 @@ public class ApplicationConfig {
   @Bean
   public StoryService storyService(StoryRepository stories, BookService books, Clock clock) {
     return new StoryService(stories, books, clock);
+  }
+
+  @Bean
+  public GuestCaptureService guestCaptureService(
+      BookRepository books,
+      GuestCaptureInviteRepository invites,
+      StoryRepository stories,
+      Clock clock) {
+    return new GuestCaptureService(books, invites, stories, clock);
   }
 
   @Bean

@@ -24,6 +24,7 @@ public final class Views {
       String title,
       String subtitle,
       String dedication,
+      String ownerId,
       String status,
       String createdAt,
       String updatedAt) {
@@ -33,6 +34,7 @@ public final class Views {
           book.title(),
           book.subtitle(),
           book.dedication(),
+          book.ownerId(),
           book.status().name().toLowerCase(),
           book.createdAt().toString(),
           book.updatedAt().toString());
