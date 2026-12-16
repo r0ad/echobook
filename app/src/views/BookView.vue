@@ -26,6 +26,7 @@ const content = ref('')
 const loading = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
+const exporting = ref(false)
 const error = ref('')
 let disposed = false
 let loadGeneration = 0
@@ -230,19 +231,22 @@ async function trashBook() {
 }
 
 async function exportArchive() {
-  if (!book.value) return
+  if (!book.value || exporting.value) return
+  exporting.value = true
   error.value = ''
   try {
-    const archive = await api.exportBook(bookId.value)
+    const archive = await api.exportArchive(bookId.value)
     const url = URL.createObjectURL(archive)
     const link = document.createElement('a')
     link.href = url
-    link.download = `echobook-${book.value.title}.json`
+    link.download = `echobook-${book.value.title}.echobook`
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    ElMessage.success('档案已导出为 JSON 文件')
+    ElMessage.success('档案包已导出，包含照片与文稿')
   } catch (e) {
     error.value = (e as Error).message
+  } finally {
+    exporting.value = false
   }
 }
 
@@ -263,7 +267,7 @@ onBeforeUnmount(() => {
         <template #actions>
           <el-button @click="router.push(`/books/${bookId}/conversation`)">去追问</el-button>
           <el-button type="primary" @click="router.push(`/books/${bookId}/outline`)">整理成书</el-button>
-          <el-button data-testid="export-book" @click="exportArchive">导出档案</el-button>
+          <el-button data-testid="export-book" :loading="exporting" title="下载包含照片原件与文字文稿的档案包" @click="exportArchive">导出档案包</el-button>
           <el-button v-if="isOwner" type="danger" plain data-testid="trash-book" @click="trashBook">移到回收站</el-button>
         </template>
       </PageHeader>

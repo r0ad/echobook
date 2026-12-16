@@ -184,3 +184,25 @@ describe('draft revision and final selection api', () => {
     expect(calls[0].body).toBeUndefined()
   })
 })
+
+describe('portable archive download', () => {
+  it('requests the archive endpoint with the session token and returns zip bytes', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === 'echobook.token' ? 'tok-archive' : null),
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    })
+    const calls: { url: string; headers: Headers }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), headers: new Headers(init?.headers) })
+      return new Response(new Blob(['zip-bytes'], { type: 'application/zip' }), { status: 200 })
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    const blob = await api.exportArchive('book-1')
+
+    expect(await blob.text()).toBe('zip-bytes')
+    expect(calls[0].url).toMatch(/\/api\/v1\/books\/book-1\/archive$/)
+    expect(calls[0].headers.get('Authorization')).toBe('Bearer tok-archive')
+  })
+})

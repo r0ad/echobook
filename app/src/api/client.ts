@@ -208,6 +208,18 @@ export const api = {
     return response.blob()
   },
 
+  exportArchive: async (bookId: string): Promise<Blob> => {
+    const response = await fetch(
+      `${apiBaseUrl()}/api/v1/books/${encodeURIComponent(bookId)}/archive`,
+      { headers: authHeaders() },
+    )
+    if (!response.ok) {
+      if (response.status === 401) handleUnauthorized()
+      throw await parseError(response)
+    }
+    return response.blob()
+  },
+
   listStories: (bookId: string) => request<Story[]>(`/api/v1/books/${bookId}/stories`),
 
   addStory: (bookId: string, content: string) =>

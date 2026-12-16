@@ -84,6 +84,14 @@ public class ApplicationConfig {
   }
 
   @Bean
+  public io.r0ad.echobook.application.book.BookArchiveService bookArchiveService(
+      io.r0ad.echobook.application.book.BookExportService exports,
+      AssetService assets,
+      AssetStorage storage) {
+    return new io.r0ad.echobook.application.book.BookArchiveService(exports, assets, storage);
+  }
+
+  @Bean
   public io.r0ad.echobook.application.book.BookLifecycleService bookLifecycleService(
       BookRepository books,
       io.r0ad.echobook.application.book.BookDeletionService deletion,

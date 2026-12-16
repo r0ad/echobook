@@ -1,14 +1,18 @@
 package io.r0ad.echobook.presentation.api;
 
 import io.r0ad.echobook.application.book.BookService;
+import io.r0ad.echobook.application.book.BookArchiveService;
 import io.r0ad.echobook.common.ApiResponse;
 import io.r0ad.echobook.domain.book.Book;
 import io.r0ad.echobook.domain.book.MemberRole;
 import io.r0ad.echobook.domain.user.User;
 import io.r0ad.echobook.presentation.web.CurrentUserResolver;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.io.IOException;
 import java.util.List;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +36,8 @@ public class BookController {
   private final io.r0ad.echobook.application.book.BookDeletionService deletion;
   private final io.r0ad.echobook.application.book.BookLifecycleService lifecycle;
   private final io.r0ad.echobook.application.book.BookExportService exportService;
+  private final BookArchiveService archiveService;
+  private final ObjectMapper objectMapper;
   private final CurrentUserResolver currentUser;
 
   public BookController(
@@ -39,11 +45,15 @@ public class BookController {
       io.r0ad.echobook.application.book.BookDeletionService deletion,
       io.r0ad.echobook.application.book.BookLifecycleService lifecycle,
       io.r0ad.echobook.application.book.BookExportService exportService,
+      BookArchiveService archiveService,
+      ObjectMapper objectMapper,
       CurrentUserResolver currentUser) {
     this.books = books;
     this.deletion = deletion;
     this.lifecycle = lifecycle;
     this.exportService = exportService;
+    this.archiveService = archiveService;
+    this.objectMapper = objectMapper;
     this.currentUser = currentUser;
   }
 
@@ -116,5 +126,24 @@ public class BookController {
                 .build()
                 .toString())
         .body(archive);
+  }
+
+  @GetMapping("/{bookId}/archive")
+  public void exportPortableBundle(
+      @PathVariable String bookId, HttpServletRequest request, HttpServletResponse response)
+      throws IOException {
+    User user = currentUser.resolve(request);
+    var archive = archiveService.prepare(bookId, user.id());
+    byte[] manifest = objectMapper.writeValueAsBytes(archive.manifest());
+
+    response.setStatus(HttpStatus.OK.value());
+    response.setContentType("application/zip");
+    response.setHeader(
+        HttpHeaders.CONTENT_DISPOSITION,
+        ContentDisposition.attachment()
+            .filename("echobook-" + bookId + ".echobook", StandardCharsets.UTF_8)
+            .build()
+            .toString());
+    archiveService.write(archive, manifest, response.getOutputStream());
   }
 }

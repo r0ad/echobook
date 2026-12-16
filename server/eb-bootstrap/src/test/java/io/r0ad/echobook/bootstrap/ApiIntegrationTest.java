@@ -14,9 +14,15 @@ import tools.jackson.databind.ObjectMapper;
 import io.r0ad.echobook.domain.user.User;
 import io.r0ad.echobook.domain.user.UserRepository;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -267,6 +273,99 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void memberDownloadsPortableBundleWithOriginalPhotosAndSafePaths() throws Exception {
+    String bookId = createBook("可携带档案包测试");
+    byte[] original = png(3, 2);
+    uploadAsset(bookId, "../家庭/老照片.png", original);
+
+    MvcResult result =
+        mockMvc
+            .perform(
+                get("/api/v1/books/" + bookId + "/archive")
+                    .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Type", "application/zip"))
+            .andExpect(header().string(
+                "Content-Disposition", org.hamcrest.Matchers.containsString(
+                    "echobook-" + bookId + ".echobook")))
+            .andReturn();
+
+    Map<String, byte[]> entries = unzip(result.getResponse().getContentAsByteArray());
+    assertThat(entries).containsKey("archive.json");
+    JsonNode manifest =
+        objectMapper.readTree(new String(entries.get("archive.json"), StandardCharsets.UTF_8));
+    assertThat(manifest.path("formatVersion").asInt()).isEqualTo(2);
+    assertThat(manifest.path("exportedAt").asText()).isNotBlank();
+    assertThat(manifest.path("book").path("title").asText()).isEqualTo("可携带档案包测试");
+    assertThat(manifest.path("stories").isArray()).isTrue();
+    assertThat(manifest.path("memories").isArray()).isTrue();
+    assertThat(manifest.path("draftsByStory").isObject()).isTrue();
+    assertThat(manifest.path("assets").size()).isEqualTo(1);
+    JsonNode photo = manifest.path("assets").get(0);
+    assertThat(photo.path("filename").asText()).isEqualTo("老照片.png");
+    assertThat(photo.path("mime").asText()).isEqualTo("image/png");
+    assertThat(photo.path("sizeBytes").asLong()).isEqualTo(original.length);
+    assertThat(photo.path("width").asInt()).isEqualTo(3);
+    assertThat(photo.path("height").asInt()).isEqualTo(2);
+    assertThat(photo.path("sha256").asText()).hasSize(64);
+    assertThat(photo.path("storageKey").isMissingNode()).isTrue();
+    assertThat(photo.path("uploaderId").isMissingNode()).isTrue();
+    String photoPath = photo.path("path").asText();
+    assertThat(photoPath).matches("photos/[0-9a-f-]+\\.png");
+    assertThat(entries.keySet()).containsExactlyInAnyOrder("archive.json", photoPath);
+    assertThat(entries.get(photoPath)).isEqualTo(original);
+    String manifestText = new String(entries.get("archive.json"), StandardCharsets.UTF_8);
+    assertThat(manifestText).doesNotContain("storageKey").doesNotContain("uploaderId");
+  }
+
+  @Test
+  void portableBundleIsValidWithoutPhotos() throws Exception {
+    String bookId = createBook("无照片档案包测试");
+
+    byte[] archive =
+        mockMvc
+            .perform(
+                get("/api/v1/books/" + bookId + "/archive")
+                    .header("X-Demo-User", DevLiteSeed.DEMO_EMAIL))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+
+    Map<String, byte[]> entries = unzip(archive);
+    assertThat(entries.keySet()).containsExactly("archive.json");
+    JsonNode manifest =
+        objectMapper.readTree(new String(entries.get("archive.json"), StandardCharsets.UTF_8));
+    assertThat(manifest.path("formatVersion").asInt()).isEqualTo(2);
+    assertThat(manifest.path("assets").isArray()).isTrue();
+    assertThat(manifest.path("assets").size()).isZero();
+  }
+
+  @Test
+  void portableBundleRejectsStrangerAndAnonymousWithoutLeakingData() throws Exception {
+    String bookId = createBook("档案包权限测试");
+    uploadAsset(bookId, "private.png", png(1, 1));
+    String stranger = "archive-stranger-" + UUID.randomUUID() + "@example.com";
+    users.save(new User(UUID.randomUUID().toString(), stranger, "陌生人", Instant.now()));
+
+    MvcResult forbidden =
+        mockMvc
+            .perform(get("/api/v1/books/" + bookId + "/archive")
+                .header("X-Demo-User", stranger))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("EB-40401"))
+            .andReturn();
+    assertThat(forbidden.getResponse().getContentType()).doesNotContain("zip");
+    String forbiddenBody = forbidden.getResponse().getContentAsString();
+    assertThat(forbiddenBody).doesNotContain("archive.json").doesNotContain("private.png");
+
+    mockMvc
+        .perform(get("/api/v1/books/" + bookId + "/archive"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.data").doesNotExist());
+  }
+
+  @Test
   void retentionPurgeRemovesOnlyExpiredTrashedBooks() throws Exception {
     String expiredId = createBook("到期清除回收站测试");
     String activeId = createBook("仍在书架测试");
@@ -425,5 +524,19 @@ class ApiIntegrationTest {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     ImageIO.write(image, "png", out);
     return out.toByteArray();
+  }
+
+  private static Map<String, byte[]> unzip(byte[] archive) throws Exception {
+    Map<String, byte[]> entries = new LinkedHashMap<>();
+    try (ZipInputStream zip =
+        new ZipInputStream(new ByteArrayInputStream(archive), StandardCharsets.UTF_8)) {
+      for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+        assertThat(entry.isDirectory()).isFalse();
+        assertThat(entry.getName()).doesNotStartWith("/").doesNotContain("..").doesNotContain("\\");
+        byte[] previous = entries.put(entry.getName(), zip.readAllBytes());
+        assertThat(previous).as("duplicate ZIP entry " + entry.getName()).isNull();
+      }
+    }
+    return entries;
   }
 }
