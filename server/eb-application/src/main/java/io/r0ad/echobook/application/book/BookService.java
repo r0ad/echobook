@@ -52,4 +52,10 @@ public class BookService {
       throw new BusinessException(ErrorCode.NOT_FOUND, "书不存在");
     }
   }
+
+  /** 返回成员在本书中的角色；非成员与不存在的书使用同一错误，避免泄露资源是否存在。 */
+  public MemberRole roleFor(String bookId, String userId) {
+    return books.roleOf(bookId, userId)
+        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "书不存在"));
+  }
 }

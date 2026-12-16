@@ -3,6 +3,7 @@ package io.r0ad.echobook.presentation.api;
 import io.r0ad.echobook.application.book.BookService;
 import io.r0ad.echobook.common.ApiResponse;
 import io.r0ad.echobook.domain.book.Book;
+import io.r0ad.echobook.domain.book.MemberRole;
 import io.r0ad.echobook.domain.user.User;
 import io.r0ad.echobook.presentation.web.CurrentUserResolver;
 import jakarta.servlet.http.HttpServletRequest;
@@ -46,7 +47,10 @@ public class BookController {
   @GetMapping
   public ApiResponse<List<Views.BookView>> list(HttpServletRequest request) {
     User user = currentUser.resolve(request);
-    return ApiResponse.ok(books.listForUser(user.id()).stream().map(Views.BookView::of).toList());
+    return ApiResponse.ok(
+        books.listForUser(user.id()).stream()
+            .map(book -> Views.BookView.of(book, books.roleFor(book.id(), user.id())))
+            .toList());
   }
 
   @PostMapping
@@ -54,14 +58,16 @@ public class BookController {
       @Valid @RequestBody CreateBookRequest body, HttpServletRequest request) {
     User user = currentUser.resolve(request);
     Book book = books.create(user.id(), body.title(), body.subtitle(), body.dedication());
-    return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(Views.BookView.of(book)));
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(ApiResponse.ok(Views.BookView.of(book, MemberRole.OWNER)));
   }
 
   @GetMapping("/{bookId}")
   public ApiResponse<Views.BookView> get(
       @PathVariable String bookId, HttpServletRequest request) {
     User user = currentUser.resolve(request);
-    return ApiResponse.ok(Views.BookView.of(books.getForMember(bookId, user.id())));
+    return ApiResponse.ok(
+        Views.BookView.of(books.getForMember(bookId, user.id()), books.roleFor(bookId, user.id())));
   }
 
   @DeleteMapping("/{bookId}")

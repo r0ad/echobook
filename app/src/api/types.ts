@@ -4,6 +4,7 @@ export interface Book {
   subtitle: string
   dedication: string
   status: string
+  role?: 'owner' | 'collaborator' | 'storyteller' | 'reader'
   createdAt: string
   updatedAt: string
 }

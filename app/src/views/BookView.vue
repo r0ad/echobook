@@ -32,6 +32,7 @@ let loadGeneration = 0
 
 const count = computed(() => content.value.replace(/\s/g, '').length)
 const canSave = computed(() => count.value >= 20 && !saving.value)
+const isOwner = computed(() => book.value?.role === 'owner')
 
 function releasePhoto(photo: PhotoItem) {
   if (photo.objectUrl) {
@@ -263,7 +264,7 @@ onBeforeUnmount(() => {
           <el-button @click="router.push(`/books/${bookId}/conversation`)">去追问</el-button>
           <el-button type="primary" @click="router.push(`/books/${bookId}/outline`)">整理成书</el-button>
           <el-button data-testid="export-book" @click="exportArchive">导出档案</el-button>
-          <el-button type="danger" plain data-testid="purge-book" @click="purgeBook">永久删除</el-button>
+          <el-button v-if="isOwner" type="danger" plain data-testid="purge-book" @click="purgeBook">永久删除</el-button>
         </template>
       </PageHeader>
 

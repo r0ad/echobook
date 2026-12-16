@@ -56,4 +56,16 @@ class BookServiceTest {
         .extracting(e -> ((BusinessException) e).errorCode())
         .isEqualTo(ErrorCode.NOT_FOUND);
   }
+
+  @Test
+  void roleForReturnsMemberRoleAndRejectsOutsider() {
+    Book book = repository.seed("我的书", "u1");
+
+    assertThat(service.roleFor(book.id(), "u1"))
+        .isEqualTo(io.r0ad.echobook.domain.book.MemberRole.OWNER);
+    assertThatThrownBy(() -> service.roleFor(book.id(), "u2"))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+  }
 }
