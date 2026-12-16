@@ -11,6 +11,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
@@ -74,6 +75,30 @@ class OpenAiReplyGeneratorTest {
 
     assertThat(reply.fallback()).isTrue();
     assertThat(reply.text()).startsWith("[降级]");
+  }
+
+  @Test
+  void sendsConfirmedMemoryContextToModel() throws IOException {
+    AtomicReference<String> requestBody = new AtomicReference<>("");
+    startServer(
+        exchange -> {
+          requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+          respond(exchange, 200, "{\"choices\":[{\"message\":{\"content\":\"后来去过城南电影院吗？\"}}]}");
+        });
+    ReplyGenerator.Prompt prompt =
+        new ReplyGenerator.Prompt(
+            "我的一生",
+            List.of("小时候去城南电影院。"),
+            "后来呢",
+            1,
+            List.of("[地点] 城南电影院 — 出处：讲述 story-1「去城南电影院看电影」"));
+
+    ReplyGenerator.Reply reply = generator(Duration.ofSeconds(2)).generate(prompt);
+
+    assertThat(reply.fallback()).isFalse();
+    assertThat(requestBody.get())
+        .contains("这本书里已确认的记忆（仅作为事实，不要编造）：")
+        .contains("- [地点] 城南电影院 — 出处：讲述 story-1「去城南电影院看电影」");
   }
 
   private ReplyGenerator generator(Duration timeout) {

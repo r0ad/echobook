@@ -78,6 +78,12 @@ public class LlmReplyGenerator implements ReplyGenerator {
     } else {
       sb.append("对方还没有写过完整的一段。\n");
     }
+    if (!prompt.memoryContext().isEmpty()) {
+      sb.append("这本书里已确认的记忆（仅作为事实，不要编造）：\n");
+      for (String memory : prompt.memoryContext()) {
+        sb.append("- ").append(memory).append('\n');
+      }
+    }
     sb.append("对方刚说：").append(prompt.userMessage());
     return sb.toString();
   }

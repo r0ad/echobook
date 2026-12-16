@@ -9,6 +9,7 @@ import io.r0ad.echobook.domain.conversation.ConversationRepository;
 import io.r0ad.echobook.domain.conversation.ConversationState;
 import io.r0ad.echobook.domain.conversation.Message;
 import io.r0ad.echobook.domain.conversation.ReplyGenerator;
+import io.r0ad.echobook.domain.memory.MemoryRepository;
 import io.r0ad.echobook.domain.story.Story;
 import io.r0ad.echobook.domain.story.StoryRepository;
 import java.time.Clock;
@@ -29,6 +30,7 @@ public class ConversationService {
 
   private final BookRepository books;
   private final StoryRepository stories;
+  private final BookContextAssembler context;
   private final ConversationRepository conversations;
   private final ReplyGenerator generator;
   private final Clock clock;
@@ -37,12 +39,14 @@ public class ConversationService {
   public ConversationService(
       BookRepository books,
       StoryRepository stories,
+      MemoryRepository memories,
       ConversationRepository conversations,
       ReplyGenerator generator,
       Clock clock,
       int maxReplies) {
     this.books = books;
     this.stories = stories;
+    this.context = new BookContextAssembler(memories);
     this.conversations = conversations;
     this.generator = generator;
     this.clock = clock;
@@ -152,7 +156,7 @@ public class ConversationService {
     String bookTitle =
         books.findById(conversation.bookId()).map(Book::title).orElse("这本书");
     ReplyGenerator.Prompt prompt =
-        new ReplyGenerator.Prompt(bookTitle, excerpts, text, answered + 1);
+        new ReplyGenerator.Prompt(bookTitle, excerpts, text, answered + 1, memoryContext(conversation, text));
     try {
       ReplyGenerator.Reply reply = generator.generate(prompt);
       if (reply == null || reply.text() == null || reply.text().isBlank()) {
@@ -164,6 +168,16 @@ public class ConversationService {
           : value;
     } catch (RuntimeException e) {
       return fallback(recent);
+    }
+  }
+
+  private List<String> memoryContext(Conversation conversation, String text) {
+    try {
+      return context.assemble(conversation.bookId(), text).stream()
+          .map(BookContextAssembler::format)
+          .toList();
+    } catch (RuntimeException e) {
+      return List.of();
     }
   }
 
