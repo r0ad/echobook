@@ -44,7 +44,7 @@ public class MemoryService {
   public List<Memory> extract(String userId, String storyId) {
     Story story = stories.findById(storyId)
         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "讲述不存在"));
-    books.requireMember(story.bookId(), userId);
+    books.requireWriter(story.bookId(), userId);
 
     List<CandidateMemory> candidates =
         extractor.extract(new ExtractionInput("", story.content()));
@@ -87,7 +87,7 @@ public class MemoryService {
   private Memory transition(String userId, String memoryId, MemoryStatus target) {
     Memory memory = memories.findById(memoryId)
         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "记忆不存在"));
-    books.requireMember(memory.bookId(), userId);
+    books.requireWriter(memory.bookId(), userId);
     if (memory.status() == target) {
       return memory;
     }

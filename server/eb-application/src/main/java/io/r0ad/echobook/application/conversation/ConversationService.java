@@ -53,6 +53,7 @@ public class ConversationService {
     if (!books.isMember(bookId, userId)) {
       throw new BusinessException(ErrorCode.NOT_FOUND, "书不存在");
     }
+    io.r0ad.echobook.application.book.BookAccess.requireWriter(books, bookId, userId);
     Instant now = clock.instant();
     Conversation conversation =
         Conversation.create(UUID.randomUUID().toString(), bookId, storytellerId, now);
@@ -90,6 +91,7 @@ public class ConversationService {
 
   public ConversationTurn postMessage(String userId, String conversationId, String content) {
     Conversation conversation = requireConversation(userId, conversationId);
+    io.r0ad.echobook.application.book.BookAccess.requireWriter(books, conversation.bookId(), userId);
     String text = content == null ? "" : content.strip();
     if (text.isEmpty() || text.length() > Message.MAX_CONTENT_LENGTH) {
       throw new BusinessException(
@@ -125,6 +127,7 @@ public class ConversationService {
 
   public Conversation pause(String userId, String conversationId) {
     Conversation conversation = requireConversation(userId, conversationId);
+    io.r0ad.echobook.application.book.BookAccess.requireWriter(books, conversation.bookId(), userId);
     Conversation paused = conversation.withState(ConversationState.PAUSED, clock.instant());
     conversations.save(paused);
     return paused;
