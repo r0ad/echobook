@@ -34,6 +34,7 @@ const saving = ref(false)
 const sharing = ref(false)
 const shareUrl = ref('')
 const shareExpiresAt = ref('')
+const shareId = ref('')
 const error = ref('')
 let loadSeq = 0
 let selectSeq = 0
@@ -81,6 +82,7 @@ async function createShareLink() {
   error.value = ''
   try {
     const created = await api.createShareLink(bookId.value, draft.value.id)
+    shareId.value = created.id
     shareUrl.value = new URL(created.url, window.location.origin).toString()
     shareExpiresAt.value = formatTime(created.expiresAt)
     try {
@@ -93,6 +95,19 @@ async function createShareLink() {
     error.value = (e as Error).message
   } finally {
     sharing.value = false
+  }
+}
+
+async function revokeShareLink() {
+  if (!shareId.value || !window.confirm('撤销后，已发出的这条只读链接将立即失效。确定撤销？')) return
+  try {
+    await api.revokeShareLink(bookId.value, shareId.value)
+    shareId.value = ''
+    shareUrl.value = ''
+    shareExpiresAt.value = ''
+    ElMessage.success('分享链接已撤销')
+  } catch (e) {
+    ElMessage.error((e as Error).message || '撤销失败')
   }
 }
 
@@ -481,6 +496,9 @@ onMounted(async () => {
                 <div v-if="shareUrl" class="muted" data-testid="share-link-result" style="margin-top: 12px">
                   <p>只读分享链接（{{ shareExpiresAt }} 前有效，无需登录即可查看）：</p>
                   <a :href="shareUrl" target="_blank" rel="noopener">{{ shareUrl }}</a>
+                  <div style="margin-top: 8px">
+                    <el-button size="small" data-testid="revoke-share-link" @click="revokeShareLink">撤销这条分享链接</el-button>
+                  </div>
                 </div>
               </div>
             </template>

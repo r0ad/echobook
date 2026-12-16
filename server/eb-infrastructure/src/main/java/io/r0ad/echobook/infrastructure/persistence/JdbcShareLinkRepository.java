@@ -4,6 +4,7 @@ import io.r0ad.echobook.domain.share.ShareLink;
 import io.r0ad.echobook.domain.share.ShareLinkRepository;
 import io.r0ad.echobook.domain.share.SharedDraft;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -36,7 +37,7 @@ public class JdbcShareLinkRepository implements ShareLinkRepository {
   public Optional<ShareLink> findByTokenHash(String tokenHash) {
     return jdbc.sql("""
         SELECT id, book_id, draft_id, token_hash, created_at, expires_at
-        FROM eb_share_link WHERE token_hash = :hash
+        FROM eb_share_link WHERE token_hash = :hash AND revoked_at IS NULL
         """)
         .param("hash", tokenHash)
         .query((rs, row) -> new ShareLink(
@@ -47,6 +48,18 @@ public class JdbcShareLinkRepository implements ShareLinkRepository {
             rs.getTimestamp("created_at").toInstant(),
             rs.getTimestamp("expires_at").toInstant()))
         .optional();
+  }
+
+  @Override
+  public boolean revoke(String bookId, String id, Instant revokedAt) {
+    return jdbc.sql("""
+        UPDATE eb_share_link SET revoked_at = :revokedAt
+        WHERE id = :id AND book_id = :bookId AND revoked_at IS NULL
+        """)
+        .param("revokedAt", Timestamp.from(revokedAt))
+        .param("id", id)
+        .param("bookId", bookId)
+        .update() == 1;
   }
 
   @Override

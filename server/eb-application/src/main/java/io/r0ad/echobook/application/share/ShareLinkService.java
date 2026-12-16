@@ -41,9 +41,16 @@ public class ShareLinkService {
     String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     Instant now = clock.instant();
     Instant expiresAt = now.plus(TTL);
-    links.save(new ShareLink(
-        UUID.randomUUID().toString(), bookId, draftId, hash(token), now, expiresAt));
-    return new Created("/s/" + token, expiresAt);
+    String id = UUID.randomUUID().toString();
+    links.save(new ShareLink(id, bookId, draftId, hash(token), now, expiresAt));
+    return new Created(id, "/s/" + token, expiresAt);
+  }
+
+  public void revoke(String userId, String bookId, String id) {
+    books.requireWriter(bookId, userId);
+    if (!links.revoke(bookId, id, clock.instant())) {
+      throw new BusinessException(ErrorCode.NOT_FOUND, "分享链接不存在或已撤销");
+    }
   }
 
   public SharedDraft read(String token) {
@@ -68,5 +75,5 @@ public class ShareLinkService {
     }
   }
 
-  public record Created(String url, Instant expiresAt) {}
+  public record Created(String id, String url, Instant expiresAt) {}
 }

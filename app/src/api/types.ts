@@ -116,6 +116,7 @@ export interface DraftVersion {
 export type FinalSource = 'ORIGINAL' | 'DRAFT'
 
 export interface ShareLink {
+  id: string
   url: string
   expiresAt: string
 }

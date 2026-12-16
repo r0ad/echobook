@@ -10,6 +10,7 @@ import java.time.Instant;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,7 +31,14 @@ public class ShareLinkController {
       @PathVariable String bookId, @PathVariable String draftId, HttpServletRequest request) {
     String userId = currentUser.resolve(request).id();
     ShareLinkService.Created created = shares.create(userId, bookId, draftId);
-    return ApiResponse.ok(new ShareCreatedView(created.url(), created.expiresAt()));
+    return ApiResponse.ok(new ShareCreatedView(created.id(), created.url(), created.expiresAt()));
+  }
+
+  @DeleteMapping("/api/v1/books/{bookId}/share-links/{id}")
+  public ApiResponse<Void> revoke(
+      @PathVariable String bookId, @PathVariable String id, HttpServletRequest request) {
+    shares.revoke(currentUser.resolve(request).id(), bookId, id);
+    return ApiResponse.ok(null);
   }
 
   @GetMapping(value = "/s/{token}", produces = MediaType.TEXT_HTML_VALUE)
@@ -74,5 +82,5 @@ public class ShareLinkController {
         .replace("\"", "&quot;").replace("'", "&#39;");
   }
 
-  public record ShareCreatedView(String url, Instant expiresAt) {}
+  public record ShareCreatedView(String id, String url, Instant expiresAt) {}
 }

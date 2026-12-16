@@ -323,6 +323,10 @@ export const api = {
     request<ShareLink>(`/api/v1/books/${bookId}/drafts/${draftId}/share-links`, {
       method: 'POST',
     }),
+  revokeShareLink: (bookId: string, id: string) =>
+    request<void>(`/api/v1/books/${bookId}/share-links/${id}`, {
+      method: 'DELETE',
+    }),
 
   generateOutline: (bookId: string) =>
     request<Outline>(`/api/v1/books/${bookId}/outline:generate`, { method: 'POST' }),

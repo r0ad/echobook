@@ -73,8 +73,25 @@ class ShareLinkServiceTest {
     assertThat(links.items()).isEmpty();
   }
 
+  @Test
+  void writerRevokesLinkAndTokenStopsWorkingWhileOtherLinksStayValid() {
+    ShareLinkService.Created first = service.create("writer", "book-1", "draft-1");
+    ShareLinkService.Created second = service.create("writer", "book-1", "draft-1");
+
+    assertThatThrownBy(() -> service.revoke("reader", "book-1", first.id()))
+        .isInstanceOf(BusinessException.class);
+    service.revoke("writer", "book-1", first.id());
+
+    assertThatThrownBy(() -> service.read(first.url().substring(3)))
+        .isInstanceOf(BusinessException.class);
+    assertThat(service.read(second.url().substring(3)).draftTitle()).isEqualTo("第一稿");
+    assertThatThrownBy(() -> service.revoke("writer", "book-1", first.id()))
+        .isInstanceOf(BusinessException.class);
+  }
+
   private static final class MemoryLinks implements ShareLinkRepository {
     private final List<ShareLink> saved = new ArrayList<>();
+    private final java.util.Set<String> revoked = new java.util.HashSet<>();
     private final Map<String, SharedDraft> drafts = new HashMap<>();
 
     List<ShareLink> items() {
@@ -88,7 +105,14 @@ class ShareLinkServiceTest {
 
     @Override
     public Optional<ShareLink> findByTokenHash(String tokenHash) {
-      return saved.stream().filter(link -> link.tokenHash().equals(tokenHash)).findFirst();
+      return saved.stream().filter(link -> !revoked.contains(link.id()))
+          .filter(link -> link.tokenHash().equals(tokenHash)).findFirst();
+    }
+
+    @Override
+    public boolean revoke(String bookId, String id, Instant revokedAt) {
+      boolean matched = saved.stream().anyMatch(link -> link.id().equals(id) && link.bookId().equals(bookId));
+      return matched && revoked.add(id);
     }
 
     @Override
