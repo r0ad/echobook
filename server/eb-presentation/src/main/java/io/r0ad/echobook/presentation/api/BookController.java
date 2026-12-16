@@ -4,6 +4,7 @@ import io.r0ad.echobook.application.book.BookService;
 import io.r0ad.echobook.common.ApiResponse;
 import io.r0ad.echobook.domain.book.Book;
 import io.r0ad.echobook.domain.user.User;
+import io.r0ad.echobook.domain.user.UserRepository;
 import io.r0ad.echobook.presentation.web.CurrentUserResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -24,10 +25,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class BookController {
 
   private final BookService books;
+  private final UserRepository users;
   private final CurrentUserResolver currentUser;
 
-  public BookController(BookService books, CurrentUserResolver currentUser) {
+  public BookController(BookService books, UserRepository users, CurrentUserResolver currentUser) {
     this.books = books;
+    this.users = users;
     this.currentUser = currentUser;
   }
 
@@ -57,7 +60,7 @@ public class BookController {
       @PathVariable String bookId, HttpServletRequest request) {
     User user = currentUser.resolve(request);
     return ApiResponse.ok(books.listMembers(bookId, user.id()).stream()
-        .map(MemberResponse::of).toList());
+        .map(m -> MemberResponse.of(m, users.findById(m.userId()).orElse(null))).toList());
   }
 
   @PostMapping("/{bookId}/members")
@@ -67,7 +70,8 @@ public class BookController {
       HttpServletRequest request) {
     User user = currentUser.resolve(request);
     var member = books.addMember(bookId, user.id(), body.email(), body.role());
-    return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(MemberResponse.of(member)));
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(ApiResponse.ok(MemberResponse.of(member, users.findById(member.userId()).orElse(null))));
   }
 
   @PutMapping("/{bookId}/members/{userId}")
@@ -80,7 +84,7 @@ public class BookController {
     books.changeMemberRole(bookId, actor.id(), userId, body.role());
     var member = books.listMembers(bookId, actor.id()).stream()
         .filter(m -> m.userId().equals(userId)).findFirst().orElseThrow();
-    return ApiResponse.ok(MemberResponse.of(member));
+    return ApiResponse.ok(MemberResponse.of(member, users.findById(member.userId()).orElse(null)));
   }
 
   @DeleteMapping("/{bookId}/members/{userId}")
@@ -99,10 +103,12 @@ public class BookController {
   public record ChangeRoleRequest(
       @jakarta.validation.constraints.NotNull io.r0ad.echobook.domain.book.MemberRole role) {}
 
-  public record MemberResponse(String bookId, String userId,
+  public record MemberResponse(String bookId, String userId, String email, String displayName,
       io.r0ad.echobook.domain.book.MemberRole role, java.time.Instant createdAt) {
-    static MemberResponse of(io.r0ad.echobook.domain.book.BookMember m) {
-      return new MemberResponse(m.bookId(), m.userId(), m.role(), m.createdAt());
+    static MemberResponse of(io.r0ad.echobook.domain.book.BookMember m, User user) {
+      return new MemberResponse(m.bookId(), m.userId(),
+          user == null ? null : user.email(), user == null ? null : user.displayName(),
+          m.role(), m.createdAt());
     }
   }
 }

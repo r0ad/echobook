@@ -26,9 +26,10 @@ const roleLabels: Record<MemberRole, string> = {
 }
 const roleOptions: MemberRole[] = ['COLLABORATOR', 'STORYTELLER', 'READER']
 const isOwner = computed(() => members.value.some((m) => m.role === 'OWNER' && m.userId === auth.user?.id))
-const memberName = computed(() => (id: string) => {
-  if (id === auth.user?.id) return `${auth.user.displayName}（我）`
-  return `成员 ${id.slice(0, 8)}`
+const memberName = computed(() => (member: BookMember) => {
+  const name = member.displayName || member.email || `成员 ${member.userId.slice(0, 8)}`
+  if (member.userId === auth.user?.id) return `${name}（我）`
+  return name
 })
 
 async function load() {
@@ -118,7 +119,10 @@ onMounted(load)
           <thead><tr><th>成员</th><th>角色</th><th v-if="isOwner">操作</th></tr></thead>
           <tbody>
             <tr v-for="member in members" :key="member.userId" :data-testid="`member-row-${member.userId}`">
-              <td>{{ memberName(member.userId) }}</td>
+              <td>
+                <div>{{ memberName(member) }}</div>
+                <div v-if="member.email && member.email !== memberName(member)" class="muted">{{ member.email }}</div>
+              </td>
               <td>
                 <el-select
                   v-if="isOwner && member.role !== 'OWNER'"

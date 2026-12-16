@@ -13,6 +13,8 @@ export type MemberRole = 'OWNER' | 'COLLABORATOR' | 'STORYTELLER' | 'READER'
 export interface BookMember {
   bookId: string
   userId: string
+  email: string | null
+  displayName: string | null
   role: MemberRole
   createdAt: string
 }
