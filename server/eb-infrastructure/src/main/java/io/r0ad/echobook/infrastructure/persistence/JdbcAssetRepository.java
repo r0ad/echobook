@@ -21,11 +21,16 @@ public class JdbcAssetRepository implements AssetRepository {
 
   @Override
   public void save(Asset asset) {
+    save(asset, null);
+  }
+
+  @Override
+  public void save(Asset asset, String idempotencyKey) {
     jdbc.sql("""
             INSERT INTO eb_asset (id, book_id, uploader_id, filename, mime, size_bytes, sha256,
-                                  width, height, storage_key, created_at)
+                                  width, height, storage_key, created_at, idempotency_key)
             VALUES (:id, :bookId, :uploaderId, :filename, :mime, :sizeBytes, :sha256,
-                    :width, :height, :storageKey, :createdAt)
+                    :width, :height, :storageKey, :createdAt, :idempotencyKey)
             """)
         .param("id", asset.id())
         .param("bookId", asset.bookId())
@@ -38,7 +43,22 @@ public class JdbcAssetRepository implements AssetRepository {
         .param("height", asset.height())
         .param("storageKey", asset.storageKey())
         .param("createdAt", Timestamp.from(asset.createdAt()))
+        .param("idempotencyKey", idempotencyKey)
         .update();
+  }
+
+  @Override
+  public Optional<Asset> findByIdempotencyKey(
+      String bookId, String uploaderId, String idempotencyKey) {
+    return jdbc.sql("""
+            SELECT * FROM eb_asset
+            WHERE book_id = :bookId AND uploader_id = :uploaderId AND idempotency_key = :key
+            """)
+        .param("bookId", bookId)
+        .param("uploaderId", uploaderId)
+        .param("key", idempotencyKey)
+        .query((rs, rowNum) -> map(rs))
+        .optional();
   }
 
   @Override

@@ -189,18 +189,21 @@ export const api = {
 
   listStories: (bookId: string) => request<Story[]>(`/api/v1/books/${bookId}/stories`),
 
-  addStory: (bookId: string, content: string) =>
+  addStory: (bookId: string, content: string, idempotencyKey?: string) =>
     request<Story>(`/api/v1/books/${bookId}/stories`, {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify({ content }),
     }),
 
-  uploadAsset: async (bookId: string, file: File): Promise<Asset> => {
+  uploadAsset: async (bookId: string, file: File, idempotencyKey?: string): Promise<Asset> => {
     const form = new FormData()
     form.append('file', file)
     const response = await fetch(`${apiBaseUrl()}/api/v1/books/${bookId}/assets`, {
       method: 'POST',
-      headers: authHeaders(),
+      headers: idempotencyKey
+        ? { ...authHeaders(), 'Idempotency-Key': idempotencyKey }
+        : authHeaders(),
       body: form,
     })
     if (!response.ok) throw await parseError(response)

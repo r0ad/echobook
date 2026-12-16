@@ -60,4 +60,15 @@ class StoryServiceTest {
 
     assertThat(service.list(book.id(), "u1")).hasSize(1);
   }
+
+  @Test
+  void repeatedIdempotencyKeyReturnsOriginalStoryWithoutDuplicating() {
+    String content = "offline retry should never create a second story entry";
+
+    Story first = service.add(book.id(), "u1", content, StoryStatus.DRAFT, "retry-1");
+    Story second = service.add(book.id(), "u1", content, StoryStatus.DRAFT, "retry-1");
+
+    assertThat(second.id()).isEqualTo(first.id());
+    assertThat(stories.findByBookId(book.id())).hasSize(1);
+  }
 }

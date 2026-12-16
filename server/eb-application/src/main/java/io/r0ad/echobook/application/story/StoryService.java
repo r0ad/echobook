@@ -24,7 +24,23 @@ public class StoryService {
   }
 
   public Story add(String bookId, String userId, String content, StoryStatus status) {
+    return add(bookId, userId, content, status, null);
+  }
+
+  public Story add(
+      String bookId, String userId, String content, StoryStatus status, String idempotencyKey) {
     books.requireMember(bookId, userId);
+    String key = idempotencyKey == null || idempotencyKey.isBlank()
+        ? null : idempotencyKey.strip();
+    if (key != null && key.length() > 100) {
+      throw new BusinessException(ErrorCode.VALIDATION_FAILED, "Idempotency-Key 最多 100 个字符");
+    }
+    if (key != null) {
+      var existing = stories.findByIdempotencyKey(bookId, userId, key);
+      if (existing.isPresent()) {
+        return existing.get();
+      }
+    }
     String stripped = content == null ? "" : content.strip();
     int length = stripped.length();
     if (length < Story.MIN_CHARS) {
@@ -41,7 +57,7 @@ public class StoryService {
     } catch (IllegalArgumentException e) {
       throw new BusinessException(ErrorCode.VALIDATION_FAILED, e.getMessage());
     }
-    stories.save(story);
+    stories.save(story, key);
     return story;
   }
 

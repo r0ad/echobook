@@ -1,11 +1,21 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '../api/client'
 import type { Asset, Book, Story } from '../api/types'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
+import {
+  clearDraft,
+  clearPending,
+  enqueuePending,
+  isNetworkFailure,
+  listPending,
+  loadDraft,
+  saveDraft,
+} from '../lib/offlineStories'
+import { listQueuedPhotos, queuePhoto, removeQueuedPhoto } from '../lib/offlinePhotos'
 
 interface PhotoItem {
   asset: Asset
@@ -27,6 +37,13 @@ const loading = ref(false)
 const saving = ref(false)
 const uploading = ref(false)
 const error = ref('')
+const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
+const pendingCount = ref(0)
+const pendingPhotoCount = ref(0)
+const draftSaved = ref(false)
+let flushing = false
+let flushingPhotos = false
+let draftReady = false
 let disposed = false
 let loadGeneration = 0
 
@@ -142,15 +159,112 @@ async function save() {
   if (!canSave.value) return
   saving.value = true
   error.value = ''
+  const idempotencyKey = crypto.randomUUID()
   try {
-    const story = await api.addStory(bookId.value, content.value.trim())
+    const story = await api.addStory(bookId.value, content.value.trim(), idempotencyKey)
     stories.value = [story, ...stories.value]
     content.value = ''
+    clearDraft(localStorage, bookId.value)
+    draftSaved.value = false
     ElMessage.success('写好了，已经收进书里')
   } catch (e) {
-    error.value = (e as Error).message
+    if (isNetworkFailure(e, navigator.onLine)) {
+      enqueuePending(
+        localStorage,
+        bookId.value,
+        content.value.trim(),
+        () => idempotencyKey,
+      )
+      clearDraft(localStorage, bookId.value)
+      content.value = ''
+      draftSaved.value = false
+      pendingCount.value = listPending(localStorage, bookId.value).length
+      ElMessage.info('先存在这台设备上，网络恢复后会自动收进书里')
+    } else {
+      error.value = (e as Error).message
+    }
   } finally {
     saving.value = false
+  }
+}
+
+async function flushPending() {
+  if (flushing || !navigator.onLine || !bookId.value) return
+  flushing = true
+  try {
+    for (const item of listPending(localStorage, bookId.value)) {
+      if (!navigator.onLine) break
+      try {
+        const story = await api.addStory(bookId.value, item.content, item.id)
+        stories.value = [story, ...stories.value.filter((existing) => existing.id !== story.id)]
+        clearPending(localStorage, bookId.value, item.id)
+        ElMessage.success('离线讲述已收进书里')
+      } catch (e) {
+        if (isNetworkFailure(e, navigator.onLine)) break
+        // 服务端明确拒绝（例如超长）时退回编辑框，不无限重试。
+        clearPending(localStorage, bookId.value, item.id)
+        const current = loadDraft(localStorage, bookId.value)
+        const restored = current ? `${item.content}\n\n${current}` : item.content
+        saveDraft(localStorage, bookId.value, restored)
+        if (!content.value) content.value = restored
+        error.value = (e as Error).message
+      }
+    }
+  } finally {
+    pendingCount.value = listPending(localStorage, bookId.value).length
+    flushing = false
+  }
+}
+
+function onOnline() {
+  online.value = true
+  void flushPending()
+  void flushPendingPhotos()
+}
+
+function onOffline() {
+  online.value = false
+}
+
+async function refreshPendingPhotos() {
+  try {
+    pendingPhotoCount.value = (await listQueuedPhotos(bookId.value)).length
+  } catch {
+    pendingPhotoCount.value = 0
+  }
+}
+
+async function flushPendingPhotos() {
+  if (flushingPhotos || !navigator.onLine || !bookId.value) return
+  flushingPhotos = true
+  let uploadedAny = false
+  try {
+    let queued = []
+    try {
+      queued = await listQueuedPhotos(bookId.value)
+    } catch {
+      return
+    }
+    for (const item of queued) {
+      if (!navigator.onLine || disposed) break
+      try {
+        await api.uploadAsset(bookId.value, item.file, item.id)
+        await removeQueuedPhoto(item.id)
+        uploadedAny = true
+      } catch (e) {
+        if (isNetworkFailure(e, navigator.onLine)) break
+        // 服务端明确拒绝（格式或大小）的文件不再重试，提示用户重新选择。
+        await removeQueuedPhoto(item.id)
+        photoError.value = `有离线照片未能保存：${(e as Error).message}`
+      }
+    }
+  } finally {
+    await refreshPendingPhotos()
+    flushingPhotos = false
+  }
+  if (uploadedAny && !disposed) {
+    ElMessage.success('离线照片已上传')
+    await load()
   }
 }
 
@@ -159,10 +273,17 @@ async function onFile(event: Event) {
   const file = input.files?.[0]
   if (!file || photosListLoading.value) return
   const generation = loadGeneration
+  const idempotencyKey = crypto.randomUUID()
   uploading.value = true
   error.value = ''
   try {
-    const asset = await api.uploadAsset(bookId.value, file)
+    if (!navigator.onLine) {
+      await queuePhoto(bookId.value, file, idempotencyKey)
+      await refreshPendingPhotos()
+      ElMessage.info('照片先存在这台设备上，网络恢复后自动上传')
+      return
+    }
+    const asset = await api.uploadAsset(bookId.value, file, idempotencyKey)
     if (disposed || generation !== loadGeneration) return
     const photo: PhotoItem = { asset, objectUrl: null, state: 'loading' }
     photos.value = [photo, ...photos.value]
@@ -179,7 +300,17 @@ async function onFile(event: Event) {
     ElMessage.success('照片已上传')
   } catch (e) {
     if (disposed || generation !== loadGeneration) return
-    error.value = (e as Error).message
+    if (isNetworkFailure(e, navigator.onLine)) {
+      try {
+        await queuePhoto(bookId.value, file, idempotencyKey)
+        await refreshPendingPhotos()
+        ElMessage.info('网络不可用，照片已先存在这台设备上')
+      } catch {
+        error.value = (e as Error).message
+      }
+    } else {
+      error.value = (e as Error).message
+    }
   } finally {
     uploading.value = false
     input.value = ''
@@ -207,10 +338,36 @@ function when(iso: string) {
   return new Date(iso).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-onMounted(load)
+watch(content, (value) => {
+  if (!draftReady || !bookId.value) return
+  saveDraft(localStorage, bookId.value, value)
+  draftSaved.value = value.length > 0
+})
+
+onMounted(async () => {
+  window.addEventListener('online', onOnline)
+  window.addEventListener('offline', onOffline)
+  await load()
+  if (!bookId.value) return
+  pendingCount.value = listPending(localStorage, bookId.value).length
+  await refreshPendingPhotos()
+  if (!content.value) {
+    const restored = loadDraft(localStorage, bookId.value)
+    if (restored) {
+      content.value = restored
+      ElMessage.info('已恢复上次没写完的草稿')
+    }
+  }
+  draftReady = true
+  draftSaved.value = content.value.length > 0
+  void flushPending()
+  void flushPendingPhotos()
+})
 onBeforeUnmount(() => {
   disposed = true
   loadGeneration += 1
+  window.removeEventListener('online', onOnline)
+  window.removeEventListener('offline', onOffline)
   releasePhotos()
 })
 </script>
@@ -248,6 +405,14 @@ onBeforeUnmount(() => {
             />
             <div class="row" style="margin-top: 12px">
               <span class="muted" data-testid="story-count">{{ count }} 字（至少 20 字）</span>
+              <span v-if="!online" class="muted" data-testid="offline-status">当前离线，内容会先存在这台设备上</span>
+              <span v-else-if="draftSaved" class="muted" data-testid="draft-status">草稿已保存在本机</span>
+              <span v-if="pendingCount > 0" class="muted" data-testid="pending-count">
+                {{ pendingCount }} 段等待网络恢复后保存
+              </span>
+              <span v-if="pendingPhotoCount > 0" class="muted" data-testid="pending-photo-count">
+                {{ pendingPhotoCount }} 张照片等待网络恢复后上传
+              </span>
               <span class="spacer"></span>
               <el-button type="primary" data-testid="save-story" :disabled="!canSave" :loading="saving" @click="save">
                 写好了
