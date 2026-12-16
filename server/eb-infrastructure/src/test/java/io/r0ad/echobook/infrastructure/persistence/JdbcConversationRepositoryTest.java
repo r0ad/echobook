@@ -64,6 +64,26 @@ class JdbcConversationRepositoryTest {
   }
 
   @Test
+  void persistsSummaryAndFindsLatestFromAnotherConversation() {
+    Instant now = Instant.parse("2026-11-25T01:00:00Z");
+    repository.save(Conversation.create("c1", "b1", null, now));
+    repository.save(Conversation.create("c2", "b1", null, now.plusSeconds(1)));
+    repository.save(Conversation.create("c3", "b2", null, now.plusSeconds(2)));
+
+    repository.save(
+        Conversation.create("c1", "b1", null, now).withSummary("那年我十岁", now.plusSeconds(3)));
+    repository.save(
+        Conversation.create("c2", "b1", null, now).withSummary("后来搬去了城北", now.plusSeconds(4)));
+    repository.save(
+        Conversation.create("c3", "b2", null, now).withSummary("另一本书", now.plusSeconds(5)));
+
+    assertThat(repository.findById("c1").orElseThrow().summary()).isEqualTo("那年我十岁");
+    assertThat(repository.findLatestSummary("b1", "c2").orElseThrow().id()).isEqualTo("c1");
+    assertThat(repository.findLatestSummary("b1", "c1").orElseThrow().id()).isEqualTo("c2");
+    assertThat(repository.findLatestSummary("b2", "c3")).isEmpty();
+  }
+
+  @Test
   void appendsMessagesAndReadsThemInOrder() {
     Instant start = Instant.parse("2026-11-25T02:00:00Z");
     Conversation conversation = Conversation.create("c1", "b1", null, start);

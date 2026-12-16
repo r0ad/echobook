@@ -13,12 +13,19 @@ public interface ReplyGenerator {
       String bookTitle,
       List<String> recentStories,
       String userMessage,
-      int replyIndex) {
+      int replyIndex,
+      String priorSummary) {
+
+    public Prompt(
+        String bookTitle, List<String> recentStories, String userMessage, int replyIndex) {
+      this(bookTitle, recentStories, userMessage, replyIndex, "");
+    }
 
     public Prompt {
       bookTitle = bookTitle == null ? "" : bookTitle;
       recentStories = recentStories == null ? List.of() : List.copyOf(recentStories);
       userMessage = userMessage == null ? "" : userMessage;
+      priorSummary = priorSummary == null ? "" : priorSummary;
     }
   }
 

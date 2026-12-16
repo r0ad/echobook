@@ -112,6 +112,21 @@ async function pause() {
   }
 }
 
+async function startNew() {
+  if (!bookId.value) return
+  controller?.abort()
+  error.value = ''
+  try {
+    sessionStorage.removeItem(`echobook.conversation.${bookId.value}`)
+    const created = await api.createConversation(bookId.value)
+    conversation.value = created
+    sessionStorage.setItem(`echobook.conversation.${bookId.value}`, created.id)
+    messages.value = []
+  } catch (e) {
+    error.value = (e as Error).message
+  }
+}
+
 const stateLabel = computed(() => {
   switch (conversation.value?.state) {
     case 'finished':
@@ -154,11 +169,28 @@ onBeforeUnmount(() => controller?.abort())
           </el-tag>
         </el-tooltip>
         <el-button v-if="conversation" data-testid="pause-conversation" @click="pause">先歇会儿</el-button>
+        <el-button
+          v-if="conversation && (finished || conversation.state === 'paused')"
+          data-testid="start-new-conversation"
+          @click="startNew"
+        >
+          再开一段
+        </el-button>
         <el-button @click="$router.push(`/books/${bookId}/draft`)">去成稿</el-button>
       </template>
     </PageHeader>
 
     <el-alert v-if="error" class="error" type="error" :title="error" show-icon />
+    <el-alert
+      v-if="conversation?.summary"
+      class="session-summary"
+      data-testid="session-summary"
+      type="info"
+      :closable="false"
+      title="这段聊到的（取自你的原话，下次新开一段时会接着参考）"
+      :description="conversation.summary"
+      show-icon
+    />
 
     <div class="chat-shell">
       <div ref="scroller" class="chat-window" data-testid="message-list">

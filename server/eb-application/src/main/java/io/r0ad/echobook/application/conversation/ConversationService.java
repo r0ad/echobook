@@ -23,6 +23,7 @@ public class ConversationService {
   private static final int RECENT_STORY_LIMIT = 3;
   private static final int STORY_EXCERPT_LIMIT = 300;
   private static final int MESSAGE_PAGE_LIMIT = 100;
+  private static final int SUMMARY_MAX_CHARS = 300;
   private static final String CLOSING =
       "今天先到这，你讲的这些我都记下了。下次想接着讲，随时点开。";
   private static final String FALLBACK_PREFIX = "[降级] ";
@@ -109,6 +110,10 @@ public class ConversationService {
       conversations.append(closing);
       Conversation finished =
           conversation.withLastTurn(turnId, now).withState(ConversationState.FINISHED, now);
+      String summary = summaryOf(conversations.listMessages(conversationId, MESSAGE_PAGE_LIMIT));
+      if (summary != null) {
+        finished = finished.withSummary(summary, now);
+      }
       conversations.save(finished);
       return new ConversationTurn(finished, userMessage, closing);
     }
@@ -125,7 +130,12 @@ public class ConversationService {
 
   public Conversation pause(String userId, String conversationId) {
     Conversation conversation = requireConversation(userId, conversationId);
-    Conversation paused = conversation.withState(ConversationState.PAUSED, clock.instant());
+    Instant now = clock.instant();
+    Conversation paused = conversation.withState(ConversationState.PAUSED, now);
+    String summary = summaryOf(conversations.listMessages(conversationId, MESSAGE_PAGE_LIMIT));
+    if (summary != null) {
+      paused = paused.withSummary(summary, now);
+    }
     conversations.save(paused);
     return paused;
   }
@@ -152,7 +162,7 @@ public class ConversationService {
     String bookTitle =
         books.findById(conversation.bookId()).map(Book::title).orElse("这本书");
     ReplyGenerator.Prompt prompt =
-        new ReplyGenerator.Prompt(bookTitle, excerpts, text, answered + 1);
+        new ReplyGenerator.Prompt(bookTitle, excerpts, text, answered + 1, priorSummary(conversation));
     try {
       ReplyGenerator.Reply reply = generator.generate(prompt);
       if (reply == null || reply.text() == null || reply.text().isBlank()) {
@@ -170,6 +180,34 @@ public class ConversationService {
   private String fallback(List<Story> recent) {
     String quote = recent.isEmpty() ? "这一段" : quoteFrom(recent.get(0).content());
     return FALLBACK_PREFIX + "我先记下你说的这段。可以再讲讲「" + quote + "」当时的样子吗？";
+  }
+
+  private String priorSummary(Conversation conversation) {
+    if (conversation.summary() != null) {
+      return conversation.summary();
+    }
+    return conversations
+        .findLatestSummary(conversation.bookId(), conversation.id())
+        .map(Conversation::summary)
+        .orElse("");
+  }
+
+  /** 只拼接用户自己的原话，不生成新事实；超长时截断并留下省略号。 */
+  static String summaryOf(List<Message> messages) {
+    String joined =
+        messages.stream()
+            .filter(message -> message.role() == io.r0ad.echobook.domain.conversation.MessageRole.USER)
+            .map(Message::content)
+            .map(String::strip)
+            .filter(content -> !content.isEmpty())
+            .reduce((a, b) -> a + "；" + b)
+            .orElse("");
+    if (joined.isEmpty()) {
+      return null;
+    }
+    return joined.length() > SUMMARY_MAX_CHARS
+        ? joined.substring(0, SUMMARY_MAX_CHARS) + "…"
+        : joined;
   }
 
   private static String excerpt(String content) {

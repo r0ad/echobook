@@ -66,6 +66,23 @@ class LlmReplyGeneratorTest {
   }
 
   @Test
+  void includesPriorSessionSummaryInUserPrompt() {
+    java.util.concurrent.atomic.AtomicReference<String> lastUser = new java.util.concurrent.atomic.AtomicReference<>();
+    LlmReplyGenerator generator =
+        new LlmReplyGenerator(
+            properties,
+            (system, user, maxTokens) -> {
+              lastUser.set(user);
+              return "那后来呢？";
+            });
+
+    generator.generate(
+        new Prompt("我的一生", List.of("一段讲述。"), "接着讲", 0, "那年我十岁，住在城南"));
+
+    assertThat(lastUser.get()).contains("上次会话摘要").contains("那年我十岁，住在城南");
+  }
+
+  @Test
   void degradesOnBlankAnswer() {
     LlmReplyGenerator generator = new LlmReplyGenerator(properties, (system, user, maxTokens) -> "  ");
 

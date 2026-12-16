@@ -37,6 +37,7 @@ public class JdbcConversationRepository implements ConversationRepository {
                        storyteller_id = :storytellerId,
                        state = :state,
                        last_turn_id = :lastTurnId,
+                       summary = :summary,
                        updated_at = :updatedAt
                  WHERE id = :id
                 """)
@@ -45,21 +46,23 @@ public class JdbcConversationRepository implements ConversationRepository {
             .param("storytellerId", text(conversation.storytellerId()))
             .param("state", conversation.state().name())
             .param("lastTurnId", text(conversation.lastTurnId()))
+            .param("summary", text(conversation.summary()))
             .param("updatedAt", Timestamp.from(conversation.updatedAt()))
             .update();
     if (updated == 0) {
       jdbc.sql(
               """
               INSERT INTO eb_conversation
-                  (id, book_id, storyteller_id, state, last_turn_id, created_at, updated_at)
+                  (id, book_id, storyteller_id, state, last_turn_id, summary, created_at, updated_at)
               VALUES
-                  (:id, :bookId, :storytellerId, :state, :lastTurnId, :createdAt, :updatedAt)
+                  (:id, :bookId, :storytellerId, :state, :lastTurnId, :summary, :createdAt, :updatedAt)
               """)
           .param("id", conversation.id())
           .param("bookId", conversation.bookId())
           .param("storytellerId", text(conversation.storytellerId()))
           .param("state", conversation.state().name())
           .param("lastTurnId", text(conversation.lastTurnId()))
+          .param("summary", text(conversation.summary()))
           .param("createdAt", Timestamp.from(conversation.createdAt()))
           .param("updatedAt", Timestamp.from(conversation.updatedAt()))
           .update();
@@ -135,6 +138,21 @@ public class JdbcConversationRepository implements ConversationRepository {
         .optional();
   }
 
+  @Override
+  public Optional<Conversation> findLatestSummary(String bookId, String excludeConversationId) {
+    return jdbc.sql(
+            """
+            SELECT * FROM eb_conversation
+             WHERE book_id = :bookId AND id <> :excludeId AND summary <> ''
+             ORDER BY updated_at DESC, id DESC
+             LIMIT 1
+            """)
+        .param("bookId", bookId)
+        .param("excludeId", excludeConversationId)
+        .query((rs, rowNum) -> mapConversation(rs))
+        .optional();
+  }
+
   private static Conversation mapConversation(ResultSet rs) throws SQLException {
     return new Conversation(
         rs.getString("id"),
@@ -143,7 +161,8 @@ public class JdbcConversationRepository implements ConversationRepository {
         ConversationState.valueOf(rs.getString("state")),
         rs.getString("last_turn_id"),
         rs.getTimestamp("created_at").toInstant(),
-        rs.getTimestamp("updated_at").toInstant());
+        rs.getTimestamp("updated_at").toInstant(),
+        rs.getString("summary"));
   }
 
   private static Message mapMessage(ResultSet rs) throws SQLException {
