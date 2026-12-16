@@ -65,12 +65,69 @@ public class AuthService {
     if (!user.hasPassword() || password == null || !hasher.matches(password, user.passwordHash())) {
       throw new BusinessException(ErrorCode.UNAUTHENTICATED, "邮箱或密码不对");
     }
+    if (user.isPendingDeletion()) {
+      if (!Instant.now(clock).isBefore(user.deletionDueAt())) {
+        throw new BusinessException(ErrorCode.ACCOUNT_DELETION_EXPIRED);
+      }
+      throw new BusinessException(ErrorCode.ACCOUNT_PENDING_DELETION);
+    }
+    if (!user.isActive()) {
+      throw new BusinessException(ErrorCode.UNAUTHENTICATED, "邮箱或密码不对");
+    }
     return new AuthenticatedUser(user, tokens.issue(user));
   }
 
   public User requireUser(String userId) {
-    return users.findById(userId)
+    User user = users.findById(userId)
         .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
+    if (!user.isActive()) {
+      throw new BusinessException(ErrorCode.TOKEN_INVALID);
+    }
+    return user;
+  }
+
+  /** 凭当前密码申请注销；账号立即进入 30 天冷静期待清理。 */
+  public User requestDeletion(String userId, String password) {
+    User user = requireActiveUser(userId);
+    if (!user.hasPassword() || password == null || !hasher.matches(password, user.passwordHash())) {
+      throw new BusinessException(ErrorCode.UNAUTHENTICATED, "密码不对");
+    }
+    User closed = user.requestDeletion(Instant.now(clock));
+    users.save(closed);
+    return closed;
+  }
+
+  /**
+   * 公开恢复入口：必须同时提供正确邮箱与密码。到期后冷静期不可逆，未到期则恢复并签发新令牌。
+   */
+  public AuthenticatedUser restoreAccount(String email, String password) {
+    String normalizedEmail = normalizeEmail(email);
+    User user = users.findByEmail(normalizedEmail)
+        .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED, "邮箱或密码不对"));
+    if (!user.hasPassword() || password == null || !hasher.matches(password, user.passwordHash())) {
+      throw new BusinessException(ErrorCode.UNAUTHENTICATED, "邮箱或密码不对");
+    }
+    if (user.isActive()) {
+      return new AuthenticatedUser(user, tokens.issue(user));
+    }
+    if (user.status() == io.r0ad.echobook.domain.user.AccountStatus.PENDING_DELETION) {
+      if (!Instant.now(clock).isBefore(user.deletionDueAt())) {
+        throw new BusinessException(ErrorCode.ACCOUNT_DELETION_EXPIRED);
+      }
+      User restored = user.restore();
+      users.save(restored);
+      return new AuthenticatedUser(restored, tokens.issue(restored));
+    }
+    throw new BusinessException(ErrorCode.UNAUTHENTICATED, "邮箱或密码不对");
+  }
+
+  private User requireActiveUser(String userId) {
+    User user = users.findById(userId)
+        .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
+    if (!user.isActive()) {
+      throw new BusinessException(ErrorCode.TOKEN_INVALID);
+    }
+    return user;
   }
 
   private static String normalizeEmail(String email) {

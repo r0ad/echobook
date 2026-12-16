@@ -206,3 +206,78 @@ describe('portable archive download', () => {
     expect(calls[0].headers.get('Authorization')).toBe('Bearer tok-archive')
   })
 })
+
+describe('account deletion api', () => {
+  it('sends the current password with DELETE and returns the cooling-off schedule', async () => {
+    const calls: { url: string; method: string; body: unknown }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(input),
+        method: init?.method ?? 'GET',
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      })
+      return new Response(
+        JSON.stringify({
+          code: '0',
+          message: 'ok',
+          data: {
+            status: 'PENDING_DELETION',
+            deletionRequestedAt: '2026-12-16T00:00:00Z',
+            deletionDueAt: '2027-01-15T00:00:00Z',
+          },
+          requestId: 'r1',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    const result = await api.deleteAccount('password123')
+
+    expect(result).toMatchObject({
+      status: 'PENDING_DELETION',
+      deletionDueAt: '2027-01-15T00:00:00Z',
+    })
+    expect(calls[0]).toEqual({
+      url: expect.stringContaining('/api/v1/auth/account'),
+      method: 'DELETE',
+      body: { password: 'password123' },
+    })
+  })
+
+  it('restores with email and password without sending a stale bearer token', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    })
+    const calls: { url: string; method: string; body: unknown; headers: Headers }[] = []
+    const session = {
+      token: 'new-token',
+      user: { id: 'u1', email: 'demo@echobook.local', displayName: '小林' },
+    }
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(input),
+        method: init?.method ?? 'GET',
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+        headers: new Headers(init?.headers),
+      })
+      return new Response(
+        JSON.stringify({ code: '0', message: 'ok', data: session, requestId: 'r2' }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    const result = await api.restoreAccount('demo@echobook.local', 'password123')
+
+    expect(result).toEqual(session)
+    expect(calls[0]).toMatchObject({
+      url: expect.stringContaining('/api/v1/auth/account/restore'),
+      method: 'POST',
+      body: { email: 'demo@echobook.local', password: 'password123' },
+    })
+    expect(calls[0].headers.get('Authorization')).toBeNull()
+  })
+})

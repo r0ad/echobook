@@ -2,6 +2,7 @@ package io.r0ad.echobook.infrastructure.config;
 
 import io.r0ad.echobook.application.asset.AssetService;
 import io.r0ad.echobook.application.auth.AuthService;
+import io.r0ad.echobook.application.auth.AccountDeletionService;
 import io.r0ad.echobook.application.book.BookService;
 import io.r0ad.echobook.application.conversation.ConversationService;
 import io.r0ad.echobook.application.draft.DraftService;
@@ -30,6 +31,8 @@ import io.r0ad.echobook.domain.outline.OutlineGenerator;
 import io.r0ad.echobook.domain.outline.OutlineRepository;
 import io.r0ad.echobook.domain.story.StoryRepository;
 import io.r0ad.echobook.domain.user.UserRepository;
+import io.r0ad.echobook.domain.user.AccountDataPurger;
+import io.r0ad.echobook.domain.user.AccountDeletionRepository;
 import io.r0ad.echobook.infrastructure.ai.AiProperties;
 import io.r0ad.echobook.infrastructure.ai.ChatCompletionClient;
 import io.r0ad.echobook.infrastructure.ai.LlmDraftGenerator;
@@ -226,6 +229,15 @@ public class ApplicationConfig {
   public AuthService authService(
       UserRepository users, PasswordHasher hasher, TokenService tokens, Clock clock) {
     return new AuthService(users, hasher, tokens, clock);
+  }
+
+  @Bean
+  public AccountDeletionService accountDeletionService(
+      AccountDeletionRepository users,
+      AccountDataPurger purger,
+      AssetStorage storage,
+      Clock clock) {
+    return new AccountDeletionService(users, purger, storage, clock);
   }
 
   @Bean

@@ -213,6 +213,12 @@ export interface AuthSession {
   user: AuthUser
 }
 
+export interface AccountDeletion {
+  status: 'PENDING_DELETION'
+  deletionRequestedAt: string
+  deletionDueAt: string
+}
+
 export interface MetaInfo {
   app: string
   version: string

@@ -36,6 +36,9 @@ const currentBase = ref('')
 const probing = ref(false)
 const probeResult = ref<ProbeResult | null>(null)
 const connectionError = ref('')
+const deleteDialog = ref(false)
+const deletePassword = ref('')
+const deleting = ref(false)
 
 async function checkConnection() {
   const base = apiBaseUrl() || window.location.origin
@@ -68,6 +71,31 @@ async function logout() {
   await auth.logout()
   await router.replace({ name: 'login' })
   ElMessage.success('已退出登录')
+}
+
+function openDeleteDialog() {
+  deletePassword.value = ''
+  deleteDialog.value = true
+}
+
+async function confirmDeleteAccount() {
+  if (deleting.value) return
+  if (!deletePassword.value) {
+    ElMessage.warning('请输入当前密码')
+    return
+  }
+  deleting.value = true
+  try {
+    await auth.deleteAccount(deletePassword.value)
+    deleteDialog.value = false
+    deletePassword.value = ''
+    await router.replace({ name: 'login' })
+    ElMessage.success('账号已进入注销冷静期，30 天内可恢复')
+  } catch (err) {
+    ElMessage.error((err as Error).message || '注销失败')
+  } finally {
+    deleting.value = false
+  }
 }
 
 function openServerDialog() {
@@ -124,6 +152,7 @@ function clearServerBase() {
     :connection-error="connectionError"
     @server="openServerDialog"
     @logout="logout"
+    @delete-account="openDeleteDialog"
   >
     <router-view />
 
@@ -138,6 +167,43 @@ function clearServerBase() {
       <template #footer>
         <el-button @click="clearServerBase">清除</el-button>
         <el-button type="primary" @click="saveServerBase">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="deleteDialog"
+      title="注销账号"
+      width="460px"
+      append-to-body
+      @closed="deletePassword = ''"
+    >
+      <el-alert
+        type="error"
+        :closable="false"
+        show-icon
+        title="注销后书数据会被永久清理"
+        description="注销后账号会立即退出，30 天内可用原邮箱和密码撤销注销。冷静期结束后，账号，以及你拥有或参与创建的书、讲述、记忆、成稿、照片和确认记录会被永久删除，无法恢复。"
+      />
+      <p class="server-hint">请输入当前密码确认这是你本人的操作。</p>
+      <el-input
+        v-model="deletePassword"
+        data-testid="delete-account-password"
+        type="password"
+        show-password
+        autocomplete="current-password"
+        placeholder="当前密码"
+        @keyup.enter="confirmDeleteAccount"
+      />
+      <template #footer>
+        <el-button :disabled="deleting" @click="deleteDialog = false">取消</el-button>
+        <el-button
+          data-testid="confirm-delete-account"
+          type="danger"
+          :loading="deleting"
+          @click="confirmDeleteAccount"
+        >
+          确认注销
+        </el-button>
       </template>
     </el-dialog>
   </AppShell>
