@@ -46,6 +46,7 @@ public class RuleBasedMemoryExtractor implements MemoryExtractor {
       }
       collectRelations(quote, byKey);
       collectPlaces(quote, byKey);
+      collectBirthYear(quote, byKey);
     }
     return new ArrayList<>(byKey.values()).subList(0, Math.min(MAX_CANDIDATES, byKey.size()));
   }
@@ -105,6 +106,20 @@ public class RuleBasedMemoryExtractor implements MemoryExtractor {
       i--;
     }
     return prefix.toString();
+  }
+
+  /** 「1958年出生 / 出生在1958年 / 出生于1958年 / 出生年份是1958年」→ 稳定槽位「出生年份」。 */
+  private void collectBirthYear(String sentence, Map<String, CandidateMemory> byKey) {
+    Matcher matcher = Pattern.compile(
+        "(?:(\\d{4})年出生|出生(?:于|在)?\\s*(\\d{4})年?|出生年份(?:是|为)\\s*(\\d{4})年?)")
+        .matcher(sentence);
+    if (matcher.find()) {
+      String year = matcher.group(1) != null ? matcher.group(1)
+          : matcher.group(2) != null ? matcher.group(2) : matcher.group(3);
+      if (year != null) {
+        put(byKey, new CandidateMemory(MemoryType.EVENT, year + "年", "出生年份", sentence));
+      }
+    }
   }
 
   private static void put(Map<String, CandidateMemory> byKey, CandidateMemory candidate) {

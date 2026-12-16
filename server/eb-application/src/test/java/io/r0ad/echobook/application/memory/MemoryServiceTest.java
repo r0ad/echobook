@@ -183,6 +183,20 @@ class MemoryServiceTest {
         .satisfies(g -> assertThat(g.memories()).extracting(Memory::value).containsExactly("张伟", "李明"));
   }
 
+  @Test
+  void extractsConflictingBirthYearsIntoConflictGroup() {
+    MemoryService service = service(new RuleBasedMemoryExtractor());
+    Story first = storyService.add(book.id(), "u1", "我出生在1958年的春天，家门口有一棵老槐树。", StoryStatus.DRAFT);
+    Story second = storyService.add(book.id(), "u1", "材料上写的是出生于1960年，这件事我一直记得。", StoryStatus.DRAFT);
+    service.extract("u1", first.id());
+    service.extract("u1", second.id());
+
+    assertThat(service.conflicts("u1", book.id()))
+        .filteredOn(g -> g.normalizedValue().equals("出生年份"))
+        .singleElement()
+        .satisfies(g -> assertThat(g.memories()).extracting(Memory::value).containsExactly("1958年", "1960年"));
+  }
+
   private MemoryService service(MemoryExtractor extractor) {
     return new MemoryService(bookService, storyRepository, memoryRepository, extractor,
         Clock.fixed(NOW, ZoneOffset.UTC));

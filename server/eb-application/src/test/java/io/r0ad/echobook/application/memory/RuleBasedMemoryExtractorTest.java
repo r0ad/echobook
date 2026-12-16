@@ -68,6 +68,17 @@ class RuleBasedMemoryExtractorTest {
   }
 
   @Test
+  void birthYearUsesStableSlotAcrossPhrasings() {
+    List<CandidateMemory> first = extractor.extract(new ExtractionInput("一", "我出生在1958年的春天。"));
+    List<CandidateMemory> second = extractor.extract(new ExtractionInput("二", "材料上写的是出生于1960年。"));
+
+    assertThat(first).filteredOn(c -> c.normalizedValue().equals("出生年份"))
+        .singleElement().extracting(CandidateMemory::value).isEqualTo("1958年");
+    assertThat(second).filteredOn(c -> c.normalizedValue().equals("出生年份"))
+        .singleElement().extracting(CandidateMemory::value).isEqualTo("1960年");
+  }
+
+  @Test
   void capsCandidatesAtTwenty() {
     StringBuilder content = new StringBuilder();
     for (int i = 1; i <= 25; i++) {
