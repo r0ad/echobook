@@ -13,6 +13,7 @@ import type {
   Memory,
   Outline,
   PreviewResult,
+  ShareLink,
   ReviseDraftPayload,
   Story,
 } from './types'
@@ -317,6 +318,11 @@ export const api = {
     }),
 
   listFinals: (bookId: string) => request<FinalStatus[]>(`/api/v1/books/${bookId}/finals`),
+
+  createShareLink: (bookId: string, draftId: string) =>
+    request<ShareLink>(`/api/v1/books/${bookId}/drafts/${draftId}/share-links`, {
+      method: 'POST',
+    }),
 
   generateOutline: (bookId: string) =>
     request<Outline>(`/api/v1/books/${bookId}/outline:generate`, { method: 'POST' }),

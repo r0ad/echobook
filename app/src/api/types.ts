@@ -115,6 +115,11 @@ export interface DraftVersion {
 
 export type FinalSource = 'ORIGINAL' | 'DRAFT'
 
+export interface ShareLink {
+  url: string
+  expiresAt: string
+}
+
 export interface FinalStatus {
   storyId: string
   confirmed: boolean

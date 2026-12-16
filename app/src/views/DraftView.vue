@@ -31,6 +31,9 @@ const editParagraphs = ref<ParagraphRevision[]>([])
 const editError = ref('')
 const editConflict = ref(false)
 const saving = ref(false)
+const sharing = ref(false)
+const shareUrl = ref('')
+const shareExpiresAt = ref('')
 const error = ref('')
 let loadSeq = 0
 let selectSeq = 0
@@ -70,6 +73,27 @@ function formatTime(value: string | null): string {
   if (!value) return ''
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
+}
+
+async function createShareLink() {
+  if (!draft.value || sharing.value) return
+  sharing.value = true
+  error.value = ''
+  try {
+    const created = await api.createShareLink(bookId.value, draft.value.id)
+    shareUrl.value = new URL(created.url, window.location.origin).toString()
+    shareExpiresAt.value = formatTime(created.expiresAt)
+    try {
+      await navigator.clipboard.writeText(shareUrl.value)
+      ElMessage.success('只读分享链接已生成并复制，7 天内有效')
+    } catch {
+      ElMessage.success('只读分享链接已生成，7 天内有效')
+    }
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    sharing.value = false
+  }
 }
 
 function clearEditState() {
@@ -445,8 +469,19 @@ onMounted(async () => {
                   :disabled="!canConfirmDraft"
                   @click="confirmDraft"
                 >
-                  确认这份草稿入书
+                确认这份草稿入书
                 </el-button>
+                <el-button
+                  data-testid="share-draft"
+                  :loading="sharing"
+                  @click="createShareLink"
+                >
+                  生成只读分享链接
+                </el-button>
+                <div v-if="shareUrl" class="muted" data-testid="share-link-result" style="margin-top: 12px">
+                  <p>只读分享链接（{{ shareExpiresAt }} 前有效，无需登录即可查看）：</p>
+                  <a :href="shareUrl" target="_blank" rel="noopener">{{ shareUrl }}</a>
+                </div>
               </div>
             </template>
           </article>
