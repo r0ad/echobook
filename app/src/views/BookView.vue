@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../api/client'
 import type { Asset, Book, Story } from '../api/types'
 import PageHeader from '../components/PageHeader.vue'
@@ -207,6 +207,27 @@ function when(iso: string) {
   return new Date(iso).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
+async function purgeBook() {
+  if (!book.value) return
+  try {
+    await ElMessageBox.confirm(
+      `删除《${book.value.title}》后，讲述、照片、记忆和成稿都会永久清除，无法恢复。确定继续吗？`,
+      '永久删除这本书',
+      { type: 'warning', confirmButtonText: '永久删除', cancelButtonText: '再想想' },
+    )
+  } catch {
+    return
+  }
+  error.value = ''
+  try {
+    await api.deleteBook(bookId.value)
+    ElMessage.success('这本书已永久删除')
+    await router.push('/')
+  } catch (e) {
+    error.value = (e as Error).message
+  }
+}
+
 onMounted(load)
 onBeforeUnmount(() => {
   disposed = true
@@ -224,6 +245,7 @@ onBeforeUnmount(() => {
         <template #actions>
           <el-button @click="router.push(`/books/${bookId}/conversation`)">去追问</el-button>
           <el-button type="primary" @click="router.push(`/books/${bookId}/outline`)">整理成书</el-button>
+          <el-button type="danger" plain data-testid="purge-book" @click="purgeBook">永久删除</el-button>
         </template>
       </PageHeader>
 

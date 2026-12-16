@@ -186,6 +186,8 @@ export const api = {
 
   getBook: (bookId: string) => request<Book>(`/api/v1/books/${bookId}`),
 
+  deleteBook: (bookId: string) => request<void>(`/api/v1/books/${bookId}`, { method: 'DELETE' }),
+
   listStories: (bookId: string) => request<Story[]>(`/api/v1/books/${bookId}/stories`),
 
   addStory: (bookId: string, content: string) =>
