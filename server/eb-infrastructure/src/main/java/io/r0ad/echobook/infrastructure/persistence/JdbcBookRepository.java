@@ -97,6 +97,47 @@ public class JdbcBookRepository implements BookRepository {
         .map(MemberRole::valueOf);
   }
 
+  @Override
+  public List<BookMember> listMembers(String bookId) {
+    return jdbc.sql("""
+            SELECT book_id, user_id, role, created_at FROM eb_book_member
+            WHERE book_id = :bookId ORDER BY created_at, user_id
+            """)
+        .param("bookId", bookId)
+        .query((rs, rowNum) -> new BookMember(
+            rs.getString("book_id"),
+            rs.getString("user_id"),
+            MemberRole.valueOf(rs.getString("role")),
+            rs.getTimestamp("created_at").toInstant()))
+        .list();
+  }
+
+  @Override
+  public void updateMemberRole(String bookId, String userId, MemberRole role) {
+    int updated = jdbc.sql("""
+            UPDATE eb_book_member SET role = :role
+            WHERE book_id = :bookId AND user_id = :userId AND role <> 'OWNER'
+            """)
+        .param("role", role.name())
+        .param("bookId", bookId)
+        .param("userId", userId)
+        .update();
+    if (updated == 0) {
+      throw new IllegalStateException("成员不存在或为所有者");
+    }
+  }
+
+  @Override
+  public void removeMember(String bookId, String userId) {
+    jdbc.sql("""
+            DELETE FROM eb_book_member
+            WHERE book_id = :bookId AND user_id = :userId AND role <> 'OWNER'
+            """)
+        .param("bookId", bookId)
+        .param("userId", userId)
+        .update();
+  }
+
   private static Book map(ResultSet rs) throws SQLException {
     return new Book(
         rs.getString("id"),

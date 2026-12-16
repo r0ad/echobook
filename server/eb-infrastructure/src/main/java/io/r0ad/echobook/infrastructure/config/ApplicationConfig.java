@@ -56,8 +56,11 @@ public class ApplicationConfig {
   }
 
   @Bean
-  public BookService bookService(BookRepository books, Clock clock) {
-    return new BookService(books, clock);
+  public BookService bookService(
+      BookRepository books,
+      io.r0ad.echobook.domain.user.UserRepository users,
+      Clock clock) {
+    return new BookService(books, users, clock);
   }
 
   @Bean
