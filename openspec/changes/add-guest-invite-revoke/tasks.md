@@ -12,8 +12,8 @@
 
 ## 3. 书页邀请管理与回归
 
-- [ ] 3.1 前端 API、类型与时间格式化辅助函数落测，再接入书页所有者有效邀请列表、撤销确认与失败提示；生成后刷新列表（`cd app && ./node_modules/.bin/vitest.cmd run && ./node_modules/.bin/vue-tsc.cmd --noEmit && ./node_modules/.bin/vite.cmd build`）。
-- [ ] 3.2 扩展 Edge E2E：生成两条邀请、列表显示两条、撤销一条后旧阅读页加载即失效且无法提交、另一条仍可用、刷新后仅剩一条且书内已收讲述保留（隔离端口运行 `node_modules/.bin/playwright.cmd test -c playwright.guest.tmp.cjs`）。
+- [x] 3.1 前端 API、类型与时间格式化辅助函数落测，再接入书页所有者有效邀请列表、撤销确认与失败提示；生成后刷新列表（`cd app && ./node_modules/.bin/vitest.cmd run && ./node_modules/.bin/vue-tsc.cmd --noEmit && ./node_modules/.bin/vite.cmd build`）。
+- [x] 3.2 扩展 Edge E2E：生成两条邀请、列表显示两条、撤销一条后旧阅读页加载即失效且无法提交、另一条仍可用、刷新后仅剩一条且书内已收讲述保留（隔离端口运行 `node_modules/.bin/playwright.cmd test -c playwright.guest.tmp.cjs`）。
 
 ## 4. 全量验证与交付
 

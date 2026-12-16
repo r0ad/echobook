@@ -39,6 +39,50 @@ test('所有者生成邀请，长辈无需登录即可讲述，书内可见且�
   await page.getByTestId('copy-capture-invite').click()
   await expect(page.getByTestId('capture-invite-copy-hint')).toContainText('链接已复制')
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link)
+  const ownerHeaders = { Authorization: `Bearer ${session.token}` }
+  const firstList = await page.request.get(`/api/v1/books/${bookId}/capture-invites`, { headers: ownerHeaders })
+  expect(firstList.status()).toBe(200)
+  const firstActive = (await firstList.json()).data.items
+  expect(firstActive).toHaveLength(1)
+  expect(firstActive[0].id).toBeTruthy()
+  await expect(page.locator('[data-testid^="active-capture-invite-"]')).toHaveCount(1)
+
+  await page.getByTestId('create-capture-invite').click()
+  await expect(page.getByTestId('capture-invite-link')).not.toHaveValue(link)
+  const secondLink = await page.getByTestId('capture-invite-link').inputValue()
+  expect(secondLink).toMatch(/#\/capture\/[A-Za-z0-9_-]{43}$/)
+  expect(secondLink).not.toBe(link)
+  await expect(page.locator('[data-testid^="active-capture-invite-"]')).toHaveCount(2)
+  const secondList = await page.request.get(`/api/v1/books/${bookId}/capture-invites`, { headers: ownerHeaders })
+  const secondActive = (await secondList.json()).data.items
+  expect(secondActive).toHaveLength(2)
+  expect(Object.keys(secondActive[0]).sort()).toEqual(['createdAt', 'expiresAt', 'id'])
+  const revokedId = secondActive[0].id
+  expect(new Set(secondActive.map((invite: { id: string }) => invite.id)).size).toBe(2)
+
+  let confirmation = ''
+  page.once('dialog', async (dialog) => {
+    confirmation = dialog.message()
+    await dialog.accept()
+  })
+  await page.getByTestId(`revoke-capture-invite-${revokedId}`).click()
+  await expect(page.locator('[data-testid^="active-capture-invite-"]')).toHaveCount(1)
+  await expect(page.getByTestId('capture-invite-link')).toHaveCount(0)
+  expect(confirmation).toContain('已经收到的讲述不会删除')
+  const revokedToken = new URL(secondLink).hash.replace('#/capture/', '')
+  const revokedSubmit = await page.request.post(`/api/v1/public/capture-invites/${revokedToken}/stories`, {
+    data: { content: '这条邀请已经撤销，访客不应该还能通过旧页面提交这段讲述。' },
+  })
+  expect(revokedSubmit.status()).toBe(404)
+  const afterRevoke = await page.request.get(`/api/v1/books/${bookId}/capture-invites`, { headers: ownerHeaders })
+  expect((await afterRevoke.json()).data.items.map((invite: { id: string }) => invite.id)).toEqual([firstActive[0].id])
+
+  const revokedVisitor = await browser.newContext()
+  const revokedPage = await revokedVisitor.newPage()
+  await revokedPage.goto(secondLink)
+  await expect(revokedPage.getByTestId('invite-unavailable')).toContainText('讲述邀请不存在或已失效')
+  await expect(revokedPage.getByTestId('guest-story-input')).toHaveCount(0)
+  await revokedVisitor.close()
 
   const visitor = await browser.newContext()
   const visitorPage = await visitor.newPage()
@@ -61,6 +105,9 @@ test('所有者生成邀请，长辈无需登录即可讲述，书内可见且�
   await page.reload()
   await expect(page.getByTestId('story-item').filter({ hasText: firstStory })).toBeVisible()
   await expect(page.getByTestId('story-total')).toHaveText('2 段')
+  await expect(page.locator('[data-testid^="active-capture-invite-"]')).toHaveCount(1)
+  await expect(page.getByTestId(`active-capture-invite-${firstActive[0].id}`)).toBeVisible()
+  await expect(page.getByTestId(`active-capture-invite-${revokedId}`)).toHaveCount(0)
 
   const invalidVisitor = await browser.newContext()
   const invalidPage = await invalidVisitor.newPage()

@@ -266,7 +266,7 @@ async function loadInvites() {
 async function revokeInvite(invite: ActiveCaptureInvite) {
   if (revokingInviteId.value) return
   const expiry = formatInviteExpiry(invite.expiresAt)
-  if (!window.confirm(`撤销后，这条链接将立即失效。确认撤销有效期至 ${expiry} 的邀请吗？`)) return
+  if (!window.confirm(`撤销后这个链接将立刻失效，已经收到的讲述不会删除。确认撤销有效期至 ${expiry} 的邀请吗？`)) return
   revokingInviteId.value = invite.id
   inviteError.value = ''
   try {
