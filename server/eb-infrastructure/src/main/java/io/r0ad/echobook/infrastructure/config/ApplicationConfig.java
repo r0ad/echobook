@@ -64,6 +64,14 @@ public class ApplicationConfig {
   }
 
   @Bean
+  public io.r0ad.echobook.application.book.InviteService inviteService(
+      BookRepository books,
+      io.r0ad.echobook.domain.book.BookInviteRepository invites,
+      Clock clock) {
+    return new io.r0ad.echobook.application.book.InviteService(books, invites, clock);
+  }
+
+  @Bean
   public StoryService storyService(StoryRepository stories, BookService books, Clock clock) {
     return new StoryService(stories, books, clock);
   }
