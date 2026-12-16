@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: ${ECHOBOOK_DB_URL}
+    driver-class-name: org.mariadb.jdbc.Driver
+    username: ${ECHOBOOK_DB_USER:echobook}
+    password: ${ECHOBOOK_DB_PASSWORD}
+
+echobook:
+  auth:
+    jwt-secret: ${ECHOBOOK_JWT_SECRET}
+  cors:
+    allowed-origins: ${ECHOBOOK_CORS_ALLOWED_ORIGINS:http://localhost,https://localhost}
+  seed:
+    enabled: false
+  storage:
+    local-root: ${ECHOBOOK_STORAGE_ROOT:./data/uploads}
