@@ -1,0 +1,13 @@
+.git
+.worktrees
+.env
+.env.*
+!deploy/env.providers.example
+**/node_modules
+**/dist
+**/target
+**/coverage
+**/playwright-report
+**/test-results
+data
+deploy/nginx/certs

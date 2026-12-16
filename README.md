@@ -43,7 +43,7 @@ cd echobook/app && pnpm install && pnpm dev
 
 > 零密钥、零 GPU、零 Docker 也能跑；语音用系统输入法听写。
 
-Docker 自托管：`cp .env.example .env` 后 `docker compose --env-file .env -f deploy/docker-compose.yml up -d --build`（目前起后端与依赖；前端用 `pnpm dev` 或自行托管 `app/dist`）。
+Docker 自托管最小闭环：`cp .env.example .env`、填写数据库密码与 JWT 密钥后，运行 `docker compose --env-file .env -f deploy/docker-compose.yml up -d --build`。默认只构建并启动 MySQL、后端与 Nginx（托管前端静态文件并反代 API），照片保存在 `uploads` 卷；尚未接入的缓存、对象存储、媒体/AI/印刷 worker 不随默认栈启动。详见 [自托管说明](deploy/README.md)。
 
 ## 现在到哪了
 
