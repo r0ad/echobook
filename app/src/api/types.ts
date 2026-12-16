@@ -3,6 +3,7 @@ export interface Book {
   title: string
   subtitle: string
   dedication: string
+  ownerId: string
   status: string
   createdAt: string
   updatedAt: string
@@ -156,4 +157,21 @@ export interface MetaInfo {
   app: string
   version: string
   ai?: { mode: 'llm' | 'stub'; model: string }
+}
+
+export interface CreatedCaptureInvite {
+  token: string
+  bookId: string
+  expiresAt: string
+}
+
+export interface PublicCaptureInvite {
+  bookTitle: string
+  expiresAt: string
+}
+
+export interface GuestStoryReceipt {
+  id: string
+  wordCount: number
+  createdAt: string
 }

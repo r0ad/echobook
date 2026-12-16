@@ -4,15 +4,18 @@ import type {
   AuthSession,
   AuthUser,
   Book,
+  CreatedCaptureInvite,
   Conversation,
   ConversationDetail,
   ConversationTurn,
   Draft,
   DraftVersion,
   FinalStatus,
+  GuestStoryReceipt,
   Memory,
   Outline,
   PreviewResult,
+  PublicCaptureInvite,
   ReviseDraftPayload,
   Story,
 } from './types'
@@ -158,6 +161,23 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body.data
 }
 
+/** Public invitation calls never attach stale credentials or trigger the login redirect. */
+async function publicRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init.headers as Record<string, string> | undefined),
+    },
+  })
+  if (!response.ok) throw await parseError(response)
+  const body = (await response.json()) as Envelope<T>
+  if (body.code !== '0') {
+    throw new ApiError(body.message, body.code, response.status, body.requestId)
+  }
+  return body.data
+}
+
 export const api = {
   meta: () => request<MetaInfo>('/api/v1/meta'),
   register: (email: string, password: string, displayName: string) =>
@@ -193,6 +213,18 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ content }),
     }),
+
+  createCaptureInvite: (bookId: string) =>
+    request<CreatedCaptureInvite>(`/api/v1/books/${bookId}/capture-invites`, { method: 'POST' }),
+
+  getCaptureInvite: (token: string) =>
+    publicRequest<PublicCaptureInvite>(`/api/v1/public/capture-invites/${encodeURIComponent(token)}`),
+
+  submitGuestStory: (token: string, content: string) =>
+    publicRequest<GuestStoryReceipt>(
+      `/api/v1/public/capture-invites/${encodeURIComponent(token)}/stories`,
+      { method: 'POST', body: JSON.stringify({ content }) },
+    ),
 
   uploadAsset: async (bookId: string, file: File): Promise<Asset> => {
     const form = new FormData()

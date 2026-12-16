@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '../api/client'
+import { useAuthStore } from '../stores/auth'
+import { buildCaptureLink } from '../lib/guestCapture'
 import type { Asset, Book, Story } from '../api/types'
 import PageHeader from '../components/PageHeader.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -15,7 +17,9 @@ interface PhotoItem {
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const bookId = computed(() => route.params.bookId as string)
+const isOwner = computed(() => Boolean(book.value && auth.user && book.value.ownerId === auth.user.id))
 
 const book = ref<Book | null>(null)
 const stories = ref<Story[]>([])
@@ -29,6 +33,13 @@ const uploading = ref(false)
 const error = ref('')
 let disposed = false
 let loadGeneration = 0
+
+const creatingInvite = ref(false)
+const inviteLink = ref('')
+const inviteExpiresAt = ref('')
+const inviteError = ref('')
+const copyHint = ref('')
+const inviteLinkInput = ref<HTMLInputElement | null>(null)
 
 const count = computed(() => content.value.replace(/\s/g, '').length)
 const canSave = computed(() => count.value >= 20 && !saving.value)
@@ -203,6 +214,34 @@ async function extract(story: Story) {
   }
 }
 
+async function createInvite() {
+  if (creatingInvite.value) return
+  creatingInvite.value = true
+  inviteError.value = ''
+  copyHint.value = ''
+  try {
+    const created = await api.createCaptureInvite(bookId.value)
+    inviteLink.value = buildCaptureLink(created.token, window.location.origin, window.location.pathname)
+    inviteExpiresAt.value = new Date(created.expiresAt).toLocaleString('zh-CN')
+  } catch (e) {
+    inviteError.value = (e as Error).message || '讲述邀请暂时无法生成，请稍后再试。'
+  } finally {
+    creatingInvite.value = false
+  }
+}
+
+async function copyInvite() {
+  if (!inviteLink.value) return
+  try {
+    await navigator.clipboard.writeText(inviteLink.value)
+    copyHint.value = '链接已复制，可以发给家人了。'
+  } catch {
+    copyHint.value = '请选中上面的链接手动复制。'
+    await nextTick()
+    inviteLinkInput.value?.select()
+  }
+}
+
 function when(iso: string) {
   return new Date(iso).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
@@ -296,6 +335,33 @@ onBeforeUnmount(() => {
         </div>
 
         <aside>
+          <div v-if="isOwner" class="card invite-card" data-testid="capture-invite-card">
+            <div class="card-head">
+              <div>
+                <h2>请家人来讲</h2>
+                <p class="card-hint">生成一个 30 天有效的链接，家人不用注册或登录就能写下一段往事。</p>
+              </div>
+            </div>
+            <el-button data-testid="create-capture-invite" :loading="creatingInvite" @click="createInvite">
+              {{ inviteLink ? '换一个新链接' : '生成讲述邀请' }}
+            </el-button>
+            <el-alert v-if="inviteError" class="invite-error" type="error" :title="inviteError" :closable="false" show-icon />
+            <div v-if="inviteLink" class="invite-result">
+              <input
+                ref="inviteLinkInput"
+                data-testid="capture-invite-link"
+                class="invite-link"
+                readonly
+                :value="inviteLink"
+                aria-label="讲述邀请链接"
+                @focus="($event.target as HTMLInputElement).select()"
+              />
+              <p class="muted">有效期至 {{ inviteExpiresAt }}。请把链接直接发给家人；离开本页后不会再次显示。</p>
+              <el-button type="primary" data-testid="copy-capture-invite" @click="copyInvite">复制链接</el-button>
+              <p v-if="copyHint" class="muted" role="status" data-testid="capture-invite-copy-hint">{{ copyHint }}</p>
+            </div>
+          </div>
+
           <div class="card">
             <div class="card-head">
               <div>
