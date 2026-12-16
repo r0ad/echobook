@@ -106,10 +106,11 @@ public class ApplicationConfig {
   public ConversationService conversationService(
       BookRepository books,
       StoryRepository stories,
+      MemoryRepository memoryRepository,
       ConversationRepository conversations,
       ReplyGenerator generator,
       Clock clock) {
-    return new ConversationService(books, stories, conversations, generator, clock, 3);
+    return new ConversationService(books, stories, memoryRepository, conversations, generator, clock, 3);
   }
 
   @Bean
