@@ -45,6 +45,7 @@ public class RuleBasedMemoryExtractor implements MemoryExtractor {
         continue;
       }
       collectRelations(quote, byKey);
+      collectBirthplace(quote, byKey);
       collectPlaces(quote, byKey);
       collectBirthYear(quote, byKey);
     }
@@ -83,6 +84,11 @@ public class RuleBasedMemoryExtractor implements MemoryExtractor {
         if (prefix.length() >= MIN_PLACE_PREFIX) {
           String value = prefix + suffix;
           if (value.length() <= 20) {
+            CandidateMemory birthplace = byKey.get(MemoryType.PLACE + "|出生地");
+            if (birthplace != null && birthplace.value().equals(value)) {
+              from = at + suffix.length();
+              continue;
+            }
             put(byKey, new CandidateMemory(MemoryType.PLACE, value, sentence));
           }
         }
@@ -119,6 +125,16 @@ public class RuleBasedMemoryExtractor implements MemoryExtractor {
       if (year != null) {
         put(byKey, new CandidateMemory(MemoryType.EVENT, year + "年", "出生年份", sentence));
       }
+    }
+  }
+
+  /** 「出生在杭州 / 老家在北京」等 → 稳定槽位「出生地」，使不同讲述中的出生地冲突可被发现。 */
+  private void collectBirthplace(String sentence, Map<String, CandidateMemory> byKey) {
+    Matcher matcher = Pattern.compile(
+        "(?:出生在|出生于|出生地是|老家在|家乡在)([\\u4e00-\\u9fa5]{2,8}?)(?=的|[，。！？；]|$)")
+        .matcher(sentence);
+    if (matcher.find()) {
+      put(byKey, new CandidateMemory(MemoryType.PLACE, matcher.group(1), "出生地", sentence));
     }
   }
 
