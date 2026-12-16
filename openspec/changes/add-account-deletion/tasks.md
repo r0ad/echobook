@@ -2,7 +2,7 @@
 
 - [x] 1.1 扩展领域用户状态、30 天到期计算与数据库迁移，补领域及仓储测试（`cd server && ./mvnw -B -pl eb-domain,eb-infrastructure -am test`）。
 - [x] 1.2 实现申请注销、待注销阻止登录、冷静期恢复与旧令牌失效，新增接口/服务/过滤器测试（`cd server && ./mvnw -B -pl eb-application,eb-presentation -am test`）。
-- [ ] 1.3 实现到期账号清理、照片文件删除和定时任务，真实数据库测试覆盖拥有书、协作书、无关联用户书（`cd server && ./mvnw -B -pl eb-infrastructure,eb-bootstrap -am test`）。
+- [x] 1.3 实现到期账号清理、照片文件删除和定时任务，真实数据库测试覆盖拥有书、协作书、无关联用户书（`cd server && ./mvnw -B -pl eb-infrastructure,eb-bootstrap -am test`）。
 
 ## 2. 界面与验收
 

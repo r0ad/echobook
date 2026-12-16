@@ -10,4 +10,7 @@ public interface AssetStorage {
   byte[] load(String storageKey);
 
   boolean exists(String storageKey);
+
+  /** 永久删除已落盘的文件；文件不存在视为已删除。 */
+  void delete(String storageKey);
 }
