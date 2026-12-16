@@ -8,7 +8,7 @@
 ## 2. 所有者管理 API
 
 - [x] 2.1 先补服务测试：所有者查看仅返回该书有效摘要、成员与非成员拒绝、跨书不可撤销、撤销后公开解析与提交统一失效且已有讲述保留（`cd server && ./mvnw.cmd -q -pl eb-application -am -Dtest=GuestCaptureServiceTest -Dsurefire.failIfNoSpecifiedTests=false test`）。
-- [ ] 2.2 实现服务、控制器 GET/DELETE 与配置装配，更新 HTTP 集成测试覆盖 401/403/404、204、匿名读取与提交失效、跨书不泄露且响应绝不含令牌或摘要（`cd server && ./mvnw.cmd -q -pl eb-bootstrap -am -Dtest=GuestCaptureHttpTest -Dsurefire.failIfNoSpecifiedTests=false test`）。
+- [x] 2.2 实现服务、控制器 GET/DELETE 与配置装配，更新 HTTP 集成测试覆盖 401/403/404、204、匿名读取与提交失效、跨书不泄露且响应绝不含令牌或摘要（`cd server && ./mvnw.cmd -q -pl eb-bootstrap -am -Dtest=GuestCaptureHttpTest -Dsurefire.failIfNoSpecifiedTests=false test`）。
 
 ## 3. 书页邀请管理与回归
 

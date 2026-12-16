@@ -3,12 +3,15 @@ package io.r0ad.echobook.presentation.api;
 import io.r0ad.echobook.application.guest.GuestCaptureService;
 import io.r0ad.echobook.common.ApiResponse;
 import io.r0ad.echobook.domain.story.Story;
+import io.r0ad.echobook.domain.guest.GuestCaptureInviteSummary;
 import io.r0ad.echobook.domain.user.User;
 import io.r0ad.echobook.presentation.web.CurrentUserResolver;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,6 +40,24 @@ public class GuestCaptureController {
             created.token(), created.bookId(), created.expiresAt().toString())));
   }
 
+  @GetMapping("/books/{bookId}/capture-invites")
+  public ApiResponse<InviteListView> list(
+      @PathVariable String bookId, HttpServletRequest request) {
+    User user = currentUser.resolve(request);
+    List<InviteSummaryView> items = service.list(bookId, user.id()).stream()
+        .map(GuestCaptureController::summaryView)
+        .toList();
+    return ApiResponse.ok(new InviteListView(items));
+  }
+
+  @DeleteMapping("/books/{bookId}/capture-invites/{inviteId}")
+  public ResponseEntity<Void> revoke(
+      @PathVariable String bookId, @PathVariable String inviteId, HttpServletRequest request) {
+    User user = currentUser.resolve(request);
+    service.revoke(bookId, inviteId, user.id());
+    return ResponseEntity.noContent().build();
+  }
+
   @GetMapping("/public/capture-invites/{token}")
   public ApiResponse<PublicInviteView> get(@PathVariable String token) {
     GuestCaptureService.PublicInvite invite = service.resolve(token);
@@ -56,6 +77,17 @@ public class GuestCaptureController {
   }
 
   public record CreatedInviteView(String token, String bookId, String expiresAt) {
+  }
+
+  private static InviteSummaryView summaryView(GuestCaptureInviteSummary summary) {
+    return new InviteSummaryView(
+        summary.id(), summary.createdAt().toString(), summary.expiresAt().toString());
+  }
+
+  public record InviteListView(List<InviteSummaryView> items) {
+  }
+
+  public record InviteSummaryView(String id, String createdAt, String expiresAt) {
   }
 
   public record PublicInviteView(String bookTitle, String expiresAt) {

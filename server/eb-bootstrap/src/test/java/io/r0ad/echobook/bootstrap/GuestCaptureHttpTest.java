@@ -6,9 +6,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -107,6 +110,91 @@ class GuestCaptureHttpTest {
         .param("book", bookId).query(Integer.class).single()).isEqualTo(1);
   }
 
+  @Test
+  void ownerListsAndRevokesInvitesWithoutExposingSecretsOrBreakingOtherInvites() throws Exception {
+    String owner = register("list-owner");
+    String member = register("list-member");
+    String stranger = register("list-stranger");
+    String anotherOwner = register("list-another-owner");
+    String bookId = post("/api/v1/books", "{\"title\":\"奶奶的菜园\"}", 201, owner)
+        .at("/data/id").asText();
+    String anotherBook = post("/api/v1/books", "{\"title\":\"另一家的菜园\"}", 201, anotherOwner)
+        .at("/data/id").asText();
+    String memberId = get("/api/v1/auth/me", member).at("/data/id").asText();
+    jdbc.sql("""
+            INSERT INTO eb_book_member (book_id, user_id, role, created_at)
+            VALUES (:book, :user, 'COLLABORATOR', :now)
+            """)
+        .param("book", bookId).param("user", memberId)
+        .param("now", Timestamp.from(Instant.now())).update();
+    String base = "/api/v1/books/" + bookId + "/capture-invites";
+    String tokenA = post(base, "", 201, owner).at("/data/token").asText();
+    String tokenB = post(base, "", 201, owner).at("/data/token").asText();
+    String inviteA = inviteIdFor(tokenA);
+    String inviteB = inviteIdFor(tokenB);
+
+    assertThat(send("GET", base, null, null).statusCode()).isEqualTo(401);
+    assertThat(send("DELETE", base + "/" + inviteA, null, null).statusCode()).isEqualTo(401);
+    assertError(send("GET", base, null, member), 403, "EB-40301");
+    assertError(send("GET", base, null, stranger), 404, "EB-40401");
+    assertError(send("GET", "/api/v1/books/" + anotherBook + "/capture-invites", null, owner),
+        404, "EB-40401");
+    assertError(send("DELETE", base + "/" + inviteA, null, member), 403, "EB-40301");
+    assertError(send("DELETE", base + "/" + inviteA, null, stranger), 404, "EB-40401");
+    assertError(send("DELETE", "/api/v1/books/" + anotherBook + "/capture-invites/" + inviteA,
+        null, anotherOwner), 404, "EB-40401");
+
+    HttpResponse<String> listed = send("GET", base, null, owner);
+    assertThat(listed.statusCode()).as(listed.body()).isEqualTo(200);
+    assertThat(listed.body()).doesNotContain(tokenA, tokenB, "tokenHash", "token_hash");
+    JsonNode items = json.readTree(listed.body()).at("/data/items");
+    assertThat(items.findValuesAsString("id")).containsExactlyInAnyOrder(inviteA, inviteB);
+    assertThat(items).allSatisfy(item -> {
+      assertThat(item.propertyNames()).containsExactlyInAnyOrder("id", "createdAt", "expiresAt");
+      assertThat(item.at("/createdAt").asText()).isNotBlank();
+      assertThat(item.at("/expiresAt").asText()).isNotBlank();
+    });
+
+    String arrivedBeforeRevoke = "奶奶总在清晨给番茄浇水，说叶子上的露水要趁早收。";
+    HttpResponse<String> accepted = send("POST", "/api/v1/public/capture-invites/" + tokenA + "/stories",
+        "{\"content\":\"" + arrivedBeforeRevoke + "\"}", null);
+    assertThat(accepted.statusCode()).as(accepted.body()).isEqualTo(201);
+    String storyId = json.readTree(accepted.body()).at("/data/id").asText();
+
+    HttpResponse<String> revoked = send("DELETE", base + "/" + inviteA, null, owner);
+    assertThat(revoked.statusCode()).as(revoked.body()).isEqualTo(204);
+    assertThat(revoked.body()).isEmpty();
+    assertError(send("GET", "/api/v1/public/capture-invites/" + tokenA, null, null),
+        404, "EB-40401");
+    assertError(send("POST", "/api/v1/public/capture-invites/" + tokenA + "/stories",
+        "{\"content\":\"撤销后不能再收到的讲述内容，需要至少二十个字。\"}", null),
+        404, "EB-40401");
+    assertError(send("DELETE", base + "/" + inviteA, null, owner), 404, "EB-40401");
+    assertThat(send("GET", "/api/v1/public/capture-invites/" + tokenB, null, null).statusCode())
+        .isEqualTo(200);
+
+    HttpResponse<String> remaining = send("GET", base, null, owner);
+    assertThat(remaining.statusCode()).isEqualTo(200);
+    assertThat(json.readTree(remaining.body()).at("/data/items").findValuesAsString("id"))
+        .containsExactly(inviteB);
+    assertThat(get("/api/v1/books/" + bookId + "/stories", owner).at("/data").findValuesAsString("id"))
+        .contains(storyId);
+    assertThat(jdbc.sql("SELECT COUNT(*) FROM eb_story WHERE book_id = :book")
+        .param("book", bookId).query(Integer.class).single()).isEqualTo(1);
+  }
+
+  private String inviteIdFor(String token) throws Exception {
+    String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+        .digest(token.getBytes(StandardCharsets.UTF_8)));
+    return jdbc.sql("SELECT id FROM eb_guest_capture_invite WHERE token_hash = :digest")
+        .param("digest", digest).query(String.class).single();
+  }
+
+  private void assertError(HttpResponse<String> response, int status, String code) throws Exception {
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
+    assertThat(json.readTree(response.body()).at("/code").asText()).isEqualTo(code);
+  }
+
   private String register(String prefix) throws Exception {
     String email = prefix + "-" + System.nanoTime() + "@example.com";
     return post("/api/v1/auth/register",
@@ -134,6 +222,8 @@ class GuestCaptureHttpTest {
     if (token != null) builder.header("Authorization", "Bearer " + token);
     if ("GET".equals(method)) {
       builder.GET();
+    } else if ("DELETE".equals(method)) {
+      builder.DELETE();
     } else {
       builder.POST(HttpRequest.BodyPublishers.ofString(body == null ? "" : body));
     }
