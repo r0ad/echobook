@@ -52,8 +52,21 @@ class PreviewControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().contentType(MediaType.APPLICATION_PDF))
         .andExpect(header().string("X-Preview-Pages", "5"))
+        .andExpect(header().string("X-Preview-Unoutlined-Stories", "0"))
         .andExpect(header().string("Content-Disposition",
             "attachment; filename=\"preview-b-1.pdf\""))
+        .andExpect(content().bytes(pdf));
+  }
+
+  @Test
+  void reportsStoriesThatWereAppendedOutsideTheOutline() throws Exception {
+    byte[] pdf = "%PDF-1.7 preview".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    when(previews.render(eq("u-1"), eq("b-1"))).thenReturn(new PreviewResult(pdf, 7, 2));
+
+    mockMvc.perform(post("/api/v1/books/b-1:render-preview"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("X-Preview-Pages", "7"))
+        .andExpect(header().string("X-Preview-Unoutlined-Stories", "2"))
         .andExpect(content().bytes(pdf));
   }
 

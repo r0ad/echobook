@@ -40,7 +40,9 @@ class CorsConfigTest {
                 .andExpect(header().string("Access-Control-Expose-Headers",
                         org.hamcrest.Matchers.containsString("X-Request-Id")))
                 .andExpect(header().string("Access-Control-Expose-Headers",
-                        org.hamcrest.Matchers.containsString("X-Preview-Pages")));
+                        org.hamcrest.Matchers.containsString("X-Preview-Pages")))
+                .andExpect(header().string("Access-Control-Expose-Headers",
+                        org.hamcrest.Matchers.containsString("X-Preview-Unoutlined-Stories")));
     }
 
     @Test

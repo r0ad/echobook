@@ -28,13 +28,13 @@ public class LlmDraftGenerator implements DraftGenerator {
 
   static final String SYSTEM_PROMPT =
       """
-      你是「回声册」的整理编辑。把讲述者的一段口述整理成可读的书面段落，但只整理、不创作。
+      你是「回声册」的分段编辑。把讲述者的一段口述按原文顺序分成可读的段落，只分段、不改写。
       规则：
-      1. 只使用原文里出现过的人名、地名、数字、时间、事件和对话；不确定的不要补。
-      2. 每段必须带 sourceQuote，是原文中一段连续、逐字出现的话（不要加省略号、不要改写）。
-      3. 保留第一人称与方言用词，不煽情、不拔高、不总结意义。
-      4. 不确定的内容把 needsConfirmation 设为 true，并在 text 末尾加「[待确认]」。
-      5. 输出 1–5 段，每段 80–400 字。
+      1. 全部段落必须按顺序覆盖原文从第一个字到最后一个字的全部内容，不得省略开头、结尾、问候、称呼或任何一句话。
+      2. 相邻段落的 sourceQuote 必须能在原文中依次无缝拼接；除空白外，不得跳过、重复或调换任何字符。
+      3. 每段 sourceQuote 是原文中一段连续、逐字出现的话（不要加省略号、不要改写）。
+      4. 保留第一人称与方言用词，不增删人物、地点、数字、事件和对话，不煽情、不拔高、不总结意义。
+      5. 输出 1–5 段；原文较长时也必须用不超过 5 段完整覆盖，不得只摘取一部分。
       只输出 JSON，不要解释、不要 markdown 围栏：
       {"title":"不超过 14 字的标题","paragraphs":[{"text":"...","sourceQuote":"...","needsConfirmation":false}]}
       """;
@@ -54,20 +54,9 @@ public class LlmDraftGenerator implements DraftGenerator {
       String answer = client.complete(SYSTEM_PROMPT, userContent(input), MAX_TOKENS);
       JsonNode root = OpenAiChatCompletionClient.parseJson(answer);
       String title = root.path("title").asText("").strip();
-      JsonNode nodes = root.path("paragraphs");
-      List<GeneratedParagraph> paragraphs = new ArrayList<>();
-      if (nodes.isArray()) {
-        for (JsonNode node : nodes) {
-          if (paragraphs.size() == MAX_PARAGRAPHS) {
-            break;
-          }
-          GeneratedParagraph paragraph = toParagraph(node, input.storyContent());
-          if (paragraph != null) {
-            paragraphs.add(paragraph);
-          }
-        }
-      }
-      if (paragraphs.isEmpty()) {
+      List<GeneratedParagraph> paragraphs =
+          parseCompleteParagraphs(root.path("paragraphs"), input.storyContent());
+      if (paragraphs == null) {
         return fallback.generate(input);
       }
       return new GeneratedDraft(titleOf(title, paragraphs), paragraphs);
@@ -81,17 +70,46 @@ public class LlmDraftGenerator implements DraftGenerator {
     }
   }
 
-  private static GeneratedParagraph toParagraph(JsonNode node, String story) {
-    String text = node.path("text").asText("").strip();
-    String quote = node.path("sourceQuote").asText("").strip();
-    if (text.isEmpty() || quote.isEmpty() || !story.contains(quote)) {
+  /**
+   * 模型只负责分段：按顺序从原文取出连续片段，所有段合起来必须覆盖全文。
+   * 任一缺口、乱序、越界或段数超限都整份拒绝，避免保存残缺或被改写的成稿。
+   */
+  private static List<GeneratedParagraph> parseCompleteParagraphs(JsonNode nodes, String story) {
+    if (!nodes.isArray() || nodes.isEmpty() || nodes.size() > MAX_PARAGRAPHS) {
       return null;
     }
-    boolean needsConfirmation = node.path("needsConfirmation").asBoolean(false);
-    if (needsConfirmation && !text.endsWith(CONFIRMATION_MARK)) {
-      text = text + CONFIRMATION_MARK;
+    List<GeneratedParagraph> paragraphs = new ArrayList<>();
+    int cursor = 0;
+    for (JsonNode node : nodes) {
+      String quote = node.path("sourceQuote").asText("").strip();
+      if (quote.isEmpty()) {
+        return null;
+      }
+      int start = story.indexOf(quote, cursor);
+      if (start < 0 || !onlyWhitespace(story, cursor, start)) {
+        return null;
+      }
+      cursor = start + quote.length();
+      boolean needsConfirmation = node.path("needsConfirmation").asBoolean(false);
+      String text = quote;
+      if (needsConfirmation && !text.endsWith(CONFIRMATION_MARK)) {
+        text = text + CONFIRMATION_MARK;
+      }
+      paragraphs.add(new GeneratedParagraph(text, quote, needsConfirmation));
     }
-    return new GeneratedParagraph(text, quote, needsConfirmation);
+    if (!onlyWhitespace(story, cursor, story.length())) {
+      return null;
+    }
+    return paragraphs;
+  }
+
+  private static boolean onlyWhitespace(String value, int start, int end) {
+    for (int i = start; i < end; i++) {
+      if (!Character.isWhitespace(value.charAt(i))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private static String titleOf(String title, List<GeneratedParagraph> paragraphs) {

@@ -128,6 +128,7 @@ class PreviewServiceTest {
     PreviewResult result = service.render(USER, BOOK_ID);
 
     assertThat(result.pages()).isEqualTo(3);
+    assertThat(result.unoutlinedStories()).isZero();
     assertThat(renderer.lastInput.title()).isEqualTo("我的一生");
     assertThat(renderer.lastInput.subtitle()).isEqualTo("口述回忆录");
     assertThat(renderer.lastInput.chapters()).hasSize(2);
@@ -140,6 +141,32 @@ class PreviewServiceTest {
     PreviewStory second = renderer.lastInput.chapters().get(1).stories().get(0);
     assertThat(second.paragraphs()).containsExactly(CAREER);
     assertThat(confirmations.all()).isEmpty();
+  }
+
+  @Test
+  void appendsUnoutlinedStoriesAsReadOnlyTrailingChapter() {
+    stories.save(story("s-3", "后来我学会了修收音机，邻居们常把坏机器送到家里来。"));
+    stories.save(story("s-4", "退休以后，我在阳台上种了两盆茉莉，夏天一开窗就是香的。"));
+    seedDraft("d-s3-v1", "s-3", 1, "修收音机", List.of("后来我学会了修收音机。"));
+    finals.confirm(USER, BOOK_ID, "s-3", "DRAFT", "d-s3-v1");
+    List<StoryConfirmation> confirmationsBefore = confirmations.all();
+    Outline outlineBefore = outlines.findLatest(BOOK_ID).orElseThrow();
+
+    PreviewResult result = service.render(USER, BOOK_ID);
+
+    assertThat(result.unoutlinedStories()).isEqualTo(2);
+    assertThat(renderer.lastInput.chapters()).hasSize(3);
+    PreviewChapter trailing = renderer.lastInput.chapters().get(2);
+    assertThat(trailing.themeLabel()).isEqualTo("尚未编入目录");
+    assertThat(trailing.title()).isEqualTo("尚未编入目录");
+    assertThat(trailing.stories()).extracting(PreviewStory::title)
+        .containsExactly("修收音机", "退休以后，我在阳台上种了两盆茉莉，夏天一开窗就是");
+    assertThat(trailing.stories().get(0).paragraphs())
+        .containsExactly("后来我学会了修收音机。");
+    assertThat(trailing.stories().get(1).paragraphs())
+        .containsExactly("退休以后，我在阳台上种了两盆茉莉，夏天一开窗就是香的。");
+    assertThat(confirmations.all()).isEqualTo(confirmationsBefore);
+    assertThat(outlines.findLatest(BOOK_ID)).contains(outlineBefore);
   }
 
   @Test

@@ -34,6 +34,7 @@ public class PreviewController {
         .header(HttpHeaders.CONTENT_DISPOSITION,
             "attachment; filename=\"preview-" + bookId + ".pdf\"")
         .header("X-Preview-Pages", String.valueOf(result.pages()))
+        .header("X-Preview-Unoutlined-Stories", String.valueOf(result.unoutlinedStories()))
         .body(result.pdf());
   }
 }

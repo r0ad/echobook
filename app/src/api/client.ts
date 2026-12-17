@@ -482,7 +482,8 @@ export const api = {
     })
     if (!response.ok) throw await parseError(response)
     const pages = Number(response.headers.get('X-Preview-Pages') || '0')
-    return { blob: await response.blob(), pages }
+    const unoutlinedStories = Number(response.headers.get('X-Preview-Unoutlined-Stories') || '0')
+    return { blob: await response.blob(), pages, unoutlinedStories }
   },
 
 }

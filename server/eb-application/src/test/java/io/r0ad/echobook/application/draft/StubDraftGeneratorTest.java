@@ -55,4 +55,19 @@ class StubDraftGeneratorTest {
             () -> generator.generate(new GenerateDraftInput("我的一生", "。！？")))
         .isInstanceOf(IllegalStateException.class);
   }
+
+  @Test
+  void keepsShortSentencesAndSkipsGreetingAsTitle() {
+    String content = "你好。嗯。我记得那一年。";
+
+    GeneratedDraft draft = generator.generate(new GenerateDraftInput("我的一生", content));
+
+    assertThat(draft.title()).isEqualTo("我记得那一年");
+    String allText = draft.paragraphs().stream()
+        .map(paragraph -> paragraph.text())
+        .reduce("", (left, right) -> left + right);
+    assertThat(allText).contains("你好").contains("嗯").contains("我记得那一年");
+    assertThat(draft.paragraphs().stream().map(p -> p.sourceQuote()).reduce("", String::concat))
+        .contains("你好").contains("嗯").contains("我记得那一年");
+  }
 }

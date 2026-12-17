@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/client'
 import { finalSourceSummary, type FinalSourceSummary } from '../lib/finalSelection'
+import { previewUnoutlinedNotice } from '../lib/previewNotice'
 import EmptyState from '../components/EmptyState.vue'
 import PageHeader from '../components/PageHeader.vue'
 
@@ -10,10 +11,12 @@ const route = useRoute()
 const bookId = computed(() => route.params.bookId as string)
 
 const pages = ref(0)
+const unoutlinedStories = ref(0)
 const blobUrl = ref('')
 const loading = ref(false)
 const error = ref('')
 const summary = ref<FinalSourceSummary | null>(null)
+const unoutlinedNotice = computed(() => previewUnoutlinedNotice(unoutlinedStories.value))
 let disposed = false
 
 function releasePdf() {
@@ -22,6 +25,7 @@ function releasePdf() {
     blobUrl.value = ''
   }
   pages.value = 0
+  unoutlinedStories.value = 0
 }
 
 async function refreshFinals() {
@@ -41,6 +45,7 @@ async function render() {
     if (disposed) return
     blobUrl.value = URL.createObjectURL(result.blob)
     pages.value = result.pages
+    unoutlinedStories.value = result.unoutlinedStories
     try {
       await refreshFinals()
     } catch (e) {
@@ -128,6 +133,19 @@ onBeforeUnmount(() => {
       <span class="spacer"></span>
       <span class="muted">170 × 240mm · 按最终稿生成</span>
     </div>
+
+    <el-alert
+      v-if="unoutlinedNotice"
+      type="warning"
+      :closable="false"
+      show-icon
+      :title="unoutlinedNotice"
+      data-testid="preview-unoutlined-alert"
+    >
+      <router-link :to="`/books/${bookId}/outline`" data-testid="preview-outline-link">
+        <el-button size="small" type="warning" plain>去目录页整理</el-button>
+      </router-link>
+    </el-alert>
 
     <div v-if="blobUrl" class="preview-frame">
       <iframe :src="blobUrl" title="PDF 预览"></iframe>

@@ -36,7 +36,7 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedOrigins(allowedOrigins.toArray(String[]::new))
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
-                .exposedHeaders("X-Request-Id", "X-Preview-Pages")
+                .exposedHeaders("X-Request-Id", "X-Preview-Pages", "X-Preview-Unoutlined-Stories")
                 .maxAge(3600);
     }
 }
