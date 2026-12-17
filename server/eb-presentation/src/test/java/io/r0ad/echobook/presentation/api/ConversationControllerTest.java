@@ -2,6 +2,7 @@ package io.r0ad.echobook.presentation.api;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -14,9 +15,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.r0ad.echobook.application.conversation.ConversationDetail;
 import io.r0ad.echobook.application.conversation.ConversationService;
 import io.r0ad.echobook.application.conversation.ConversationTurn;
+import io.r0ad.echobook.common.BusinessException;
+import io.r0ad.echobook.common.ErrorCode;
 import io.r0ad.echobook.domain.conversation.Conversation;
 import io.r0ad.echobook.domain.conversation.ConversationState;
 import io.r0ad.echobook.domain.conversation.Message;
+import io.r0ad.echobook.domain.story.Story;
+import io.r0ad.echobook.domain.story.StoryStatus;
 import io.r0ad.echobook.domain.user.User;
 import io.r0ad.echobook.presentation.web.CurrentUserResolver;
 import io.r0ad.echobook.presentation.web.GlobalExceptionHandler;
@@ -125,6 +130,57 @@ class ConversationControllerTest {
             post("/api/v1/conversations/c1:pause"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.state").value("paused"));
+  }
+
+  @Test
+  void importToBookReturnsDraftStories() throws Exception {
+    String original = "我小时候和父亲住在河边，每天早上都能听见船笛声。";
+    Story story =
+        new Story(
+            "s1",
+            "b1",
+            "u1",
+            original,
+            StoryStatus.DRAFT,
+            original.length(),
+            NOW,
+            NOW);
+    given(conversations.importToBook("u1", "c1")).willReturn(List.of(story));
+
+    mockMvc
+        .perform(post("/api/v1/conversations/c1:import-to-book"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.code").value("0"))
+        .andExpect(jsonPath("$.data[0].id").value("s1"))
+        .andExpect(jsonPath("$.data[0].status").value("draft"))
+        .andExpect(jsonPath("$.data[0].wordCount").value(original.length()));
+  }
+
+  @Test
+  void importToBookMapsShortContentReadonlyAndMissingToErrorCodes() throws Exception {
+    willThrow(new BusinessException(ErrorCode.STORY_TOO_SHORT, "讲述内容太短"))
+        .given(conversations)
+        .importToBook("u1", "c1");
+    mockMvc
+        .perform(post("/api/v1/conversations/c1:import-to-book"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("EB-40002"));
+
+    willThrow(new BusinessException(ErrorCode.FORBIDDEN, "读者不能修改本书内容"))
+        .given(conversations)
+        .importToBook("u1", "c1");
+    mockMvc
+        .perform(post("/api/v1/conversations/c1:import-to-book"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("EB-40301"));
+
+    willThrow(new BusinessException(ErrorCode.NOT_FOUND, "会话不存在"))
+        .given(conversations)
+        .importToBook("u1", "c1");
+    mockMvc
+        .perform(post("/api/v1/conversations/c1:import-to-book"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("EB-40401"));
   }
 
   @Test

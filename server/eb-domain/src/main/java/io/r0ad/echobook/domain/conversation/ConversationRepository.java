@@ -14,6 +14,9 @@ public interface ConversationRepository {
 
   List<Message> listMessages(String conversationId, int limit);
 
+  /** 按时间顺序返回全部用户原话，用于用户确认后把会话快照收进书中。 */
+  List<Message> listUserMessages(String conversationId);
+
   int countAssistantMessages(String conversationId);
 
   Optional<Message> findLastAssistantMessage(String conversationId);

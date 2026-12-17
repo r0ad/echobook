@@ -12,9 +12,15 @@ import io.r0ad.echobook.domain.conversation.ReplyGenerator;
 import io.r0ad.echobook.domain.memory.MemoryRepository;
 import io.r0ad.echobook.domain.story.Story;
 import io.r0ad.echobook.domain.story.StoryRepository;
+import io.r0ad.echobook.domain.story.StoryStatus;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -145,6 +151,101 @@ public class ConversationService {
     }
     conversations.save(paused);
     return paused;
+  }
+
+  /**
+   * 用户确认后把会话中的用户原话保存为草稿讲述。只接收用户消息，不把助手提问、系统收尾带入成稿。
+   * 同一用户对相同分块内容重复导入由讲述幂等键去重；新增原话会形成新快照。
+   */
+  public List<Story> importToBook(String userId, String conversationId) {
+    Conversation conversation = requireConversation(userId, conversationId);
+    io.r0ad.echobook.application.book.BookAccess.requireWriter(
+        books, conversation.bookId(), userId);
+    List<String> chunks = importChunks(conversations.listUserMessages(conversationId));
+    Instant now = clock.instant();
+    List<Story> imported = new ArrayList<>();
+    for (String content : chunks) {
+      String key = importKey(conversationId, content);
+      Story story =
+          stories
+              .findByIdempotencyKey(conversation.bookId(), userId, key)
+              .orElseGet(
+                  () -> {
+                    Story created =
+                        new Story(
+                            UUID.randomUUID().toString(),
+                            conversation.bookId(),
+                            userId,
+                            content,
+                            StoryStatus.DRAFT,
+                            content.length(),
+                            now,
+                            now);
+                    stories.save(created, key);
+                    return created;
+                  });
+      imported.add(story);
+    }
+    return imported;
+  }
+
+  private static List<String> importChunks(List<Message> messages) {
+    List<String> words =
+        messages.stream()
+            .filter(message -> message.role() == io.r0ad.echobook.domain.conversation.MessageRole.USER)
+            .map(Message::content)
+            .filter(content -> content != null)
+            .map(String::strip)
+            .filter(content -> !content.isEmpty())
+            .toList();
+    String spoken = String.join("\n\n", words);
+    if (spoken.length() < Story.MIN_CHARS) {
+      throw new BusinessException(
+          ErrorCode.STORY_TOO_SHORT, "原话还不足 20 字，再讲几句就能收进书中");
+    }
+
+    List<List<String>> groups = new ArrayList<>();
+    List<String> current = new ArrayList<>();
+    int currentLength = 0;
+    for (String word : words) {
+      int extra = current.isEmpty() ? word.length() : 2 + word.length();
+      if (!current.isEmpty() && currentLength + extra > Story.MAX_CHARS) {
+        groups.add(current);
+        current = new ArrayList<>();
+        currentLength = 0;
+        extra = word.length();
+      }
+      current.add(word);
+      currentLength += extra;
+    }
+    if (!current.isEmpty()) {
+      groups.add(current);
+    }
+
+    // 尾段不足 20 字时，从上一段按消息边界往前挪，保证每条讲述都能通过领域长度校验。
+    if (groups.size() > 1) {
+      List<String> last = groups.get(groups.size() - 1);
+      List<String> previous = groups.get(groups.size() - 2);
+      while (joinedLength(last) < Story.MIN_CHARS && previous.size() > 1) {
+        last.add(0, previous.remove(previous.size() - 1));
+      }
+    }
+    return groups.stream().map(group -> String.join("\n\n", group)).toList();
+  }
+
+  private static int joinedLength(List<String> words) {
+    return String.join("\n\n", words).length();
+  }
+
+  private static String importKey(String conversationId, String content) {
+    try {
+      byte[] digest =
+          MessageDigest.getInstance("SHA-256").digest(content.getBytes(StandardCharsets.UTF_8));
+      String fingerprint = HexFormat.of().formatHex(digest).substring(0, 32);
+      return "conversation-import:" + conversationId + ":" + fingerprint;
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 is unavailable", e);
+    }
   }
 
   private Conversation requireConversation(String userId, String conversationId) {

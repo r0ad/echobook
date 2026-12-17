@@ -110,4 +110,24 @@ class JdbcConversationRepositoryTest {
     assertThat(repository.countAssistantMessages("c1")).isEqualTo(2);
     assertThat(repository.findLastAssistantMessage("c1").orElseThrow().id()).isEqualTo("m4");
   }
+
+  @Test
+  void readsAllUserMessagesInOrderWithoutPageLimitOrAssistantRows() {
+    Instant start = Instant.parse("2026-11-25T04:00:00Z");
+    repository.save(Conversation.create("c1", "b1", null, start));
+    for (int i = 0; i < 101; i++) {
+      repository.append(
+          Message.user("u" + String.format("%03d", i), "c1", "t" + i, "原话" + i, start.plusSeconds(i * 2L)));
+      repository.append(
+          Message.assistant("a" + String.format("%03d", i), "c1", "t" + i, "追问" + i, start.plusSeconds(i * 2L + 1)));
+    }
+
+    assertThat(repository.listUserMessages("c1"))
+        .hasSize(101)
+        .allMatch(message -> message.role().name().equals("USER"))
+        .extracting(Message::id)
+        .first()
+        .isEqualTo("u000");
+    assertThat(repository.listUserMessages("c1").get(100).content()).isEqualTo("原话100");
+  }
 }

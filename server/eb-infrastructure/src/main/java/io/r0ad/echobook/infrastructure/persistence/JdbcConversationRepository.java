@@ -109,6 +109,20 @@ public class JdbcConversationRepository implements ConversationRepository {
   }
 
   @Override
+  public List<Message> listUserMessages(String conversationId) {
+    return jdbc.sql(
+            """
+            SELECT * FROM eb_message
+             WHERE conversation_id = :conversationId AND role = :role
+             ORDER BY created_at ASC, id ASC
+            """)
+        .param("conversationId", conversationId)
+        .param("role", MessageRole.USER.name())
+        .query((rs, rowNum) -> mapMessage(rs))
+        .list();
+  }
+
+  @Override
   public int countAssistantMessages(String conversationId) {
     Integer count =
         jdbc.sql(

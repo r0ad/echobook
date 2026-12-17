@@ -56,6 +56,37 @@ describe('meta', () => {
   })
 })
 
+describe('importConversationToBook', () => {
+  it('posts to the conversation import action with the session token', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === 'echobook.token' ? 'tok-chat' : null),
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    })
+    const calls: { url: string; method?: string; headers: Headers }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), method: init?.method, headers: new Headers(init?.headers) })
+      return new Response(
+        JSON.stringify({
+          code: '0',
+          message: 'ok',
+          data: [{ id: 'saved-1' }],
+          requestId: 'r-import',
+        }),
+        { status: 200 },
+      )
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    const stories = await api.importConversationToBook('c-7')
+
+    expect(stories).toEqual([{ id: 'saved-1' }])
+    expect(calls[0].url).toBe('/api/v1/conversations/c-7:import-to-book')
+    expect(calls[0].method).toBe('POST')
+    expect(calls[0].headers.get('Authorization')).toBe('Bearer tok-chat')
+  })
+})
+
 describe('assetBlob', () => {
   function stubToken() {
     vi.stubGlobal('localStorage', {
