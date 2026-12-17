@@ -75,6 +75,49 @@ class ConversationE2ETest {
     assertThat(resumed.at("/data/reply/content").asText()).isNotBlank();
   }
 
+  @Test
+  void importsOnlySpeakerWordsAsDraftStoryAndRepeatedImportIsIdempotent() throws Exception {
+    String bookId =
+        post("/api/v1/books", "{\"title\":\"父亲的河岸\",\"subtitle\":\"口述回忆录\"}", 201)
+            .at("/data/id")
+            .asText();
+    String conversationId =
+        post("/api/v1/books/" + bookId + "/conversations", "{}", 201).at("/data/id").asText();
+    String first = "我小时候和父亲住在河边，每天早上都能听见船笛声。";
+    String second = "后来搬家时，我们把那只旧木箱也带走了。";
+
+    post(
+        "/api/v1/conversations/" + conversationId + "/messages",
+        "{\"content\":\"" + first + "\"}",
+        201);
+    post(
+        "/api/v1/conversations/" + conversationId + "/messages",
+        "{\"content\":\"" + second + "\"}",
+        201);
+
+    JsonNode imported =
+        post("/api/v1/conversations/" + conversationId + ":import-to-book", "", 200).at("/data");
+    assertThat(imported).hasSize(1);
+    String expected = first + "\n\n" + second;
+    assertThat(imported.at("/0/content").asText()).isEqualTo(expected);
+    assertThat(imported.at("/0/status").asText()).isEqualTo("draft");
+    assertThat(imported.at("/0/wordCount").asInt()).isEqualTo(expected.length());
+    String storyId = imported.at("/0/id").asText();
+
+    JsonNode stories =
+        objectMapper.readTree(get("/api/v1/books/" + bookId + "/stories").body()).at("/data");
+    assertThat(stories).hasSize(1);
+    assertThat(stories.at("/0/id").asText()).isEqualTo(storyId);
+    assertThat(stories.at("/0/content").asText()).doesNotContain("城南电影院").isEqualTo(expected);
+
+    JsonNode repeated =
+        post("/api/v1/conversations/" + conversationId + ":import-to-book", "", 200).at("/data");
+    assertThat(repeated).hasSize(1);
+    assertThat(repeated.at("/0/id").asText()).isEqualTo(storyId);
+    assertThat(objectMapper.readTree(get("/api/v1/books/" + bookId + "/stories").body()).at("/data"))
+        .hasSize(1);
+  }
+
   private JsonNode post(String path, String body, int expectedStatus) throws Exception {
     HttpRequest request =
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))

@@ -8,8 +8,11 @@ import io.r0ad.echobook.application.memory.InMemoryMemoryRepository;
 import io.r0ad.echobook.application.story.InMemoryStoryRepository;
 import io.r0ad.echobook.common.BusinessException;
 import io.r0ad.echobook.common.ErrorCode;
+import io.r0ad.echobook.domain.book.BookMember;
+import io.r0ad.echobook.domain.book.MemberRole;
 import io.r0ad.echobook.domain.conversation.Conversation;
 import io.r0ad.echobook.domain.conversation.ConversationState;
+import io.r0ad.echobook.domain.conversation.Message;
 import io.r0ad.echobook.domain.conversation.MessageRole;
 import io.r0ad.echobook.domain.conversation.ReplyGenerator;
 import io.r0ad.echobook.domain.memory.Memory;
@@ -286,6 +289,115 @@ class ConversationServiceTest {
     assertThat(conversations.listMessages(conversation.id(), 10)).hasSize(2);
   }
 
+  @Test
+  void importsOnlyUserWordsAsDraftStoriesInOriginalOrder() {
+    Conversation conversation = service.create("u1", bookId, null);
+    conversations.append(Message.user("m1", conversation.id(), "t1", "  我的父亲叫张伟，是个木匠。  ", NOW));
+    conversations.append(Message.assistant("m2", conversation.id(), "t1", "他平时喜欢做什么？", NOW.plusMillis(1)));
+    conversations.append(Message.user("m3", conversation.id(), "t2", "他常带我去河边钓鱼。", NOW.plusSeconds(1)));
+    conversations.append(Message.system("m4", conversation.id(), "t2", "今天先到这，你讲的这些我都记下了。", NOW.plusSeconds(2)));
+
+    List<Story> imported = service.importToBook("u1", conversation.id());
+
+    assertThat(imported).hasSize(1);
+    Story story = imported.get(0);
+    assertThat(story.content()).isEqualTo("我的父亲叫张伟，是个木匠。\n\n他常带我去河边钓鱼。");
+    assertThat(story.authorId()).isEqualTo("u1");
+    assertThat(story.bookId()).isEqualTo(bookId);
+    assertThat(story.status()).isEqualTo(StoryStatus.DRAFT);
+    assertThat(story.wordCount()).isEqualTo(story.content().length());
+    assertThat(stories.findByBookId(bookId)).extracting(Story::id).containsExactly(story.id());
+  }
+
+  @Test
+  void rejectsImportWhenUserWordsAreShorterThanStoryMinimum() {
+    Conversation conversation = service.create("u1", bookId, null);
+    conversations.append(Message.user("m1", conversation.id(), "t1", "早饭吃了稀饭。", NOW));
+    conversations.append(Message.assistant("m2", conversation.id(), "t1", "还有一些很小的细节和很长的问题吗？", NOW.plusMillis(1)));
+
+    assertThatThrownBy(() -> service.importToBook("u1", conversation.id()))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.STORY_TOO_SHORT);
+    assertThat(stories.findByBookId(bookId)).isEmpty();
+  }
+
+  @Test
+  void splitsMoreThanFiveThousandCharsAtMessageBoundaries() {
+    Conversation conversation = service.create("u1", bookId, null);
+    conversations.append(Message.user("m1", conversation.id(), "t1", "甲".repeat(2000), NOW));
+    conversations.append(Message.user("m2", conversation.id(), "t2", "乙".repeat(2000), NOW.plusSeconds(1)));
+    conversations.append(Message.user("m3", conversation.id(), "t3", "丙".repeat(2000), NOW.plusSeconds(2)));
+
+    List<Story> imported = service.importToBook("u1", conversation.id());
+
+    assertThat(imported).hasSize(2);
+    assertThat(imported).allSatisfy(story -> {
+      assertThat(story.wordCount()).isEqualTo(story.content().length());
+      assertThat(story.content().length()).isBetween(Story.MIN_CHARS, Story.MAX_CHARS);
+    });
+    assertThat(imported.get(0).content()).isEqualTo("甲".repeat(2000) + "\n\n" + "乙".repeat(2000));
+    assertThat(imported.get(1).content()).isEqualTo("丙".repeat(2000));
+  }
+
+  @Test
+  void movesLastMessageToAvoidShortTailWhenSplitting() {
+    Conversation conversation = service.create("u1", bookId, null);
+    conversations.append(Message.user("m1", conversation.id(), "t1", "甲".repeat(2000), NOW));
+    conversations.append(Message.user("m2", conversation.id(), "t2", "乙".repeat(1500), NOW.plusSeconds(1)));
+    conversations.append(Message.user("m3", conversation.id(), "t3", "丙".repeat(1495), NOW.plusSeconds(2)));
+    conversations.append(Message.user("m4", conversation.id(), "t4", "嗯", NOW.plusSeconds(3)));
+
+    List<Story> imported = service.importToBook("u1", conversation.id());
+
+    assertThat(imported).hasSize(2);
+    assertThat(imported.get(0).content()).isEqualTo("甲".repeat(2000) + "\n\n" + "乙".repeat(1500));
+    assertThat(imported.get(1).content()).isEqualTo("丙".repeat(1495) + "\n\n嗯");
+  }
+
+  @Test
+  void repeatedImportIsIdempotentAndChangedWordsCreateANewSnapshot() {
+    Conversation conversation = service.create("u1", bookId, null);
+    String original = "我小时候和父亲住在河边，每天早上都能听见船笛声。";
+    conversations.append(Message.user("m1", conversation.id(), "t1", original, NOW));
+
+    List<Story> first = service.importToBook("u1", conversation.id());
+    List<Story> second = service.importToBook("u1", conversation.id());
+
+    assertThat(second).extracting(Story::id).containsExactlyElementsOf(first.stream().map(Story::id).toList());
+    assertThat(stories.findByBookId(bookId)).hasSize(1);
+
+    conversations.append(
+        Message.user("m2", conversation.id(), "t2", "后来搬家时，我们把那只旧木箱也带走了。", NOW.plusSeconds(5)));
+    List<Story> updated = service.importToBook("u1", conversation.id());
+
+    assertThat(updated).hasSize(1);
+    assertThat(updated.get(0).id()).isNotEqualTo(first.get(0).id());
+    assertThat(updated.get(0).content()).contains("旧木箱").startsWith(original);
+    assertThat(stories.findByBookId(bookId)).hasSize(2);
+  }
+
+  @Test
+  void importRequiresWriterRoleAndHidesConversationFromNonMembers() {
+    Conversation conversation = service.create("u1", bookId, null);
+    conversations.append(Message.user("m1", conversation.id(), "t1", "我小时候和父亲住在河边，每天早上都能听见船笛声。", NOW));
+    books.addMember(new BookMember(bookId, "u3", MemberRole.READER, NOW));
+
+    assertThatThrownBy(() -> service.importToBook("u3", conversation.id()))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.FORBIDDEN);
+    assertThatThrownBy(() -> service.importToBook("u2", conversation.id()))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+    assertThatThrownBy(() -> service.importToBook("u1", "missing"))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.NOT_FOUND);
+    assertThat(stories.findByBookId(bookId)).isEmpty();
+  }
+
   private Memory confirmedMemory(
       String id, String bookId, String storyId, String value) {
     return candidateMemory(id, bookId, storyId, value)
@@ -338,6 +450,14 @@ class ConversationServiceTest {
       return messages.stream()
           .filter(m -> m.conversationId().equals(conversationId))
           .limit(limit)
+          .toList();
+    }
+
+    @Override
+    public List<io.r0ad.echobook.domain.conversation.Message> listUserMessages(String conversationId) {
+      return messages.stream()
+          .filter(m -> m.conversationId().equals(conversationId))
+          .filter(m -> m.role() == MessageRole.USER)
           .toList();
     }
 

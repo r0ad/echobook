@@ -80,6 +80,17 @@ public class ConversationController {
     return ApiResponse.ok(Views.ConversationView.of(conversations.pause(user.id(), conversationId)));
   }
 
+  @PostMapping("/conversations/{conversationId}:import-to-book")
+  public ApiResponse<List<Views.StoryView>> importToBook(
+      @PathVariable String conversationId, HttpServletRequest request) {
+    User user = currentUser.resolve(request);
+    List<Views.StoryView> imported =
+        conversations.importToBook(user.id(), conversationId).stream()
+            .map(Views.StoryView::of)
+            .toList();
+    return ApiResponse.ok(imported);
+  }
+
   @GetMapping(
       value = "/conversations/{conversationId}/stream",
       produces = MediaType.TEXT_EVENT_STREAM_VALUE)

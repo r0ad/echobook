@@ -384,6 +384,9 @@ export const api = {
   pauseConversation: (conversationId: string) =>
     request<Conversation>(`/api/v1/conversations/${conversationId}:pause`, { method: 'POST' }),
 
+  importConversationToBook: (conversationId: string) =>
+    request<Story[]>(`/api/v1/conversations/${conversationId}:import-to-book`, { method: 'POST' }),
+
   extractMemories: (storyId: string) =>
     request<Memory[]>(`/api/v1/stories/${storyId}:extract-memories`, { method: 'POST' }),
 

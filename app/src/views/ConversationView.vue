@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { api, streamConversation } from '../api/client'
 import type { Conversation, Message } from '../api/types'
 import PageHeader from '../components/PageHeader.vue'
+import { conversationImportPreview } from '../lib/conversationBook'
 import { conversationReplyPresentation } from '../lib/conversationReply'
 
 const route = useRoute()
@@ -15,15 +16,34 @@ const messages = ref<Message[]>([])
 const draft = ref('')
 const sending = ref(false)
 const streaming = ref(false)
+const importing = ref(false)
+const importNotice = ref('')
 const error = ref('')
 const scroller = ref<HTMLElement | null>(null)
 let controller: AbortController | null = null
 
 const conversationId = computed(() => conversation.value?.id ?? '')
 const finished = computed(() => conversation.value?.state === 'finished')
+const importPreview = computed(() => conversationImportPreview(messages.value))
+const canImport = computed(
+  () =>
+    Boolean(conversationId.value) &&
+    importPreview.value.ready &&
+    !sending.value &&
+    !streaming.value &&
+    !importing.value,
+)
+const importHint = computed(() => {
+  if (!importPreview.value.wordCount) return '聊完后，可以把你说过的原话收进书里。'
+  if (!importPreview.value.ready) {
+    return `已讲 ${importPreview.value.wordCount} 字，再讲几句就能收进书中（至少 20 字）。`
+  }
+  return `将收进 ${importPreview.value.wordCount} 字你的原话；只收“你”说的话，保存为草稿后可继续修改。`
+})
 
 async function open() {
   error.value = ''
+  importNotice.value = ''
   const key = `echobook.conversation.${bookId.value}`
   const existing = sessionStorage.getItem(key)
   if (existing) {
@@ -81,6 +101,7 @@ async function send() {
   if (!text || sending.value || finished.value || !conversationId.value) return
   sending.value = true
   error.value = ''
+  importNotice.value = ''
   draft.value = ''
   const turn = await api
     .postMessage(conversationId.value, text)
@@ -116,10 +137,27 @@ async function pause() {
   }
 }
 
+async function importToBook() {
+  if (!canImport.value) return
+  importing.value = true
+  error.value = ''
+  importNotice.value = ''
+  const wordCount = importPreview.value.wordCount
+  try {
+    const saved = await api.importConversationToBook(conversationId.value)
+    importNotice.value = `已把 ${wordCount} 字收进书中，保存为 ${saved.length} 段草稿。`
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    importing.value = false
+  }
+}
+
 async function startNew() {
   if (!bookId.value) return
   controller?.abort()
   error.value = ''
+  importNotice.value = ''
   try {
     sessionStorage.removeItem(`echobook.conversation.${bookId.value}`)
     const created = await api.createConversation(bookId.value)
@@ -195,6 +233,38 @@ onBeforeUnmount(() => controller?.abort())
       :description="conversation.summary"
       show-icon
     />
+    <el-alert
+      v-if="importNotice"
+      class="import-success"
+      data-testid="conversation-import-success"
+      type="success"
+      :closable="false"
+      show-icon
+    >
+      <template #title>
+        <span>{{ importNotice }}</span>
+        <el-button link type="primary" @click="$router.push(`/books/${bookId}/draft`)">
+          去成稿看看
+        </el-button>
+      </template>
+    </el-alert>
+
+    <div class="import-panel" data-testid="conversation-import-panel">
+      <div class="import-copy">
+        <strong>把这段收进书里</strong>
+        <span data-testid="conversation-import-hint">{{ importHint }}</span>
+      </div>
+      <el-button
+        type="primary"
+        plain
+        data-testid="import-conversation"
+        :loading="importing"
+        :disabled="!canImport"
+        @click="importToBook"
+      >
+        收进书中
+      </el-button>
+    </div>
 
     <div class="chat-shell">
       <div ref="scroller" class="chat-window" data-testid="message-list">
