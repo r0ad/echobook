@@ -2,8 +2,8 @@
 
 ## 1. 完整保留原始讲述的成稿
 
-- [ ] 1.1 先写失败测试覆盖模型只给部分原文、乱序/重复、完整 quote 但改写 `text`、超过 5 段时回退，以及回退保留问候/单字短句且标题跳过纯问候；验证命令：`cd server && ./mvnw -B -pl eb-infrastructure,eb-application -am -Dtest=LlmDraftGeneratorTest,StubDraftGeneratorTest -Dsurefire.failIfNoSpecifiedTests=false test`。
-- [ ] 1.2 实现模型段落按顺序逐字全覆盖校验、正文直接取自原文 quote、坏结果整份回退，以及确定性成稿短句与标题修正；验证命令同上，并通过 `cd server && ./mvnw -B verify`。
+- [x] 1.1 先写失败测试覆盖模型只给部分原文、乱序/重复、完整 quote 但改写 `text`、超过 5 段时回退，以及回退保留问候/单字短句且标题跳过纯问候；验证命令：`cd server && ./mvnw -B -pl eb-infrastructure,eb-application -am -Dtest=LlmDraftGeneratorTest,StubDraftGeneratorTest -Dsurefire.failIfNoSpecifiedTests=false test`。
+- [x] 1.2 实现模型段落按顺序逐字全覆盖校验、正文直接取自原文 quote、坏结果整份回退，以及确定性成稿短句与标题修正；验证命令同上，并通过 `cd server && ./mvnw -B verify`。
 
 ## 2. 预览收录并提示未编入目录的讲述
 

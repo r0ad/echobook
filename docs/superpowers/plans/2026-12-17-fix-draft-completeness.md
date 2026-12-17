@@ -34,7 +34,7 @@ Java 17 / Spring Boot / Jackson 3（既有）；Vue 3 / TypeScript / Element Plu
 
 - Files: `server/eb-infrastructure/src/test/java/io/r0ad/echobook/infrastructure/ai/LlmDraftGeneratorTest.java`、`server/eb-application/src/test/java/io/r0ad/echobook/application/draft/StubDraftGeneratorTest.java`
 - Interfaces: `DraftGenerator.generate(GenerateDraftInput)`；测试替身 `ChatCompletionClient.complete`。
-- TDD: 增补部分覆盖/乱序/改写正文/超过 5 段回退用例，及问候与单字短句保留；跑目标测试确认红。
+- TDD: 增补部分覆盖/乱序/改写正文/超过 5 段回退用例，及问候/语气应答与单字短句保留；跑目标测试确认红。
 
 ### 1.2 成稿完整性与回退 GREEN
 

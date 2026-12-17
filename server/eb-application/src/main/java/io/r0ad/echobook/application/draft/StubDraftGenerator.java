@@ -6,6 +6,8 @@ import io.r0ad.echobook.domain.draft.GeneratedDraft;
 import io.r0ad.echobook.domain.draft.GeneratedParagraph;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * P1 的确定性成稿器：只重排原句，不改写、不补事实。
@@ -18,6 +20,10 @@ public class StubDraftGenerator implements DraftGenerator {
   static final int MAX_PARAGRAPHS = 5;
   static final int TITLE_MAX_CHARS = 14;
   private static final String SENTENCE_ENDS = "。！？!?；;\n";
+  private static final Set<String> EMPTY_OPENERS = Set.of(
+      "你好", "您好", "嗨", "哈喽", "哈啰", "喂", "在吗", "早", "早上好", "晚上好",
+      "嗯", "哦", "噢", "啊", "哎", "唉", "诶", "好", "好的", "行", "对", "是的",
+      "hello", "hi");
 
   @Override
   public GeneratedDraft generate(GenerateDraftInput input) {
@@ -25,7 +31,7 @@ public class StubDraftGenerator implements DraftGenerator {
     if (sentences.isEmpty()) {
       throw new IllegalStateException("讲述里没有可用句子");
     }
-    String title = titleOf(sentences.get(0));
+    String title = titleOf(sentences);
     int paragraphCount = Math.min(MAX_PARAGRAPHS, sentences.size());
     int perParagraph = (int) Math.ceil((double) sentences.size() / paragraphCount);
 
@@ -60,12 +66,15 @@ public class StubDraftGenerator implements DraftGenerator {
     return new GeneratedParagraph(text.toString(), quote, false);
   }
 
-  private String titleOf(Sentence first) {
-    String bare = stripEnd(first.text());
-    if (bare.isEmpty()) {
-      return "一段往事";
+  private String titleOf(List<Sentence> sentences) {
+    for (Sentence sentence : sentences) {
+      String bare = stripEnd(sentence.text());
+      if (bare.isEmpty() || EMPTY_OPENERS.contains(bare.toLowerCase(Locale.ROOT))) {
+        continue;
+      }
+      return bare.length() <= TITLE_MAX_CHARS ? bare : bare.substring(0, TITLE_MAX_CHARS);
     }
-    return bare.length() <= TITLE_MAX_CHARS ? bare : bare.substring(0, TITLE_MAX_CHARS);
+    return "一段往事";
   }
 
   private String stripEnd(String raw) {
@@ -99,7 +108,7 @@ public class StubDraftGenerator implements DraftGenerator {
 
   private void addIfUsable(List<Sentence> sentences, String content, int start, int end) {
     String raw = content.substring(start, end).strip();
-    if (stripEnd(raw).length() >= 2) {
+    if (!stripEnd(raw).isEmpty()) {
       sentences.add(new Sentence(raw, start, end));
     }
   }
