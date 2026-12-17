@@ -6,6 +6,7 @@ import io.r0ad.echobook.application.conversation.ConversationTurn;
 import io.r0ad.echobook.common.ApiResponse;
 import io.r0ad.echobook.domain.conversation.Conversation;
 import io.r0ad.echobook.domain.conversation.Message;
+import io.r0ad.echobook.domain.conversation.MessageRole;
 import io.r0ad.echobook.domain.user.User;
 import io.r0ad.echobook.presentation.web.CurrentUserResolver;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,6 +14,7 @@ import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -85,7 +87,11 @@ public class ConversationController {
       @PathVariable String conversationId, HttpServletRequest request) throws IOException {
     User user = currentUser.resolve(request);
     ConversationDetail detail = conversations.detail(user.id(), conversationId);
-    Message last = conversations.lastAssistant(user.id(), conversationId);
+    Message last =
+        detail.messages().stream()
+            .filter(message -> message.role() != MessageRole.USER)
+            .reduce((earlier, later) -> later)
+            .orElse(null);
     if (last == null) {
       last = conversations.openingMessage(user.id(), conversationId);
     }
@@ -101,7 +107,11 @@ public class ConversationController {
     emitter.send(
         SseEmitter.event()
             .name("message.done")
-            .data(Map.of("messageId", last.id(), "turnId", last.turnId(), "role", "assistant")));
+            .data(
+                Map.of(
+                    "messageId", last.id(),
+                    "turnId", last.turnId(),
+                    "role", last.role().name().toLowerCase(Locale.ROOT))));
     emitter.complete();
     return emitter;
   }
