@@ -238,6 +238,44 @@ describe('portable archive download', () => {
   })
 })
 
+describe('preview headers', () => {
+  it('reads pages and the unoutlined story count from the rendered PDF response', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === 'echobook.token' ? 'tok-preview' : null),
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    })
+    const calls: { url: string; method?: string; authorization: string | null }[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(input),
+        method: init?.method,
+        authorization: new Headers(init?.headers).get('Authorization'),
+      })
+      return new Response(new Blob(['%PDF-1.7'], { type: 'application/pdf' }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/pdf',
+          'X-Preview-Pages': '4',
+          'X-Preview-Unoutlined-Stories': '2',
+        },
+      })
+    }) as typeof fetch
+    const { api } = await import('./client')
+
+    const result = await api.renderPreview('book 1')
+
+    expect(result.pages).toBe(4)
+    expect(result.unoutlinedStories).toBe(2)
+    expect(await result.blob.text()).toBe('%PDF-1.7')
+    expect(calls[0]).toMatchObject({
+      url: expect.stringContaining('/api/v1/books/book 1:render-preview'),
+      method: 'POST',
+      authorization: 'Bearer tok-preview',
+    })
+  })
+})
+
 describe('account deletion api', () => {
   it('sends the current password with DELETE and returns the cooling-off schedule', async () => {
     const calls: { url: string; method: string; body: unknown }[] = []

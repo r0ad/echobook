@@ -215,6 +215,7 @@ export interface MemoryConflictGroup {
 export interface PreviewResult {
   blob: Blob
   pages: number
+  unoutlinedStories: number
 }
 
 export interface AuthUser {
