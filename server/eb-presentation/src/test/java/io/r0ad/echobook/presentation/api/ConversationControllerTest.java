@@ -133,7 +133,6 @@ class ConversationControllerTest {
         Message.assistant("m1", "c1", "t1", "那年你常去城南电影院吗？后来呢？", NOW);
     given(conversations.detail("u1", "c1"))
         .willReturn(new ConversationDetail(CONVERSATION, List.of(assistant)));
-    given(conversations.lastAssistant("u1", "c1")).willReturn(assistant);
 
     MvcResult result =
         mockMvc
@@ -160,7 +159,6 @@ class ConversationControllerTest {
         Message.assistant("m0", "c1", "t0", "先从最早的一段讲起吧，你小时候住在哪里？", NOW);
     given(conversations.detail("u1", "c1"))
         .willReturn(new ConversationDetail(CONVERSATION, List.of()));
-    given(conversations.lastAssistant("u1", "c1")).willReturn(null);
     given(conversations.openingMessage("u1", "c1")).willReturn(opening);
 
     MvcResult result =
@@ -175,5 +173,29 @@ class ConversationControllerTest {
         .perform(asyncDispatch(result))
         .andExpect(status().isOk())
         .andExpect(content().string(org.hamcrest.Matchers.containsString("event:message.done")));
+  }
+
+  @Test
+  void streamReplaysSystemClosingInsteadOfPreviousAssistant() throws Exception {
+    Message previous =
+        Message.assistant("m1", "c1", "t1", "那时的早饭，除了稀饭糊糊，还吃过别的吗？", NOW);
+    Message closing =
+        Message.system("closing", "c1", "t2", "今天先到这，你讲的这些我都记下了。下次想接着讲，随时点开。", NOW.plusSeconds(1));
+    given(conversations.detail("u1", "c1"))
+        .willReturn(new ConversationDetail(CONVERSATION, List.of(previous, closing)));
+
+    MvcResult result =
+        mockMvc
+            .perform(
+                get("/api/v1/conversations/c1/stream")
+                    .accept(MediaType.TEXT_EVENT_STREAM))
+            .andExpect(request().asyncStarted())
+            .andReturn();
+
+    mockMvc
+        .perform(asyncDispatch(result))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("\"messageId\":\"closing\"")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("\"role\":\"system\"")));
   }
 }

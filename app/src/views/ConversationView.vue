@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, streamConversation } from '../api/client'
 import type { Conversation, Message } from '../api/types'
 import PageHeader from '../components/PageHeader.vue'
+import { conversationReplyPresentation } from '../lib/conversationReply'
 
 const route = useRoute()
 const bookId = computed(() => route.params.bookId as string)
@@ -93,13 +94,16 @@ async function send() {
   }
   conversation.value = turn.conversation
   messages.value.push(turn.userMessage)
-  const placeholder: Message = { ...turn.reply, content: '' }
-  messages.value.push(placeholder)
+  const replyPresentation = conversationReplyPresentation(turn.reply)
+  const reply = reactive<Message>({ ...turn.reply, content: replyPresentation.content })
+  messages.value.push(reply)
   await scrollToEnd()
-  controller?.abort()
-  controller = new AbortController()
-  await streamReply(placeholder)
-  if (!placeholder.content) placeholder.content = turn.reply.content
+  if (replyPresentation.stream) {
+    controller?.abort()
+    controller = new AbortController()
+    await streamReply(reply)
+    if (!reply.content) reply.content = turn.reply.content
+  }
   sending.value = false
 }
 
